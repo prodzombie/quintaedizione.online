@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"testing"
 
@@ -55,5 +56,31 @@ func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
 	}
 	if detail.Name != "Palla di fuoco" || detail.Fields["range"] != "45 m" || detail.Complete {
 		t.Fatalf("unexpected detail: %#v", detail)
+	}
+}
+
+func TestDetailFromEnvelopePrefersCompleteAPIObject(t *testing.T) {
+	var envelope map[string]any
+	encoded := []byte(`{"spell":{"slug":"fireball","name":"Palla di fuoco","range":"45 m"},"fullDetail":{"slug":"fireball","name":"Palla di fuoco","descriptionParagraphs":["Primo paragrafo","Secondo paragrafo"],"components":{"verbal":false,"material":true},"level":0}}`)
+	if err := json.Unmarshal(encoded, &envelope); err != nil {
+		t.Fatal(err)
+	}
+
+	detail, err := detailFromEnvelope("spells", "spell", envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !detail.Complete {
+		t.Fatal("detail should be complete when fullDetail is present")
+	}
+	if len(detail.Fields) != 5 || detail.Fields["level"] != float64(0) {
+		t.Fatalf("complete fields were not preserved: %#v", detail.Fields)
+	}
+	if paragraphs, ok := detail.Fields["descriptionParagraphs"].([]any); !ok || len(paragraphs) != 2 {
+		t.Fatalf("description paragraphs were not preserved: %#v", detail.Fields["descriptionParagraphs"])
+	}
+	components, ok := detail.Fields["components"].(map[string]any)
+	if !ok || components["verbal"] != false || components["material"] != true {
+		t.Fatalf("nested false/true values were not preserved: %#v", detail.Fields["components"])
 	}
 }
