@@ -1,9 +1,6 @@
 package catalog
 
 import (
-	"errors"
-	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -20,103 +17,55 @@ var creatureTypeLabels = map[string]string{
 	"undead": "Non morto",
 }
 
-func monsterFromDetail(source, slug string, detail catalogapi.Detail) (monster.Monster, error) {
-	if !detail.Complete {
-		return monster.Monster{}, errors.New("monster: complete API detail required")
+func monsterFromTypedResource(source string, resource *catalogapi.MonsterResource) monster.Monster {
+	if resource == nil {
+		return monster.Monster{}
 	}
-	fields := detail.Fields
-	name := detail.Name
-	if name == "" {
-		name, _ = fields["name"].(string)
-	}
-	typeName, _ := fields["type"].(string)
+	typeName := resource.Type
 	if label, ok := creatureTypeLabels[strings.ToLower(typeName)]; ok {
 		typeName = label
 	}
 	return monster.Monster{
-		ID:     slug,
+		ID:     resource.Slug,
 		Source: source,
-		Name:   name,
+		Name:   resource.Name,
 		Type:   typeName,
-		Size:   fieldString(fields["size"]),
-		CR:     formatChallengeRating(fields["challenge_rating"]),
-		XP:     fieldInt(fields["xp"]),
-		HP:     formatHitPoints(fields),
-		AC:     formatArmorClass(fields["armor_class"]),
-		Speed:  formatSpeed(fields["speed"]),
-	}, nil
-}
-
-func fieldString(value any) string {
-	if value == nil {
-		return ""
-	}
-	return fmt.Sprint(value)
-}
-
-func fieldInt(value any) int {
-	switch value := value.(type) {
-	case float64:
-		return int(value)
-	case int:
-		return value
-	case string:
-		parsed, _ := strconv.Atoi(value)
-		return parsed
-	default:
-		return 0
+		Size:   resource.Size,
+		CR:     formatChallengeRating(resource.ChallengeRating),
+		XP:     int(resource.XP),
+		HP:     formatTypedHitPoints(resource),
+		AC:     formatTypedArmorClass(resource.ArmorClass),
+		Speed:  formatTypedSpeed(resource.Speed),
 	}
 }
 
-func formatChallengeRating(value any) string {
-	var rating float64
-	switch value := value.(type) {
-	case float64:
-		rating = value
-	case int:
-		rating = float64(value)
-	case string:
-		rating, _ = strconv.ParseFloat(value, 64)
-	default:
-		return ""
-	}
-	fractions := map[float64]string{0.125: "1/8", 0.25: "1/4", 0.5: "1/2"}
-	if fraction, ok := fractions[rating]; ok {
+func formatChallengeRating(rating float64) string {
+	if fraction, ok := map[float64]string{0.125: "1/8", 0.25: "1/4", 0.5: "1/2"}[rating]; ok {
 		return fraction
 	}
 	return strconv.FormatFloat(rating, 'f', -1, 64)
 }
 
-func formatHitPoints(fields map[string]any) string {
-	hitPoints := fieldString(fields["hit_points"])
-	roll := fieldString(fields["hit_points_roll"])
-	if hitPoints == "" {
+func formatTypedHitPoints(resource *catalogapi.MonsterResource) string {
+	if resource.HitPoints == 0 {
 		return ""
 	}
+	hitPoints := strconv.FormatInt(int64(resource.HitPoints), 10)
+	roll := resource.HitPointsRoll
 	if roll != "" {
 		return hitPoints + " (" + roll + ")"
 	}
 	return hitPoints
 }
 
-func formatArmorClass(value any) string {
-	entries, ok := value.([]any)
-	if !ok {
-		return fieldString(value)
-	}
+func formatTypedArmorClass(entries []catalogapi.MonsterArmorClass) string {
 	formatted := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		fields, ok := entry.(map[string]any)
-		if !ok {
-			formatted = append(formatted, fieldString(entry))
-			continue
-		}
-		value := fieldString(fields["value"])
+		value := strconv.FormatInt(int64(entry.Value), 10)
 		if value == "" {
 			continue
 		}
-		kind, _ := fields["type"].(string)
-		if kind == "natural" {
+		if entry.Type == "natural" {
 			value += " (armatura naturale)"
 		}
 		formatted = append(formatted, value)
@@ -124,49 +73,22 @@ func formatArmorClass(value any) string {
 	return strings.Join(formatted, ", ")
 }
 
-func formatSpeed(value any) string {
-	speeds, ok := value.(map[string]any)
-	if !ok {
-		return fieldString(value)
+func formatTypedSpeed(speed *catalogapi.MonsterSpeed) string {
+	if speed == nil {
+		return ""
 	}
-	labels := map[string]string{"walk": "", "fly": "volo", "swim": "nuoto", "climb": "scalata", "burrow": "scavo"}
-	keys := make([]string, 0, len(speeds))
-	for key := range speeds {
-		keys = append(keys, key)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		order := func(key string) int {
-			switch key {
-			case "walk":
-				return 0
-			case "fly":
-				return 1
-			case "swim":
-				return 2
-			case "climb":
-				return 3
-			case "burrow":
-				return 4
-			default:
-				return 5
-			}
+	parts := make([]string, 0, 5)
+	for _, movement := range []struct{ value, label string }{
+		{speed.Walk, ""}, {speed.Fly, "volo"}, {speed.Swim, "nuoto"},
+		{speed.Climb, "scalata"}, {speed.Burrow, "scavo"},
+	} {
+		if movement.value == "" {
+			continue
 		}
-		if order(keys[i]) == order(keys[j]) {
-			return keys[i] < keys[j]
-		}
-		return order(keys[i]) < order(keys[j])
-	})
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		label, known := labels[key]
-		if !known {
-			label = key
-		}
-		movement := fieldString(speeds[key])
-		if label == "" {
-			parts = append(parts, movement)
+		if movement.label == "" {
+			parts = append(parts, movement.value)
 		} else {
-			parts = append(parts, label+" "+movement)
+			parts = append(parts, movement.label+" "+movement.value)
 		}
 	}
 	return strings.Join(parts, ", ")

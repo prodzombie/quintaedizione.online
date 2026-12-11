@@ -12,7 +12,7 @@ import (
 
 type fakeCatalog struct {
 	summaries []catalogapi.MonsterSummary
-	details   map[string]catalogapi.Detail
+	monsters  map[string]*catalogapi.MonsterResource
 	listCalls int
 	getCalls  int
 }
@@ -49,20 +49,17 @@ func (f *fakeCatalog) ListMonsters(context.Context) ([]catalogapi.MonsterSummary
 	return append([]catalogapi.MonsterSummary(nil), f.summaries...), nil
 }
 
-func (f *fakeCatalog) GetDetail(_ context.Context, resourceType, slug, _ string) (catalogapi.Detail, error) {
+func (f *fakeCatalog) GetMonster(_ context.Context, slug string) (*catalogapi.MonsterResource, error) {
 	f.getCalls++
-	if resourceType != "monsters" {
-		panic("unexpected resource type " + resourceType)
-	}
-	return f.details[slug], nil
+	return f.monsters[slug], nil
 }
 
 func TestMonsterReaderHydratesAndCachesOneEditionSnapshot(t *testing.T) {
 	api := &fakeCatalog{
 		summaries: []catalogapi.MonsterSummary{{Slug: "ghoul", Name: "Ghoul"}, {Slug: "skeleton", Name: "Scheletro"}},
-		details: map[string]catalogapi.Detail{
-			"ghoul":    {Name: "Ghoul", Complete: true, Fields: map[string]any{"name": "Ghoul", "type": "undead", "size": "Media", "challenge_rating": float64(0.25), "xp": float64(50)}},
-			"skeleton": {Name: "Scheletro", Complete: true, Fields: map[string]any{"name": "Scheletro", "type": "undead", "size": "Media", "challenge_rating": float64(0.25), "xp": float64(50)}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"ghoul":    {Slug: "ghoul", Name: "Ghoul", Type: "undead", Size: "Media", ChallengeRating: 0.25, XP: 50, HasCombatStats: true},
+			"skeleton": {Slug: "skeleton", Name: "Scheletro", Type: "undead", Size: "Media", ChallengeRating: 0.25, XP: 50, HasCombatStats: true},
 		},
 	}
 	reader := NewMonsterReader(map[string]MonsterCatalog{"5e": api}, nil)
@@ -93,11 +90,11 @@ func TestMonsterReaderResolvesLegacyIDsWithoutGuessingVariants(t *testing.T) {
 			{Slug: "vampire-vampire", Name: "Vampiro, forma di vampiro"},
 			{Slug: "giant-octopus", Name: "Piovra gigante"},
 		},
-		details: map[string]catalogapi.Detail{
-			"ghoul":           {Name: "Ghoul", Complete: true, Fields: map[string]any{"name": "Ghoul", "type": "undead", "challenge_rating": float64(1), "xp": float64(200)}},
-			"werewolf-human":  {Name: "Lupo mannaro, forma umana", Complete: true, Fields: map[string]any{"name": "Lupo mannaro, forma umana", "type": "humanoid", "challenge_rating": float64(3), "xp": float64(700)}},
-			"vampire-vampire": {Name: "Vampiro, forma di vampiro", Complete: true, Fields: map[string]any{"name": "Vampiro, forma di vampiro", "type": "undead", "challenge_rating": float64(13), "xp": float64(10000)}},
-			"giant-octopus":   {Name: "Piovra gigante", Complete: true, Fields: map[string]any{"name": "Piovra gigante", "type": "beast", "challenge_rating": float64(1), "xp": float64(200)}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"ghoul":           {Slug: "ghoul", Name: "Ghoul", Type: "undead", ChallengeRating: 1, XP: 200, HasCombatStats: true},
+			"werewolf-human":  {Slug: "werewolf-human", Name: "Lupo mannaro, forma umana", Type: "humanoid", ChallengeRating: 3, XP: 700, HasCombatStats: true},
+			"vampire-vampire": {Slug: "vampire-vampire", Name: "Vampiro, forma di vampiro", Type: "undead", ChallengeRating: 13, XP: 10000, HasCombatStats: true},
+			"giant-octopus":   {Slug: "giant-octopus", Name: "Piovra gigante", Type: "beast", ChallengeRating: 1, XP: 200, HasCombatStats: true},
 		},
 	}
 	fallback := fakeFallback{items: []monster.Monster{
@@ -130,11 +127,11 @@ func TestMonsterReaderResolvesLegacyIDsWithoutGuessingVariants(t *testing.T) {
 	}
 }
 
-func TestEditionAwareReaderUsesOnlyCapabilitiesPresentInCompiledAPI(t *testing.T) {
+func TestEditionAwareReaderUsesTypedMonsterResources(t *testing.T) {
 	api := &fakeCatalog{
 		summaries: []catalogapi.MonsterSummary{{Slug: "ghoul", Name: "Ghoul API"}},
-		details: map[string]catalogapi.Detail{
-			"ghoul": {Name: "Ghoul API", Complete: true, Fields: map[string]any{"name": "Ghoul API", "type": "undead", "challenge_rating": float64(1), "xp": float64(200)}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"ghoul": {Slug: "ghoul", Name: "Ghoul API", Type: "undead", ChallengeRating: 1, XP: 200, HasCombatStats: true},
 		},
 	}
 	fallback := fakeFallback{items: []monster.Monster{{ID: "ghoul", Source: "5e", Name: "Ghoul embedded", XP: 200}}}
@@ -147,12 +144,8 @@ func TestEditionAwareReaderUsesOnlyCapabilitiesPresentInCompiledAPI(t *testing.T
 	if len(got) != 1 {
 		t.Fatalf("Search = %#v, want one monster", got)
 	}
-	if catalogapi.SupportsFullMonsterDetail() {
-		if got[0].Name != "Ghoul API" || api.listCalls != 1 {
-			t.Fatalf("reader with full-detail contract used %q and made %d list calls", got[0].Name, api.listCalls)
-		}
-	} else if got[0].Name != "Ghoul embedded" || api.listCalls != 0 {
-		t.Fatalf("older client used %q and made %d API list calls", got[0].Name, api.listCalls)
+	if got[0].Name != "Ghoul API" || api.listCalls != 1 {
+		t.Fatalf("reader used %q and made %d list calls, want typed API resource", got[0].Name, api.listCalls)
 	}
 }
 
@@ -186,9 +179,9 @@ func TestCanonicalSlugReturnsOnlyVerifiedAPIIdentities(t *testing.T) {
 			{Slug: "werewolf-human", Name: "Lupo mannaro, forma umana"},
 			{Slug: "giant-octopus", Name: "Piovra gigante"},
 		},
-		details: map[string]catalogapi.Detail{
-			"werewolf-human": {Name: "Lupo mannaro, forma umana", Complete: true, Fields: map[string]any{"name": "Lupo mannaro, forma umana", "challenge_rating": float64(3), "xp": float64(700)}},
-			"giant-octopus":  {Name: "Piovra gigante", Complete: true, Fields: map[string]any{"name": "Piovra gigante", "challenge_rating": float64(1), "xp": float64(200)}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"werewolf-human": {Slug: "werewolf-human", Name: "Lupo mannaro, forma umana", ChallengeRating: 3, XP: 700, HasCombatStats: true},
+			"giant-octopus":  {Slug: "giant-octopus", Name: "Piovra gigante", ChallengeRating: 1, XP: 200, HasCombatStats: true},
 		},
 	}
 	fallback := fakeFallback{items: []monster.Monster{

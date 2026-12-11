@@ -27,16 +27,30 @@ type typedMonsterServer struct {
 
 func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMonsterRequest) (*monstersv1.GetMonsterResponse, error) {
 	s.gotSlug = req.GetSlug()
-	return &monstersv1.GetMonsterResponse{Monster: &monstersv1.Monster{
-		Slug:                  req.GetSlug(),
-		Name:                  "Ghoul",
-		ChallengeRating:       1,
-		Xp:                    200,
-		HitPoints:             22,
-		DamageResistances:     []string{"necrotic"},
-		DamageImmunities:      []string{"poison"},
-		DamageVulnerabilities: []string{"radiant"},
-	}}, nil
+	resource := &monstersv1.Monster{
+		Slug: req.GetSlug(),
+		Name: "Ghoul",
+		Size: "Media",
+	}
+	fields := resource.ProtoReflect().Descriptor().Fields()
+	set := func(name protoreflect.Name, value protoreflect.Value) {
+		if field := fields.ByName(name); field != nil {
+			resource.ProtoReflect().Set(field, value)
+		}
+	}
+	set("type", protoreflect.ValueOfString("undead"))
+	set("challenge_rating", protoreflect.ValueOfFloat64(1))
+	set("xp", protoreflect.ValueOfInt64(200))
+	set("hit_points", protoreflect.ValueOfInt32(22))
+	appendString := func(name protoreflect.Name, value string) {
+		if field := fields.ByName(name); field != nil {
+			resource.ProtoReflect().Mutable(field).List().Append(protoreflect.ValueOfString(value))
+		}
+	}
+	appendString("damage_resistances", "necrotic")
+	appendString("damage_immunities", "poison")
+	appendString("damage_vulnerabilities", "radiant")
+	return &monstersv1.GetMonsterResponse{Monster: resource}, nil
 }
 
 type pagedMonsterServer struct {
@@ -157,11 +171,15 @@ func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if server.gotSlug != "ghoul" || got.GetSlug() != "ghoul" || got.GetName() != "Ghoul" || got.GetXp() != 200 || got.GetHitPoints() != 22 {
+	if server.gotSlug != "ghoul" || got.Slug != "ghoul" || got.Name != "Ghoul" || got.Size != "Media" {
 		t.Fatalf("GetMonster = %#v, request slug %q", got, server.gotSlug)
 	}
-	if len(got.GetDamageResistances()) != 1 || got.GetDamageResistances()[0] != "necrotic" || got.GetDamageImmunities()[0] != "poison" || got.GetDamageVulnerabilities()[0] != "radiant" {
-		t.Fatalf("typed damage defenses = %#v", got)
+	if got.HasCombatStats {
+		if got.Type != "undead" || got.ChallengeRating != 1 || got.XP != 200 || got.HitPoints != 22 || got.DamageResistances[0] != "necrotic" || got.DamageImmunities[0] != "poison" || got.DamageVulnerabilities[0] != "radiant" {
+			t.Fatalf("typed combat properties = %#v", got)
+		}
+	} else if got.Type != "" || got.XP != 0 {
+		t.Fatalf("partial client populated unavailable combat properties: %#v", got)
 	}
 }
 

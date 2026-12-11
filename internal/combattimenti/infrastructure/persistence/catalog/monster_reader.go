@@ -17,7 +17,7 @@ import (
 
 type MonsterCatalog interface {
 	ListMonsters(context.Context) ([]catalogapi.MonsterSummary, error)
-	GetDetail(context.Context, string, string, string) (catalogapi.Detail, error)
+	GetMonster(context.Context, string) (*catalogapi.MonsterResource, error)
 }
 
 type MonsterReader struct {
@@ -63,9 +63,6 @@ func NewMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reade
 }
 
 func NewEditionAwareMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reader) *MonsterReader {
-	if !catalogapi.SupportsFullMonsterDetail() {
-		return NewMonsterReader(nil, fallback)
-	}
 	return NewMonsterReader(catalogs, fallback)
 }
 
@@ -203,13 +200,24 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 	}
 	items := make([]monster.Monster, 0, len(summaries))
 	for _, summary := range summaries {
-		detail, err := client.GetDetail(ctx, "monsters", summary.Slug, "")
+		resource, err := client.GetMonster(ctx, summary.Slug)
 		if err != nil {
 			return nil, fmt.Errorf("get %s monster %q: %w", source, summary.Slug, err)
 		}
-		item, err := monsterFromDetail(source, summary.Slug, detail)
-		if err != nil {
-			return nil, fmt.Errorf("map %s monster %q: %w", source, summary.Slug, err)
+		if !resource.HasCombatStats {
+			if r.fallback == nil {
+				return nil, fmt.Errorf("get %s monster %q: typed combat properties unavailable", source, summary.Slug)
+			}
+			item, fallbackErr := r.fallback.FindByID(ctx, source, summary.Slug)
+			if fallbackErr != nil {
+				return nil, fmt.Errorf("get %s monster %q: typed combat properties unavailable and embedded record missing", source, summary.Slug)
+			}
+			items = append(items, item)
+			continue
+		}
+		item := monsterFromTypedResource(source, resource)
+		if item.ID == "" {
+			item.ID = summary.Slug
 		}
 		if item.Name == "" {
 			item.Name = summary.Name
