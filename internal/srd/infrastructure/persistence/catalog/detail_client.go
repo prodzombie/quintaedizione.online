@@ -128,3 +128,11 @@ func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
 	}
 	return ctx
 }
+
+func SupportsFullMonsterDetail() bool {
+	responseType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.GetMonsterResponse"))
+	if err != nil {
+		return false
+	}
+	return responseType.Descriptor().Fields().ByName("full_detail") != nil
+}

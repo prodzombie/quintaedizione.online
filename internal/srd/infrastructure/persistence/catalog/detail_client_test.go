@@ -10,6 +10,8 @@ import (
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 type spellDetailServer struct {
@@ -138,5 +140,16 @@ func TestDetailFromEnvelopePrefersCompleteAPIObject(t *testing.T) {
 	components, ok := detail.Fields["components"].(map[string]any)
 	if !ok || components["verbal"] != false || components["material"] != true {
 		t.Fatalf("nested false/true values were not preserved: %#v", detail.Fields["components"])
+	}
+}
+
+func TestSupportsFullMonsterDetailMatchesRegisteredResponseDescriptor(t *testing.T) {
+	messageType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.GetMonsterResponse"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := messageType.Descriptor().Fields().ByName("full_detail") != nil
+	if got := SupportsFullMonsterDetail(); got != want {
+		t.Fatalf("SupportsFullMonsterDetail() = %t, descriptor support = %t", got, want)
 	}
 }
