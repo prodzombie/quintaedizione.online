@@ -10,12 +10,40 @@ import (
 )
 
 type recordingCatalogSearcher struct {
+	name    string
 	queries []string
 }
 
 func (s *recordingCatalogSearcher) Search(_ context.Context, query string) ([]catalog.SearchResult, error) {
 	s.queries = append(s.queries, query)
 	return []catalog.SearchResult{}, nil
+}
+
+func TestCatalogSearchHandlerRoutesByEdition(t *testing.T) {
+	oldEdition := &recordingCatalogSearcher{name: "5e"}
+	newEdition := &recordingCatalogSearcher{name: "5.5e"}
+	handler := CatalogSearchByEditionHandler(map[string]catalogSearcher{
+		"5e":   oldEdition,
+		"5.5e": newEdition,
+	}, "5.5e")
+
+	for _, target := range []struct {
+		url  string
+		want string
+	}{
+		{url: "/catalog-search?q=fuo&edition=5e", want: "5e"},
+		{url: "/catalog-search?q=fuo", want: "5.5e"},
+	} {
+		request := httptest.NewRequest(http.MethodGet, target.url, nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s returned status %d", target.url, response.Code)
+		}
+	}
+	if len(oldEdition.queries) != 1 || len(newEdition.queries) != 1 {
+		t.Fatalf("edition calls: 5e=%v 5.5e=%v", oldEdition.queries, newEdition.queries)
+	}
 }
 
 func TestCatalogSearchHandlerSkipsShortQueries(t *testing.T) {

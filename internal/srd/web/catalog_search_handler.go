@@ -13,6 +13,21 @@ type catalogSearcher interface {
 	Search(rctx context.Context, query string) ([]catalog.SearchResult, error)
 }
 
+func CatalogSearchByEditionHandler(searchers map[string]catalogSearcher, defaultEdition string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		edition := r.URL.Query().Get("edition")
+		if edition == "" {
+			edition = defaultEdition
+		}
+		searcher, ok := searchers[edition]
+		if !ok || searcher == nil {
+			http.Error(w, "catalog edition unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		CatalogSearchHandler(searcher).ServeHTTP(w, r)
+	})
+}
+
 func CatalogSearchHandler(searcher catalogSearcher) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
