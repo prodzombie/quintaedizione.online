@@ -373,9 +373,10 @@ function renderCatalogSearchResults(container, results, edition) {
 	});
 }
 
-var catalogSearchTimer = null;
 function bindCatalogInput(input, results, edition) {
 	if (!input || !results || !bindOnce(input, 'catalog-search')) return;
+	input._catalogSearchState = { sequence: 0, timer: null, controller: null };
+	var state = input._catalogSearchState;
 	if (edition && bindOnce(edition, 'catalog-search-edition')) {
 		edition.addEventListener('change', function() {
 			input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -383,21 +384,29 @@ function bindCatalogInput(input, results, edition) {
 	}
 	input.addEventListener('input', function() {
 		var query = input.value.trim();
+		state.sequence++;
+		var sequence = state.sequence;
+		window.clearTimeout(state.timer);
+		if (state.controller) state.controller.abort();
+		state.controller = null;
+		results.innerHTML = '';
 		if (Array.from(query).length < 3) {
-			results.innerHTML = '';
 			return;
 		}
-		window.clearTimeout(catalogSearchTimer);
-		catalogSearchTimer = window.setTimeout(function() {
+		state.timer = window.setTimeout(function() {
 			var selectedEdition = edition ? edition.value : '5.5e';
-			fetch('/catalog-search?q=' + encodeURIComponent(query) + '&edition=' + encodeURIComponent(selectedEdition))
+			state.controller = new AbortController();
+			fetch('/catalog-search?q=' + encodeURIComponent(query) + '&edition=' + encodeURIComponent(selectedEdition), { signal: state.controller.signal })
 				.then(function(response) {
 					if (!response.ok) throw new Error('catalog unavailable');
 					return response.json();
 				})
-				.then(function(data) { renderCatalogSearchResults(results, data, selectedEdition); })
+				.then(function(data) {
+					if (sequence !== state.sequence || input.value.trim() !== query) return;
+					renderCatalogSearchResults(results, data, selectedEdition);
+				})
 				.catch(function() {
-					results.innerHTML = '';
+					if (sequence !== state.sequence || input.value.trim() !== query) return;
 					var error = document.createElement('div');
 					error.className = 'search-dropdown-empty';
 					error.textContent = 'Ricerca temporaneamente non disponibile.';
