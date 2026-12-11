@@ -260,16 +260,14 @@ func main() {
 	srdMux := http.NewServeMux()
 	srdHandlers.RegisterRoutes(srdMux)
 	legacySRDHandler := http.StripPrefix("/srd", srdMux)
-	if catalogPersistence.SupportsFullMonsterDetail() {
-		legacyTitleLookup := func(ctx context.Context, collection, source, slug string) (string, error) {
-			document, err := contentService.GetItem(ctx, collection, source+"/"+slug)
-			if err != nil {
-				return "", err
-			}
-			return document.Title, nil
+	legacyTitleLookup := func(ctx context.Context, collection, source, slug string) (string, error) {
+		document, err := contentService.GetItem(ctx, collection, source+"/"+slug)
+		if err != nil {
+			return "", err
 		}
-		mux.Handle("GET /srd/{collection}/{source}/{slug}", web.LegacyCatalogDetailHandler(catalogSearchers, legacyTitleLookup, legacySRDHandler))
+		return document.Title, nil
 	}
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", web.LegacyCatalogDetailHandler(catalogSearchers, legacyTitleLookup, legacySRDHandler))
 	mux.Handle("GET /srd/mostri/{source}/{slug}", web.LegacyMonsterDetailHandler(monsterReader, legacySRDHandler))
 	mux.Handle("/srd/", legacySRDHandler)
 
