@@ -334,14 +334,102 @@ function initFloatingCollectionSearch() {
 document.addEventListener('DOMContentLoaded', initFloatingCollectionSearch);
 document.body.addEventListener('htmx:afterSwap', initFloatingCollectionSearch);
 
+function renderCatalogSearchResults(container, results, edition) {
+	container.innerHTML = '';
+	if (results.length === 0) {
+		var empty = document.createElement('div');
+		empty.className = 'search-dropdown-empty';
+		empty.textContent = 'Nessun risultato.';
+		container.appendChild(empty);
+		return;
+	}
+	results.forEach(function(result) {
+		var link = document.createElement('a');
+		link.className = 'search-dropdown-item';
+		link.setAttribute('role', 'option');
+		link.href = '/catalog/' + encodeURIComponent(result.resource_type) + '/' + encodeURIComponent(edition) + '/' + encodeURIComponent(result.slug);
+		var title = document.createElement('div');
+		title.className = 'search-dropdown-item-title';
+		title.textContent = result.name;
+		link.appendChild(title);
+		var meta = document.createElement('div');
+		meta.className = 'search-dropdown-item-meta';
+		var type = document.createElement('span');
+		type.className = 'search-dropdown-badge';
+		type.textContent = result.resource_type;
+		meta.appendChild(type);
+		link.appendChild(meta);
+		if (result.excerpt_match) {
+			var snippet = document.createElement('div');
+			snippet.className = 'search-dropdown-snippet';
+			snippet.appendChild(document.createTextNode(result.excerpt_before || ''));
+			var match = document.createElement('mark');
+			match.textContent = result.excerpt_match;
+			snippet.appendChild(match);
+			snippet.appendChild(document.createTextNode(result.excerpt_after || ''));
+			link.appendChild(snippet);
+		}
+		container.appendChild(link);
+	});
+}
+
+var catalogSearchTimer = null;
+function bindCatalogInput(input, results, edition) {
+	if (!input || !results || !bindOnce(input, 'catalog-search')) return;
+	if (edition && bindOnce(edition, 'catalog-search-edition')) {
+		edition.addEventListener('change', function() {
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		});
+	}
+	input.addEventListener('input', function() {
+		var query = input.value.trim();
+		if (Array.from(query).length < 3) {
+			results.innerHTML = '';
+			return;
+		}
+		window.clearTimeout(catalogSearchTimer);
+		catalogSearchTimer = window.setTimeout(function() {
+			var selectedEdition = edition ? edition.value : '5.5e';
+			fetch('/catalog-search?q=' + encodeURIComponent(query) + '&edition=' + encodeURIComponent(selectedEdition))
+				.then(function(response) {
+					if (!response.ok) throw new Error('catalog unavailable');
+					return response.json();
+				})
+				.then(function(data) { renderCatalogSearchResults(results, data, selectedEdition); })
+				.catch(function() {
+					results.innerHTML = '';
+					var error = document.createElement('div');
+					error.className = 'search-dropdown-empty';
+					error.textContent = 'Ricerca temporaneamente non disponibile.';
+					results.appendChild(error);
+				});
+		}, 120);
+	});
+}
+
 // Global search (desktop inline dropdown with browse-on-focus)
 function initGlobalSearch() {
+	var landingInput = document.getElementById('landing-search-query');
+	var landingResults = document.getElementById('landing-search-results');
+	var landingEdition = document.getElementById('landing-search-edition');
+	var landingForm = document.getElementById('catalog-search-form');
+	bindCatalogInput(landingInput, landingResults, landingEdition);
+	if (landingForm && landingResults && bindOnce(landingForm, 'catalog-search-submit')) {
+		landingForm.addEventListener('submit', function(e) {
+			e.preventDefault();
+			var firstResult = landingResults.querySelector('a.search-dropdown-item');
+			if (firstResult) window.location.href = firstResult.href;
+		});
+	}
+
 	var searchInput = document.getElementById('global-search');
 	var searchResults = document.getElementById('search-results');
 	var searchForm = document.getElementById('search-form');
 	var searchCloseBtn = document.getElementById('search-close-btn');
 
 	if (!searchInput) return;
+	var editionSelect = document.getElementById('desktop-search-edition');
+	bindCatalogInput(searchInput, searchResults, editionSelect);
 
 	// Dropdown stays hidden until the user has typed at least 2 chars; an
 	// empty input clears any previous results so refocusing doesn't reopen
@@ -429,8 +517,7 @@ function initSearchOverlay() {
 
 	var overlayInput = document.getElementById('overlay-search-input');
 	var overlayResults = document.getElementById('overlay-results');
-	var overlayCollection = document.getElementById('overlay-collection');
-	var overlayForm = document.getElementById('overlay-search-form');
+	var overlayEdition = document.getElementById('overlay-search-edition');
 	var closeBtn = overlay.querySelector('.search-overlay-close');
 	var isMobile = window.matchMedia('(max-width: 640px)');
 
@@ -442,12 +529,14 @@ function initSearchOverlay() {
 		if (heroInput.value) {
 			overlayInput.value = heroInput.value;
 		}
+		var desktopEdition = document.getElementById('desktop-search-edition');
+		if (desktopEdition && overlayEdition) overlayEdition.value = desktopEdition.value;
 		setTimeout(function() {
 			overlayInput.focus();
 			// Trigger search only if text was synced; otherwise leave the
 			// panel empty until the user types.
-			if (overlayInput.value.trim().length >= 2) {
-				htmx.trigger(overlayInput, 'keyup');
+			if (Array.from(overlayInput.value.trim()).length >= 3) {
+				overlayInput.dispatchEvent(new Event('input', { bubbles: true }));
 			} else {
 				overlayResults.innerHTML = '';
 			}
@@ -459,7 +548,6 @@ function initSearchOverlay() {
 		document.body.style.overflow = '';
 		overlayResults.innerHTML = '';
 		overlayInput.value = '';
-		overlayCollection.value = '';
 	}
 
 	// Open overlay when hero input is focused on mobile
@@ -487,36 +575,13 @@ function initSearchOverlay() {
 				document.body.style.overflow = '';
 				var olResults = document.getElementById('overlay-results');
 				var olInput = document.getElementById('overlay-search-input');
-				var olCollection = document.getElementById('overlay-collection');
 				if (olResults) olResults.innerHTML = '';
 				if (olInput) olInput.value = '';
-				if (olCollection) olCollection.value = '';
 			}
 		});
 	}
 
-	// Block HTMX request and clear results until the user has typed at
-	// least 2 chars; matches the desktop dropdown behaviour.
-	if (overlayForm && bindOnce(overlayForm, 'search-overlay-form')) {
-		overlayForm.addEventListener('htmx:beforeRequest', function(evt) {
-			if (overlayInput.value.trim().length < 2) {
-				evt.detail.cancel = true;
-				if (overlayResults) {
-					overlayResults.innerHTML = '';
-				}
-			}
-		});
-	}
-
-	// Sync sidebar tab clicks with hidden collection input (event delegation)
-	if (overlayResults && bindOnce(overlayResults, 'search-overlay-results')) {
-		overlayResults.addEventListener('click', function(e) {
-			var tab = e.target.closest('.search-browse-tab');
-			if (tab) {
-				overlayCollection.value = tab.getAttribute('data-collection') || '';
-			}
-		});
-	}
+	bindCatalogInput(overlayInput, overlayResults, overlayEdition);
 }
 
 document.addEventListener('DOMContentLoaded', function() {

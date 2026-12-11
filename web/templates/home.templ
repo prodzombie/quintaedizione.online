@@ -11,8 +11,7 @@ templ HomePage(data models.HomePageData) {
 			<p>Regole, personaggi, magia e bestiario per D&amp;D 5e in italiano.</p>
 
 			<div class="search-container-wrapper">
-				<form id="search-form" action="/srd/search" method="get" hx-get="/srd/search/dropdown" hx-trigger="keyup changed delay:100ms from:#global-search, search from:#global-search" hx-target="#search-results" hx-indicator="#search-spinner" hx-include="#desktop-collection">
-					<input type="hidden" name="collection" id="desktop-collection" value=""/>
+				<form id="search-form" action="/srd/search" method="get">
 					<div class="search-input-group">
 						<svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 							<path d="M9 17C13.4183 17 17 13.4183 17 9C17 4.58172 13.4183 1 9 1C4.58172 1 1 4.58172 1 9C1 13.4183 4.58172 17 9 17Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -22,13 +21,14 @@ templ HomePage(data models.HomePageData) {
 							type="text"
 							name="q"
 							id="global-search"
+							data-catalog-search
 							placeholder="Cerca in tutte le collezioni..."
 							class="field flex-1"
 							autocomplete="off"
 							aria-label="Cerca contenuti"
 							aria-controls="search-results"
 							aria-autocomplete="list"
-							minlength="2"
+							minlength="3"
 						/>
 						<div id="search-spinner" class="htmx-indicator flex items-center">
 							<span class="spinner"></span>
@@ -42,6 +42,11 @@ templ HomePage(data models.HomePageData) {
 							✕
 						</button>
 					</div>
+					<label class="search-edition-label" for="desktop-search-edition">Edizione</label>
+					<select id="desktop-search-edition" data-catalog-edition class="field">
+						<option value="5.5e" selected>5.5e (2024)</option>
+						<option value="5e">5e (2014)</option>
+					</select>
 				</form>
 				<div id="search-results" class="search-dropdown" role="listbox" aria-live="polite"></div>
 			</div>
@@ -49,18 +54,23 @@ templ HomePage(data models.HomePageData) {
 			<div id="search-overlay" class="search-overlay" aria-modal="true" role="dialog" aria-label="Cerca">
 				<div class="search-overlay-header">
 					<button type="button" class="search-overlay-close" aria-label="Chiudi ricerca">✕</button>
-					<form id="overlay-search-form" action="/srd/search" method="get" hx-get="/srd/search/dropdown" hx-trigger="keyup changed delay:100ms from:#overlay-search-input, search from:#overlay-search-input" hx-target="#overlay-results" hx-include="#overlay-collection">
-						<input type="hidden" name="collection" id="overlay-collection" value=""/>
+					<form id="overlay-search-form" action="/srd/search" method="get">
 						<input
 							type="text"
 							name="q"
 							id="overlay-search-input"
+							data-catalog-search
 							placeholder="Cerca..."
 							class="field flex-1"
 							autocomplete="off"
 							aria-label="Cerca contenuti"
-							minlength="2"
+							minlength="3"
 						/>
+						<label class="search-edition-label" for="overlay-search-edition">Edizione</label>
+						<select id="overlay-search-edition" data-catalog-edition class="field">
+							<option value="5.5e" selected>5.5e (2024)</option>
+							<option value="5e">5e (2014)</option>
+						</select>
 					</form>
 				</div>
 				<div id="overlay-results" class="search-overlay-results" role="listbox" aria-live="polite"></div>

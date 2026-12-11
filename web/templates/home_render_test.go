@@ -21,6 +21,10 @@ func TestHomePageProvidesNativeCompendiumSearch(t *testing.T) {
 		`action="/srd/search"`,
 		`method="get"`,
 		`name="q"`,
+		`data-catalog-search`,
+		`data-catalog-edition`,
+		`minlength="3"`,
+		`value="5.5e"`,
 	} {
 		if !strings.Contains(html, expected) {
 			t.Errorf("expected Compendio home to contain %q", expected)

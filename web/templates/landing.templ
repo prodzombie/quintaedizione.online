@@ -10,22 +10,22 @@ templ LandingPage() {
 				<h1>Trova quello che serve al tavolo.</h1>
 				<p>Consulta il compendio, prepara una sessione o cerca una risorsa.</p>
 
-				<form id="cerca" class="landing-search" action="/cerca" method="get" role="search">
+				<form id="catalog-search-form" class="landing-search" action="/cerca" method="get" role="search">
 					<label class="sr-only" for="landing-search-query">Cerca nel sito</label>
 					<div class="landing-search-field">
 						<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<circle cx="11" cy="11" r="8"></circle>
 							<path d="m21 21-4.35-4.35"></path>
 						</svg>
-						<input id="landing-search-query" name="q" type="search" placeholder="Cerca regole, incantesimi, mostri..." required/>
+						<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca regole, incantesimi, mostri..." autocomplete="off" minlength="3" aria-controls="landing-search-results" aria-autocomplete="list"/>
 					</div>
-					<label class="sr-only" for="landing-search-scope">Cerca in</label>
-					<select id="landing-search-scope" name="scope" aria-label="Cerca in">
-						<option value="srd">Compendio</option>
-						<option value="mappe">Mappe</option>
-						<option value="generatori">Generatori</option>
+					<label class="sr-only" for="landing-search-edition">Edizione</label>
+					<select id="landing-search-edition" data-catalog-edition aria-label="Edizione">
+						<option value="5.5e" selected>5.5e (2024)</option>
+						<option value="5e">5e (2014)</option>
 					</select>
 					<button type="submit">Cerca</button>
+					<div id="landing-search-results" class="search-dropdown" role="listbox" aria-live="polite"></div>
 				</form>
 			</header>
 

@@ -45,7 +45,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"hero hero-map\" style=\"--map-bg: url('/static/img/dyson-map-2.webp')\"><h1>Compendio</h1><p>Regole, personaggi, magia e bestiario per D&amp;D 5e in italiano.</p><div class=\"search-container-wrapper\"><form id=\"search-form\" action=\"/srd/search\" method=\"get\" hx-get=\"/srd/search/dropdown\" hx-trigger=\"keyup changed delay:100ms from:#global-search, search from:#global-search\" hx-target=\"#search-results\" hx-indicator=\"#search-spinner\" hx-include=\"#desktop-collection\"><input type=\"hidden\" name=\"collection\" id=\"desktop-collection\" value=\"\"><div class=\"search-input-group\"><svg class=\"search-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\"><path d=\"M9 17C13.4183 17 17 13.4183 17 9C17 4.58172 13.4183 1 9 1C4.58172 1 1 4.58172 1 9C1 13.4183 4.58172 17 9 17Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M19 19L14.65 14.65\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg> <input type=\"text\" name=\"q\" id=\"global-search\" placeholder=\"Cerca in tutte le collezioni...\" class=\"field flex-1\" autocomplete=\"off\" aria-label=\"Cerca contenuti\" aria-controls=\"search-results\" aria-autocomplete=\"list\" minlength=\"2\"><div id=\"search-spinner\" class=\"htmx-indicator flex items-center\"><span class=\"spinner\"></span></div><button type=\"reset\" id=\"search-close-btn\" class=\"search-close-btn\" aria-label=\"Cancella ricerca\">✕</button></div></form><div id=\"search-results\" class=\"search-dropdown\" role=\"listbox\" aria-live=\"polite\"></div></div><div id=\"search-overlay\" class=\"search-overlay\" aria-modal=\"true\" role=\"dialog\" aria-label=\"Cerca\"><div class=\"search-overlay-header\"><button type=\"button\" class=\"search-overlay-close\" aria-label=\"Chiudi ricerca\">✕</button><form id=\"overlay-search-form\" action=\"/srd/search\" method=\"get\" hx-get=\"/srd/search/dropdown\" hx-trigger=\"keyup changed delay:100ms from:#overlay-search-input, search from:#overlay-search-input\" hx-target=\"#overlay-results\" hx-include=\"#overlay-collection\"><input type=\"hidden\" name=\"collection\" id=\"overlay-collection\" value=\"\"> <input type=\"text\" name=\"q\" id=\"overlay-search-input\" placeholder=\"Cerca...\" class=\"field flex-1\" autocomplete=\"off\" aria-label=\"Cerca contenuti\" minlength=\"2\"></form></div><div id=\"overlay-results\" class=\"search-overlay-results\" role=\"listbox\" aria-live=\"polite\"></div></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"hero hero-map\" style=\"--map-bg: url('/static/img/dyson-map-2.webp')\"><h1>Compendio</h1><p>Regole, personaggi, magia e bestiario per D&amp;D 5e in italiano.</p><div class=\"search-container-wrapper\"><form id=\"search-form\" action=\"/srd/search\" method=\"get\"><div class=\"search-input-group\"><svg class=\"search-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\"><path d=\"M9 17C13.4183 17 17 13.4183 17 9C17 4.58172 13.4183 1 9 1C4.58172 1 1 4.58172 1 9C1 13.4183 4.58172 17 9 17Z\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path> <path d=\"M19 19L14.65 14.65\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg> <input type=\"text\" name=\"q\" id=\"global-search\" data-catalog-search placeholder=\"Cerca in tutte le collezioni...\" class=\"field flex-1\" autocomplete=\"off\" aria-label=\"Cerca contenuti\" aria-controls=\"search-results\" aria-autocomplete=\"list\" minlength=\"3\"><div id=\"search-spinner\" class=\"htmx-indicator flex items-center\"><span class=\"spinner\"></span></div><button type=\"reset\" id=\"search-close-btn\" class=\"search-close-btn\" aria-label=\"Cancella ricerca\">✕</button></div><label class=\"search-edition-label\" for=\"desktop-search-edition\">Edizione</label> <select id=\"desktop-search-edition\" data-catalog-edition class=\"field\"><option value=\"5.5e\" selected>5.5e (2024)</option> <option value=\"5e\">5e (2014)</option></select></form><div id=\"search-results\" class=\"search-dropdown\" role=\"listbox\" aria-live=\"polite\"></div></div><div id=\"search-overlay\" class=\"search-overlay\" aria-modal=\"true\" role=\"dialog\" aria-label=\"Cerca\"><div class=\"search-overlay-header\"><button type=\"button\" class=\"search-overlay-close\" aria-label=\"Chiudi ricerca\">✕</button><form id=\"overlay-search-form\" action=\"/srd/search\" method=\"get\"><input type=\"text\" name=\"q\" id=\"overlay-search-input\" data-catalog-search placeholder=\"Cerca...\" class=\"field flex-1\" autocomplete=\"off\" aria-label=\"Cerca contenuti\" minlength=\"3\"> <label class=\"search-edition-label\" for=\"overlay-search-edition\">Edizione</label> <select id=\"overlay-search-edition\" data-catalog-edition class=\"field\"><option value=\"5.5e\" selected>5.5e (2024)</option> <option value=\"5e\">5e (2014)</option></select></form></div><div id=\"overlay-results\" class=\"search-overlay-results\" role=\"listbox\" aria-live=\"polite\"></div></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -57,7 +57,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				var templ_7745c5c3_Var3 string
 				templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(formatCount(data.Total))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 73, Col: 38}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 83, Col: 38}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 				if templ_7745c5c3_Err != nil {
@@ -70,7 +70,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				var templ_7745c5c3_Var4 string
 				templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(len(data.Collections)))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 77, Col: 50}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 87, Col: 50}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 				if templ_7745c5c3_Err != nil {
@@ -88,7 +88,7 @@ func HomePage(data models.HomePageData) templ.Component {
 					var templ_7745c5c3_Var5 string
 					templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(data.Editions))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 82, Col: 43}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 92, Col: 43}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 					if templ_7745c5c3_Err != nil {
@@ -116,7 +116,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				var templ_7745c5c3_Var6 templ.SafeURL
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/srd/area/" + group.Slug))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 90, Col: 50}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 100, Col: 50}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -129,7 +129,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				var templ_7745c5c3_Var7 string
 				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 92, Col: 54}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 102, Col: 54}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 				if templ_7745c5c3_Err != nil {
@@ -147,7 +147,7 @@ func HomePage(data models.HomePageData) templ.Component {
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(formatCount(group.Total))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 94, Col: 91}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 104, Col: 91}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 					if templ_7745c5c3_Err != nil {
@@ -170,7 +170,7 @@ func HomePage(data models.HomePageData) templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(group.Description)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 98, Col: 63}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 108, Col: 63}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {
@@ -193,7 +193,7 @@ func HomePage(data models.HomePageData) templ.Component {
 					var templ_7745c5c3_Var10 string
 					templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(collection.Label)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 102, Col: 29}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 112, Col: 29}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 					if templ_7745c5c3_Err != nil {
@@ -211,7 +211,7 @@ func HomePage(data models.HomePageData) templ.Component {
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 105, Col: 58}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/home.templ`, Line: 115, Col: 58}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 				if templ_7745c5c3_Err != nil {
