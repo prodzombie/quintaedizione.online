@@ -348,6 +348,7 @@ function renderCatalogSearchResults(container, results, edition) {
 		link.className = 'search-dropdown-item';
 		link.setAttribute('role', 'option');
 		link.href = '/catalog/' + encodeURIComponent(result.resource_type) + '/' + encodeURIComponent(edition) + '/' + encodeURIComponent(result.slug);
+		if (result.class_slug) link.search = '?class_slug=' + encodeURIComponent(result.class_slug);
 		var title = document.createElement('div');
 		title.className = 'search-dropdown-item-title';
 		title.textContent = result.name;
