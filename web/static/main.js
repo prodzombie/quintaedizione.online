@@ -1352,6 +1352,54 @@ function initHeadingAnchors() {
 	});
 }
 
+function selectedPlainText(selection) {
+	if (selection.rangeCount === 0) return '';
+	var wrapper = document.createElement('div');
+	wrapper.appendChild(selection.getRangeAt(0).cloneContents());
+	var output = [];
+	var blockTags = /^(ADDRESS|ARTICLE|BLOCKQUOTE|DIV|H[1-6]|LI|P|PRE|SECTION|TR)$/;
+	function walk(node) {
+		if (node.nodeType === Node.TEXT_NODE) {
+			output.push(node.nodeValue);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		if (node.tagName === 'BR') {
+			output.push('\n');
+			return;
+		}
+		var block = blockTags.test(node.tagName);
+		if (block && output.length && output[output.length - 1] !== '\n') output.push('\n');
+		Array.from(node.childNodes).forEach(walk);
+		if (block && output.length && output[output.length - 1] !== '\n') output.push('\n');
+	}
+	Array.from(wrapper.childNodes).forEach(walk);
+	return output.join('').replace(/\n{3,}/g, '\n\n').replace(/\n$/, '');
+}
+
+function initEntrySelectionCopy() {
+	if (initEntrySelectionCopy._bound) return;
+	initEntrySelectionCopy._bound = true;
+	document.addEventListener('copy', function(event) {
+		var selection = window.getSelection();
+		if (!selection || selection.isCollapsed || !selection.toString()) return;
+		var active = document.activeElement;
+		if (active && (/^(INPUT|TEXTAREA)$/.test(active.tagName) || active.isContentEditable)) return;
+		var start = selection.anchorNode && (selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode : selection.anchorNode.parentElement);
+		var end = selection.focusNode && (selection.focusNode.nodeType === Node.ELEMENT_NODE ? selection.focusNode : selection.focusNode.parentElement);
+		var startEntry = start && start.closest('.item-content');
+		var endEntry = end && end.closest('.item-content');
+		if (startEntry && startEntry === endEntry) {
+			if (event.clipboardData) {
+				event.clipboardData.setData('text/plain', selectedPlainText(selection));
+				event.preventDefault();
+			}
+			return;
+		}
+		event.preventDefault();
+	});
+}
+
 document.addEventListener('DOMContentLoaded', () => {
 	initThemeToggle();
 	initHamburgerMenu();
@@ -1366,6 +1414,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	initQuickFilterChips();
 	initItemKeyboardNav();
 	initHeadingAnchors();
+	initEntrySelectionCopy();
 	initPageSpecificScripts();
 });
 
