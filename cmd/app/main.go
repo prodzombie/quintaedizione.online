@@ -149,23 +149,19 @@ func main() {
 		}
 	})
 	catalogSearchers := make(map[string]web.CatalogSearcher, 2)
-	for _, edition := range []struct {
-		name string
-		env  string
-	}{
-		{name: "5e", env: "CATALOG_API_5E_ADDR"},
-		{name: "5.5e", env: "CATALOG_API_55E_ADDR"},
-	} {
-		address := os.Getenv(edition.env)
-		if address == "" {
+	for edition, apiConfig := range infrastructure.LoadCatalogAPIConfigs() {
+		if apiConfig.Address == "" {
 			continue
 		}
-		client, err := catalogPersistence.NewSearchClient(context.Background(), address)
+		client, err := catalogPersistence.NewSearchClient(context.Background(), apiConfig.Address, catalogPersistence.SearchClientOptions{
+			APIKey: apiConfig.APIKey,
+			TLS:    apiConfig.TLS,
+		})
 		if err != nil {
-			log.Fatalf("Failed to initialize %s catalog API client: %v", edition.name, err)
+			log.Fatalf("Failed to initialize %s catalog API client: %v", edition, err)
 		}
 		defer client.Close()
-		catalogSearchers[edition.name] = client
+		catalogSearchers[edition] = client
 	}
 	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultSourceShort))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)

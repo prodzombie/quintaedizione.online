@@ -14,6 +14,17 @@ cp .env.example .env  # configura PORT (default: 8000)
 make run              # genera template, formatta, avvia il server
 ```
 
+## Catalog API
+
+The catalog search and detail pages use one gRPC API instance per edition. Set
+`CATALOG_API_5E_ADDR` and `CATALOG_API_55E_ADDR` to the corresponding targets.
+Each edition also accepts an optional `CATALOG_API_*_API_KEY` and a
+`CATALOG_API_*_TLS` value (`true` or `false`). TLS uses the system trust store
+and is disabled by default for local development; enable it for remote targets
+that terminate TLS. The app sends configured keys as `x-api-key` metadata and
+always sends `accept-language: it` for localized catalog calls. `docker compose`
+passes these values through to the app container.
+
 ## Comandi
 
 | Comando              | Descrizione                        |
