@@ -14,53 +14,43 @@ type testLegacyCatalogSearcher struct {
 	queries []string
 }
 
+type legacyCatalogDetailReader map[string]catalog.Detail
+
+func (r legacyCatalogDetailReader) GetDetail(_ context.Context, resourceType, slug, _ string) (catalog.Detail, error) {
+	_ = resourceType
+	return r[slug], nil
+}
+
 func (s *testLegacyCatalogSearcher) Search(_ context.Context, query string) ([]catalog.SearchResult, error) {
 	s.queries = append(s.queries, query)
 	return s.results[query], nil
 }
 
-func TestLegacyCatalogDetailRedirectsOnlyExactUnambiguousAPIIdentities(t *testing.T) {
-	spells := []catalog.SearchResult{
-		{ResourceType: "monsters", Slug: "fire-monster", Name: "Palla di fuoco"},
-		{ResourceType: "spells", Slug: "fireball", Name: "Palla di Fuoco"},
-	}
-	subclasses := []catalog.SearchResult{
-		{ResourceType: "subclasses", Slug: "evocation", ClassSlug: "wizard", Name: "Evocazione"},
-	}
-	capped := make([]catalog.SearchResult, 20)
-	capped[0] = catalog.SearchResult{ResourceType: "spells", Slug: "capped", Name: "Capped"}
-	for i := 1; i < len(capped); i++ {
-		capped[i] = catalog.SearchResult{ResourceType: "spells", Slug: "decoy", Name: "Altro"}
-	}
+func TestLegacyCatalogKeepsPartialResourcesEmbeddedAndRedirectsCompleteMonster(t *testing.T) {
 	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{
-		"Palla di fuoco": spells,
-		"Evocazione":     subclasses,
-		"Capped":         capped,
+		"Palla di fuoco": {{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco"}},
+		"Ghoul":          {{ResourceType: "monsters", Slug: "ghoul-api", Name: "Ghoul"}},
+		"Specter":        {{ResourceType: "monsters", Slug: "specter-api", Name: "Specter"}},
 	}}
-	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("legacy detail"))
-	})
-	lookup := func(_ context.Context, _ string, source, slug string) (string, error) {
-		return map[string]string{
-			"5.5e/palla-di-fuoco": "Palla di fuoco",
-			"5.5e/evocazione":     "Evocazione",
-			"5.5e/capped":         "Capped",
-		}[source+"/"+slug], nil
+	details := legacyCatalogDetailReader{
+		"ghoul-api":   {ResourceType: "monsters", Slug: "ghoul-api", Name: "Ghoul", Complete: true, Monster: &catalog.MonsterResource{Slug: "ghoul-api", Name: "Ghoul", HasCombatStats: true}},
+		"specter-api": {ResourceType: "monsters", Slug: "specter-api", Name: "Specter", Complete: false, Monster: &catalog.MonsterResource{Slug: "specter-api", Name: "Specter"}},
+	}
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("legacy detail")) })
+	lookup := func(_ context.Context, _ string, _ string, slug string) (string, error) {
+		return map[string]string{"palla-di-fuoco": "Palla di fuoco", "ghoul": "Ghoul", "specter": "Specter"}[slug], nil
 	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(map[string]CatalogSearcher{
-		"5.5e": searcher,
-	}, lookup, fallback))
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(map[string]CatalogSearcher{"5e": searcher}, map[string]CatalogDetailReader{"5e": details}, lookup, fallback))
 
 	cases := []struct {
 		path         string
 		wantLocation string
 		wantBody     string
 	}{
-		{path: "/srd/incantesimi/5.5e/palla-di-fuoco", wantLocation: "/catalog/spells/5.5e/fireball"},
-		{path: "/srd/classi/5.5e/evocazione", wantLocation: "/catalog/subclasses/5.5e/evocation?class_slug=wizard"},
-		{path: "/srd/incantesimi/5.5e/capped", wantBody: "legacy detail"},
+		{path: "/srd/incantesimi/5e/palla-di-fuoco", wantBody: "legacy detail"},
+		{path: "/srd/mostri/5e/ghoul", wantLocation: "/catalog/monsters/5e/ghoul-api"},
+		{path: "/srd/mostri/5e/specter", wantBody: "legacy detail"},
 	}
 	for _, test := range cases {
 		response := httptest.NewRecorder()
@@ -72,8 +62,5 @@ func TestLegacyCatalogDetailRedirectsOnlyExactUnambiguousAPIIdentities(t *testin
 		} else if response.Code != http.StatusOK || response.Body.String() != test.wantBody {
 			t.Errorf("GET %s = status %d, body %q, want legacy fallback", test.path, response.Code, response.Body.String())
 		}
-	}
-	if len(searcher.queries) != 3 || searcher.queries[0] != "Palla di fuoco" || searcher.queries[1] != "Evocazione" || searcher.queries[2] != "Capped" {
-		t.Fatalf("legacy title queries were %#v", searcher.queries)
 	}
 }

@@ -267,7 +267,7 @@ func main() {
 		}
 		return document.Title, nil
 	}
-	mux.Handle("GET /srd/{collection}/{source}/{slug}", web.LegacyCatalogDetailHandler(catalogSearchers, legacyTitleLookup, legacySRDHandler))
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", web.LegacyCatalogDetailHandler(catalogSearchers, catalogDetailReaders, legacyTitleLookup, legacySRDHandler))
 	mux.Handle("GET /srd/mostri/{source}/{slug}", web.LegacyMonsterDetailHandler(monsterReader, legacySRDHandler))
 	mux.Handle("/srd/", legacySRDHandler)
 

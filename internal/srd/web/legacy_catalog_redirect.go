@@ -13,26 +13,14 @@ import (
 
 type LegacyCatalogTitleLookup func(context.Context, string, string, string) (string, error)
 
-var legacyCollectionResourceTypes = map[string]map[string]struct{}{
-	"backgrounds":     {"backgrounds": {}},
-	"classi":          {"classes": {}, "subclasses": {}},
-	"equipaggiamenti": {"equipment": {}},
-	"incantesimi":     {"spells": {}},
-	"mostri":          {"monsters": {}},
-	"oggetti_magici":  {"magic-items": {}},
-	"regole":          {"rules": {}},
-	"specie":          {"species": {}},
-	"talenti":         {"feats": {}},
-}
-
-func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, titleLookup LegacyCatalogTitleLookup, fallback http.Handler) http.Handler {
+func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details map[string]CatalogDetailReader, titleLookup LegacyCatalogTitleLookup, fallback http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		collection := r.PathValue("collection")
 		source := r.PathValue("source")
 		legacySlug := r.PathValue("slug")
-		expectedTypes, supported := legacyCollectionResourceTypes[collection]
+		detailReader := details[source]
 		searcher := searchers[source]
-		if !supported || searcher == nil || titleLookup == nil {
+		if collection != "mostri" || searcher == nil || detailReader == nil || titleLookup == nil {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
@@ -52,7 +40,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, titleLooku
 		}
 		var match *catalogapi.SearchResult
 		for _, result := range results {
-			if _, ok := expectedTypes[result.ResourceType]; !ok || result.Slug == "" {
+			if result.ResourceType != "monsters" || result.Slug == "" {
 				continue
 			}
 			if normalizeCatalogName(result.Name) != normalizeCatalogName(title) {
@@ -66,6 +54,11 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, titleLooku
 			match = &candidate
 		}
 		if match == nil {
+			serveLegacyCatalogFallback(w, r, fallback)
+			return
+		}
+		detail, err := detailReader.GetDetail(r.Context(), "monsters", match.Slug, "")
+		if err != nil || !detail.Complete || detail.Monster == nil {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
