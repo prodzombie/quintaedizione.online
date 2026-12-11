@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/domain/monster"
 	catalogapi "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"golang.org/x/text/unicode/norm"
 )
 
 type MonsterCatalog interface {
@@ -18,10 +21,31 @@ type MonsterCatalog interface {
 }
 
 type MonsterReader struct {
-	catalogs  map[string]MonsterCatalog
-	fallback  monster.Reader
-	mu        sync.Mutex
-	snapshots map[string][]monster.Monster
+	catalogs      map[string]MonsterCatalog
+	fallback      monster.Reader
+	mu            sync.Mutex
+	snapshots     map[string][]monster.Monster
+	legacySlugs   map[string]map[string]string
+	unresolvedIDs map[string][]string
+}
+
+var explicitLegacyMonsterAliases = map[string]map[string]string{
+	"5e": {
+		"cinghiale-mannaro": "wereboar-human",
+		"lupo-mannaro":      "werewolf-human",
+		"orso-mannaro":      "werebear-human",
+		"tigre-mannara":     "weretiger-human",
+		"topo-mannaro":      "wererat-human",
+		"vampiro":           "vampire-vampire",
+	},
+	"5.5e": {
+		"cinghiale-mannaro": "wereboar-human",
+		"lupo-mannaro":      "werewolf-human",
+		"orso-mannaro":      "werebear-human",
+		"tigre-mannara":     "weretiger-human",
+		"topo-mannaro":      "wererat-human",
+		"vampiro":           "vampire-vampire",
+	},
 }
 
 func NewMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reader) *MonsterReader {
@@ -29,7 +53,13 @@ func NewMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reade
 	for edition, client := range catalogs {
 		clients[edition] = client
 	}
-	return &MonsterReader{catalogs: clients, fallback: fallback, snapshots: make(map[string][]monster.Monster)}
+	return &MonsterReader{
+		catalogs:      clients,
+		fallback:      fallback,
+		snapshots:     make(map[string][]monster.Monster),
+		legacySlugs:   make(map[string]map[string]string),
+		unresolvedIDs: make(map[string][]string),
+	}
 }
 
 func (r *MonsterReader) Search(ctx context.Context, query monster.SearchQuery) ([]monster.Monster, error) {
@@ -101,6 +131,14 @@ func (r *MonsterReader) FindByID(ctx context.Context, source, id string) (monste
 			return item, nil
 		}
 	}
+	if slug := r.legacySlugs[source][id]; slug != "" {
+		for _, item := range items {
+			if item.ID == slug {
+				item.ID = id
+				return item, nil
+			}
+		}
+	}
 	if r.fallback != nil {
 		return r.fallback.FindByID(ctx, source, id)
 	}
@@ -154,6 +192,74 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 		}
 		items = append(items, item)
 	}
+	legacySlugs, unresolved, err := r.resolveLegacyIDs(ctx, source, items)
+	if err != nil {
+		return nil, err
+	}
 	r.snapshots[source] = items
+	r.legacySlugs[source] = legacySlugs
+	r.unresolvedIDs[source] = unresolved
+	if len(unresolved) > 0 {
+		slog.Default().Warn("legacy monster identifiers have no API match; embedded records remain available", "edition", source, "ids", unresolved)
+	}
 	return items, nil
+}
+
+func (r *MonsterReader) resolveLegacyIDs(ctx context.Context, source string, items []monster.Monster) (map[string]string, []string, error) {
+	aliases := make(map[string]string)
+	if r.fallback == nil {
+		return aliases, nil, nil
+	}
+	legacy, err := r.fallback.Search(ctx, monster.SearchQuery{Source: source, Limit: int(^uint(0) >> 1)})
+	if err != nil {
+		return nil, nil, fmt.Errorf("load %s legacy monster identities: %w", source, err)
+	}
+	bySlug := make(map[string]monster.Monster, len(items))
+	byName := make(map[string][]string, len(items))
+	for _, item := range items {
+		bySlug[item.ID] = item
+		key := normalizeMonsterName(item.Name)
+		byName[key] = append(byName[key], item.ID)
+	}
+	explicit := explicitLegacyMonsterAliases[source]
+	var unresolved []string
+	for _, item := range legacy {
+		if _, ok := bySlug[item.ID]; ok {
+			aliases[item.ID] = item.ID
+			continue
+		}
+		candidates := byName[normalizeMonsterName(item.Name)]
+		if len(candidates) == 1 {
+			aliases[item.ID] = candidates[0]
+			continue
+		}
+		if slug := explicit[item.ID]; slug != "" {
+			if _, ok := bySlug[slug]; ok {
+				aliases[item.ID] = slug
+				continue
+			}
+		}
+		unresolved = append(unresolved, item.ID)
+	}
+	sort.Strings(unresolved)
+	return aliases, unresolved, nil
+}
+
+func (r *MonsterReader) UnresolvedLegacyIDs(source string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.unresolvedIDs[source]...)
+}
+
+func normalizeMonsterName(value string) string {
+	var normalized strings.Builder
+	for _, char := range norm.NFD.String(strings.ToLower(value)) {
+		if unicode.Is(unicode.Mn, char) {
+			continue
+		}
+		if unicode.IsLetter(char) || unicode.IsNumber(char) {
+			normalized.WriteRune(char)
+		}
+	}
+	return normalized.String()
 }

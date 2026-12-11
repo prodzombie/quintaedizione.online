@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/domain/monster"
@@ -13,6 +14,33 @@ type fakeCatalog struct {
 	details   map[string]catalogapi.Detail
 	listCalls int
 	getCalls  int
+}
+
+type fakeFallback struct {
+	items []monster.Monster
+}
+
+func (f fakeFallback) Search(_ context.Context, query monster.SearchQuery) ([]monster.Monster, error) {
+	var result []monster.Monster
+	for _, item := range f.items {
+		if item.Source == query.Source {
+			result = append(result, item)
+		}
+	}
+	return result, nil
+}
+
+func (f fakeFallback) FindByID(_ context.Context, source, id string) (monster.Monster, error) {
+	for _, item := range f.items {
+		if item.Source == source && item.ID == id {
+			return item, nil
+		}
+	}
+	return monster.Monster{}, errors.New("not found")
+}
+
+func (f fakeFallback) Facets(context.Context, string) (monster.FacetSet, error) {
+	return monster.FacetSet{}, nil
 }
 
 func (f *fakeCatalog) ListMonsters(context.Context) ([]catalogapi.MonsterSummary, error) {
@@ -53,5 +81,50 @@ func TestMonsterReaderHydratesAndCachesOneEditionSnapshot(t *testing.T) {
 	}
 	if api.listCalls != 1 || api.getCalls != 2 {
 		t.Fatalf("API calls after repeated queries: list=%d get=%d, want 1 and 2", api.listCalls, api.getCalls)
+	}
+}
+
+func TestMonsterReaderResolvesLegacyIDsWithoutGuessingVariants(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{
+			{Slug: "ghoul", Name: "Ghoul"},
+			{Slug: "werewolf-human", Name: "Lupo mannaro, forma umana"},
+			{Slug: "vampire-vampire", Name: "Vampiro, forma di vampiro"},
+			{Slug: "giant-octopus", Name: "Piovra gigante"},
+		},
+		details: map[string]catalogapi.Detail{
+			"ghoul":           {Name: "Ghoul", Complete: true, Fields: map[string]any{"name": "Ghoul", "type": "undead", "challenge_rating": float64(1), "xp": float64(200)}},
+			"werewolf-human":  {Name: "Lupo mannaro, forma umana", Complete: true, Fields: map[string]any{"name": "Lupo mannaro, forma umana", "type": "humanoid", "challenge_rating": float64(3), "xp": float64(700)}},
+			"vampire-vampire": {Name: "Vampiro, forma di vampiro", Complete: true, Fields: map[string]any{"name": "Vampiro, forma di vampiro", "type": "undead", "challenge_rating": float64(13), "xp": float64(10000)}},
+			"giant-octopus":   {Name: "Piovra gigante", Complete: true, Fields: map[string]any{"name": "Piovra gigante", "type": "beast", "challenge_rating": float64(1), "xp": float64(200)}},
+		},
+	}
+	fallback := fakeFallback{items: []monster.Monster{
+		{ID: "legacy-ghoul", Source: "5.5e", Name: "GHÓUL", XP: 200},
+		{ID: "lupo-mannaro", Source: "5.5e", Name: "Lupo mannaro", XP: 700},
+		{ID: "vampiro", Source: "5.5e", Name: "Vampiro", XP: 10000},
+		{ID: "piovra", Source: "5.5e", Name: "Piovra", XP: 10},
+	}}
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5.5e": api}, fallback)
+
+	cases := []struct {
+		id       string
+		wantName string
+		wantXP   int
+	}{
+		{id: "legacy-ghoul", wantName: "Ghoul", wantXP: 200},
+		{id: "lupo-mannaro", wantName: "Lupo mannaro, forma umana", wantXP: 700},
+		{id: "vampiro", wantName: "Vampiro, forma di vampiro", wantXP: 10000},
+		{id: "piovra", wantName: "Piovra", wantXP: 10},
+	}
+	for _, test := range cases {
+		got, err := reader.FindByID(context.Background(), "5.5e", test.id)
+		if err != nil {
+			t.Errorf("FindByID(%q): %v", test.id, err)
+			continue
+		}
+		if got.ID != test.id || got.Name != test.wantName || got.XP != test.wantXP {
+			t.Errorf("FindByID(%q) = %+v, want preserved ID and %q/%d XP", test.id, got, test.wantName, test.wantXP)
+		}
 	}
 }
