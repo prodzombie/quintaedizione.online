@@ -11,7 +11,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 type spellDetailServer struct {
@@ -183,7 +182,7 @@ func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
 	}
 }
 
-func TestDetailFromEnvelopePrefersCompleteAPIObject(t *testing.T) {
+func TestDetailFromEnvelopeKeepsNonMonsterResponsePartial(t *testing.T) {
 	var envelope map[string]any
 	encoded := []byte(`{"spell":{"slug":"fireball","name":"Palla di fuoco","range":"45 m"},"fullDetail":{"slug":"fireball","name":"Palla di fuoco","descriptionParagraphs":["Primo paragrafo","Secondo paragrafo"],"components":{"verbal":false,"material":true},"level":0}}`)
 	if err := json.Unmarshal(encoded, &envelope); err != nil {
@@ -194,28 +193,10 @@ func TestDetailFromEnvelopePrefersCompleteAPIObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !detail.Complete {
-		t.Fatal("detail should be complete when fullDetail is present")
+	if detail.Complete {
+		t.Fatal("non-monster response was marked complete from fullDetail")
 	}
-	if len(detail.Fields) != 5 || detail.Fields["level"] != float64(0) {
-		t.Fatalf("complete fields were not preserved: %#v", detail.Fields)
-	}
-	if paragraphs, ok := detail.Fields["descriptionParagraphs"].([]any); !ok || len(paragraphs) != 2 {
-		t.Fatalf("description paragraphs were not preserved: %#v", detail.Fields["descriptionParagraphs"])
-	}
-	components, ok := detail.Fields["components"].(map[string]any)
-	if !ok || components["verbal"] != false || components["material"] != true {
-		t.Fatalf("nested false/true values were not preserved: %#v", detail.Fields["components"])
-	}
-}
-
-func TestSupportsFullMonsterDetailMatchesRegisteredResponseDescriptor(t *testing.T) {
-	messageType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.GetMonsterResponse"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := messageType.Descriptor().Fields().ByName("full_detail") != nil
-	if got := SupportsFullMonsterDetail(); got != want {
-		t.Fatalf("SupportsFullMonsterDetail() = %t, descriptor support = %t", got, want)
+	if len(detail.Fields) != 3 || detail.Fields["range"] != "45 m" {
+		t.Fatalf("partial entity was not preserved: %#v", detail.Fields)
 	}
 }

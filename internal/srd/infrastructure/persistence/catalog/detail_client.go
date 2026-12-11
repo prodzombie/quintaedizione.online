@@ -205,17 +205,13 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 }
 
 func detailFromEnvelope(resourceType, entity string, envelope map[string]any) (Detail, error) {
-	fields, complete := envelope["fullDetail"].(map[string]any)
-	if !complete {
-		var ok bool
-		fields, ok = envelope[entity].(map[string]any)
-		if !ok {
-			return Detail{}, errors.New("catalog detail response is empty")
-		}
+	fields, ok := envelope[entity].(map[string]any)
+	if !ok {
+		return Detail{}, errors.New("catalog detail response is empty")
 	}
 	name, _ := fields["name"].(string)
 	returnedSlug, _ := fields["slug"].(string)
-	return Detail{ResourceType: resourceType, Slug: returnedSlug, Name: name, Fields: fields, Complete: complete}, nil
+	return Detail{ResourceType: resourceType, Slug: returnedSlug, Name: name, Fields: fields}, nil
 }
 
 func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
@@ -224,12 +220,4 @@ func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
 		ctx = metadata.AppendToOutgoingContext(ctx, "x-api-key", apiKey)
 	}
 	return ctx
-}
-
-func SupportsFullMonsterDetail() bool {
-	responseType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.GetMonsterResponse"))
-	if err != nil {
-		return false
-	}
-	return responseType.Descriptor().Fields().ByName("full_detail") != nil
 }
