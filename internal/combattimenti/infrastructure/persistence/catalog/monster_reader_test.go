@@ -179,3 +179,30 @@ func TestLegacyAliasLookupIsSafeDuringOtherEditionCacheWrites(t *testing.T) {
 	}
 	writers.Wait()
 }
+
+func TestCanonicalSlugReturnsOnlyVerifiedAPIIdentities(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{
+			{Slug: "werewolf-human", Name: "Lupo mannaro, forma umana"},
+			{Slug: "giant-octopus", Name: "Piovra gigante"},
+		},
+		details: map[string]catalogapi.Detail{
+			"werewolf-human": {Name: "Lupo mannaro, forma umana", Complete: true, Fields: map[string]any{"name": "Lupo mannaro, forma umana", "challenge_rating": float64(3), "xp": float64(700)}},
+			"giant-octopus":  {Name: "Piovra gigante", Complete: true, Fields: map[string]any{"name": "Piovra gigante", "challenge_rating": float64(1), "xp": float64(200)}},
+		},
+	}
+	fallback := fakeFallback{items: []monster.Monster{
+		{ID: "lupo-mannaro", Source: "5.5e", Name: "Lupo mannaro"},
+		{ID: "piovra", Source: "5.5e", Name: "Piovra"},
+	}}
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5.5e": api}, fallback)
+
+	slug, found, err := reader.CanonicalSlug(context.Background(), "5.5e", "lupo-mannaro")
+	if err != nil || !found || slug != "werewolf-human" {
+		t.Fatalf("CanonicalSlug(lupo-mannaro) = %q, %t, %v", slug, found, err)
+	}
+	slug, found, err = reader.CanonicalSlug(context.Background(), "5.5e", "piovra")
+	if err != nil || found {
+		t.Fatalf("CanonicalSlug(piovra) = %q, %t, %v, want unresolved", slug, found, err)
+	}
+}

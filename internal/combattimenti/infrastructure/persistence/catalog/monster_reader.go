@@ -152,6 +152,23 @@ func (r *MonsterReader) FindByID(ctx context.Context, source, id string) (monste
 	return monster.Monster{}, errors.New("monster: not found")
 }
 
+func (r *MonsterReader) CanonicalSlug(ctx context.Context, source, id string) (string, bool, error) {
+	if source == "" || id == "" {
+		return "", false, errors.New("monster: source and id required")
+	}
+	client, ok := r.catalogs[source]
+	if !ok {
+		return "", false, nil
+	}
+	if _, err := r.snapshot(ctx, source, client); err != nil {
+		return "", false, err
+	}
+	if slug := r.legacySlug(source, id); slug != "" {
+		return slug, true, nil
+	}
+	return "", false, nil
+}
+
 func (r *MonsterReader) Facets(ctx context.Context, source string) (monster.FacetSet, error) {
 	if source == "" {
 		return monster.FacetSet{}, nil
