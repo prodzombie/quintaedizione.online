@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/domain/monster"
@@ -153,4 +154,28 @@ func TestEditionAwareReaderUsesOnlyCapabilitiesPresentInCompiledAPI(t *testing.T
 	} else if got[0].Name != "Ghoul embedded" || api.listCalls != 0 {
 		t.Fatalf("older client used %q and made %d API list calls", got[0].Name, api.listCalls)
 	}
+}
+
+func TestLegacyAliasLookupIsSafeDuringOtherEditionCacheWrites(t *testing.T) {
+	reader := NewMonsterReader(nil, nil)
+	reader.legacySlugs["5e"] = map[string]string{"old-ghoul": "ghoul"}
+	start := make(chan struct{})
+	var writers sync.WaitGroup
+	writers.Add(1)
+	go func() {
+		defer writers.Done()
+		<-start
+		for i := 0; i < 10000; i++ {
+			reader.mu.Lock()
+			reader.legacySlugs["5.5e"] = map[string]string{"old-ghoul": "ghoul"}
+			reader.mu.Unlock()
+		}
+	}()
+	close(start)
+	for i := 0; i < 10000; i++ {
+		if got := reader.legacySlug("5e", "old-ghoul"); got != "ghoul" {
+			t.Fatalf("legacySlug() = %q, want ghoul", got)
+		}
+	}
+	writers.Wait()
 }

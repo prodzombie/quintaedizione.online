@@ -138,7 +138,7 @@ func (r *MonsterReader) FindByID(ctx context.Context, source, id string) (monste
 			return item, nil
 		}
 	}
-	if slug := r.legacySlugs[source][id]; slug != "" {
+	if slug := r.legacySlug(source, id); slug != "" {
 		for _, item := range items {
 			if item.ID == slug {
 				item.ID = id
@@ -256,6 +256,12 @@ func (r *MonsterReader) UnresolvedLegacyIDs(source string) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]string(nil), r.unresolvedIDs[source]...)
+}
+
+func (r *MonsterReader) legacySlug(source, id string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.legacySlugs[source][id]
 }
 
 func normalizeMonsterName(value string) string {
