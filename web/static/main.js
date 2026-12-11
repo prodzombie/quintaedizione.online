@@ -1416,7 +1416,6 @@ function initEntrySelectionCopy() {
 			}
 			return;
 		}
-		event.preventDefault();
 	});
 }
 
