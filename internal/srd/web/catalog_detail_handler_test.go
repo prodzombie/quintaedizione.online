@@ -99,6 +99,40 @@ func TestCatalogDetailRouteBuildsMarkdownExportFromCompleteNestedFields(t *testi
 	}
 }
 
+func TestCatalogDetailRouteRendersArrayDescriptionAsReadableParagraphs(t *testing.T) {
+	firstParagraph := "Una scia di luce brillante parte dall'indice dell'incantatore e sfreccia fino a un punto a sua scelta entro gittata."
+	secondParagraph := "Il fuoco si diffonde oltre gli angoli e incendia ogni oggetto infiammabile nell'area."
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "spells",
+		Slug:         "fireball",
+		Name:         "Palla di fuoco",
+		Fields: map[string]any{
+			"slug":        "fireball",
+			"name":        "Palla di fuoco",
+			"description": []any{firstParagraph, secondParagraph},
+			"range":       "45 metri",
+		},
+		Complete: true,
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5e/fireball", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("detail route returned %d: %s", response.Code, response.Body.String())
+	}
+	body := html.UnescapeString(response.Body.String())
+	if !strings.Contains(body, firstParagraph) || !strings.Contains(body, secondParagraph) {
+		t.Fatalf("detail page omitted a description paragraph: %s", response.Body.String())
+	}
+	markdown := renderedPreContent(t, body, "catalog-markdown")
+	wantDescription := "## Description\n\n" + firstParagraph + "\n\n" + secondParagraph
+	if !strings.Contains(markdown, wantDescription) {
+		t.Fatalf("Markdown description = %q, want paragraphs %q", markdown, wantDescription)
+	}
+}
+
 func TestCatalogDetailRouteBuildsJSONExportFromCompleteNestedFields(t *testing.T) {
 	fields := map[string]any{
 		"slug": "fireball",

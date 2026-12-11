@@ -61,17 +61,12 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		Name:         name,
 		Complete:     detail.Complete,
 	}
-	if description, ok := detail.Fields["description"].(string); ok {
-		data.Description = description
-	} else if paragraphs, ok := detail.Fields["descriptionParagraphs"].([]any); ok {
-		parts := make([]string, 0, len(paragraphs))
-		for _, paragraph := range paragraphs {
-			if value, ok := paragraph.(string); ok {
-				parts = append(parts, value)
-			}
-		}
-		data.Description = strings.Join(parts, "\n\n")
+	if description, ok := detail.Fields["description"]; ok {
+		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
+	} else if description, ok := detail.Fields["descriptionParagraphs"]; ok {
+		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	}
+	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	keys := make([]string, 0, len(detail.Fields))
 	for key := range detail.Fields {
 		if key == "slug" || key == "name" || key == "description" || key == "descriptionParagraphs" {
@@ -99,6 +94,39 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func readableDescriptionParagraphs(value any) []string {
+	switch value := value.(type) {
+	case string:
+		parts := strings.Split(value, "\n\n")
+		paragraphs := make([]string, 0, len(parts))
+		for _, part := range parts {
+			if paragraph := strings.TrimSpace(part); paragraph != "" {
+				paragraphs = append(paragraphs, paragraph)
+			}
+		}
+		return paragraphs
+	case []any:
+		var paragraphs []string
+		for _, item := range value {
+			paragraphs = append(paragraphs, readableDescriptionParagraphs(item)...)
+		}
+		return paragraphs
+	case map[string]any:
+		for _, key := range []string{"text", "description", "desc"} {
+			if item, ok := value[key]; ok {
+				return readableDescriptionParagraphs(item)
+			}
+		}
+		if encoded, err := json.MarshalIndent(value, "", "  "); err == nil {
+			return []string{string(encoded)}
+		}
+	}
+	if value == nil {
+		return nil
+	}
+	return []string{fmt.Sprint(value)}
 }
 
 func catalogDetailMarkdown(name, description string, fields map[string]any) string {

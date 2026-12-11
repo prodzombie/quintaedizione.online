@@ -12,8 +12,12 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 		<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
 			<p class="item-edition-badge">{ data.ResourceType } · { data.Edition }</p>
 			<h1 id="item-title">{ data.Name }</h1>
-			if data.Description != "" {
-				<div class="item-description">{ data.Description }</div>
+			if len(data.DescriptionParagraphs) > 0 {
+				<div class="item-description">
+					for _, paragraph := range data.DescriptionParagraphs {
+						<p>{ paragraph }</p>
+					}
+				</div>
 			}
 			if len(data.Fields) > 0 {
 				<dl class="catalog-detail-fields">

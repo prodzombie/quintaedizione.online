@@ -158,15 +158,16 @@ type SearchBrowseData struct {
 
 type CatalogDetailData struct {
 	PageData
-	ResourceType string
-	Edition      string
-	Slug         string
-	Name         string
-	Description  string
-	Fields       []CatalogDetailField
-	Complete     bool
-	Markdown     string
-	JSON         string
+	ResourceType          string
+	Edition               string
+	Slug                  string
+	Name                  string
+	Description           string
+	DescriptionParagraphs []string
+	Fields                []CatalogDetailField
+	Complete              bool
+	Markdown              string
+	JSON                  string
 }
 
 type CatalogDetailField struct {
