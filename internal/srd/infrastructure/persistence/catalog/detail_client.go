@@ -59,11 +59,12 @@ var detailMethods = map[string]struct {
 }
 
 type Detail struct {
-	ResourceType string         `json:"resource_type"`
-	Slug         string         `json:"slug"`
-	Name         string         `json:"name"`
-	Fields       map[string]any `json:"fields"`
-	Complete     bool           `json:"complete"` // API does not expose a completeness signal yet.
+	ResourceType string           `json:"resource_type"`
+	Slug         string           `json:"slug"`
+	Name         string           `json:"name"`
+	Fields       map[string]any   `json:"fields"`
+	Monster      *MonsterResource `json:"monster,omitempty"`
+	Complete     bool             `json:"complete"`
 }
 
 type MonsterResource struct {
@@ -82,6 +83,7 @@ type MonsterResource struct {
 	DamageVulnerabilities []string            `json:"damageVulnerabilities"`
 	DamageImmunities      []string            `json:"damageImmunities"`
 	HasCombatStats        bool                `json:"-"`
+	RawJSON               json.RawMessage     `json:"-"`
 }
 
 type jsonInt64 int64
@@ -126,6 +128,13 @@ type monsterCombatScalarProperties interface {
 }
 
 func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
+	if resourceType == "monsters" {
+		resource, err := c.GetMonster(ctx, slug)
+		if err != nil {
+			return Detail{}, err
+		}
+		return Detail{ResourceType: resourceType, Slug: resource.Slug, Name: resource.Name, Monster: resource, Complete: resource.HasCombatStats}, nil
+	}
 	method, ok := detailMethods[resourceType]
 	if !ok {
 		return Detail{}, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
@@ -180,13 +189,13 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 		return nil, errors.New("catalog monster response is empty")
 	}
 	resource := response.GetMonster()
-	view := &MonsterResource{Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(), SwimSpeed: resource.GetSwimSpeed()}
-	if _, ok := any(resource).(monsterCombatScalarProperties); !ok {
-		return view, nil
-	}
 	encoded, err := protojson.Marshal(resource)
 	if err != nil {
 		return nil, err
+	}
+	view := &MonsterResource{Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(), SwimSpeed: resource.GetSwimSpeed(), RawJSON: encoded}
+	if _, ok := any(resource).(monsterCombatScalarProperties); !ok {
+		return view, nil
 	}
 	if err := json.Unmarshal(encoded, view); err != nil {
 		return nil, err

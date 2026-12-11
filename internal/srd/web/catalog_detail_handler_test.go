@@ -49,6 +49,34 @@ func TestCatalogDetailRouteRendersAvailableFieldsWithoutFullExports(t *testing.T
 	}
 }
 
+func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
+	resource := &catalog.MonsterResource{
+		Slug: "ghoul", Name: "Ghoul", Type: "undead", Size: "Media", ChallengeRating: 1,
+		XP: 200, HitPoints: 22, DamageResistances: []string{"necrotic"}, HasCombatStats: true,
+		RawJSON: json.RawMessage(`{"slug":"ghoul","name":"Ghoul","type":"undead","size":"Media","challengeRating":1,"xp":"200","hitPoints":22,"damageResistances":["necrotic"]}`),
+	}
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Monster: resource, Complete: true}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5e/ghoul", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("detail route returned %d: %s", response.Code, response.Body.String())
+	}
+	body := html.UnescapeString(response.Body.String())
+	if !strings.Contains(body, "undead") || !strings.Contains(body, "necrotic") || !strings.Contains(body, `data-copy-catalog="json"`) {
+		t.Fatalf("typed Monster attributes or export missing: %s", response.Body.String())
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(renderedPreContent(t, body, "catalog-json")), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["slug"] != "ghoul" || got["challengeRating"] != float64(1) || got["damageResistances"].([]any)[0] != "necrotic" {
+		t.Fatalf("JSON export did not contain natural Monster properties: %#v", got)
+	}
+}
+
 func TestCatalogDetailRouteBuildsMarkdownExportFromCompleteNestedFields(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "spells",
