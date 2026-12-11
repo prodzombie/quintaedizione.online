@@ -22,6 +22,7 @@ type spellDetailServer struct {
 type typedMonsterServer struct {
 	monstersv1.UnimplementedMonstersServiceServer
 	gotSlug string
+	sparse  bool
 }
 
 func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMonsterRequest) (*monstersv1.GetMonsterResponse, error) {
@@ -37,10 +38,12 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 			resource.ProtoReflect().Set(field, value)
 		}
 	}
-	set("type", protoreflect.ValueOfString("undead"))
+	if !s.sparse {
+		set("type", protoreflect.ValueOfString("undead"))
+		set("hit_points", protoreflect.ValueOfInt32(22))
+	}
 	set("challenge_rating", protoreflect.ValueOfFloat64(1))
 	set("xp", protoreflect.ValueOfInt64(200))
-	set("hit_points", protoreflect.ValueOfInt32(22))
 	appendString := func(name protoreflect.Name, value string) {
 		if field := fields.ByName(name); field != nil {
 			resource.ProtoReflect().Mutable(field).List().Append(protoreflect.ValueOfString(value))
@@ -50,6 +53,31 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 	appendString("damage_immunities", "poison")
 	appendString("damage_vulnerabilities", "radiant")
 	return &monstersv1.GetMonsterResponse{Monster: resource}, nil
+}
+
+func TestGetMonsterMarksSparseTypedResponseUnavailable(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &typedMonsterServer{sparse: true}
+	grpcServer := grpc.NewServer()
+	monstersv1.RegisterMonstersServiceServer(grpcServer, server)
+	go grpcServer.Serve(listener)
+	defer grpcServer.Stop()
+	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	got, err := client.GetMonster(context.Background(), "ghoul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.HasCombatStats {
+		t.Fatalf("sparse response was marked complete: %#v", got)
+	}
 }
 
 type pagedMonsterServer struct {

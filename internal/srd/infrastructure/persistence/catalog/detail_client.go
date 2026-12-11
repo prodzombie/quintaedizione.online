@@ -194,7 +194,16 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 		return nil, err
 	}
 	view := &MonsterResource{Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(), SwimSpeed: resource.GetSwimSpeed(), RawJSON: encoded}
-	if _, ok := any(resource).(monsterCombatScalarProperties); !ok {
+	properties, ok := any(resource).(monsterCombatScalarProperties)
+	if !ok {
+		return view, nil
+	}
+	view.Type = properties.GetType()
+	view.ChallengeRating = properties.GetChallengeRating()
+	view.XP = jsonInt64(properties.GetXp())
+	view.HitPoints = properties.GetHitPoints()
+	view.HitPointsRoll = properties.GetHitPointsRoll()
+	if view.Type == "" || view.HitPoints <= 0 {
 		return view, nil
 	}
 	if err := json.Unmarshal(encoded, view); err != nil {
