@@ -29,6 +29,7 @@ import (
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/services"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	srdPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
+	catalogPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	web "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web"
 	"github.com/emiliopalmerini/quintaedizione.online/pkg/templates"
 	pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
@@ -147,6 +148,26 @@ func main() {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		}
 	})
+	catalogSearchers := make(map[string]web.CatalogSearcher, 2)
+	for _, edition := range []struct {
+		name string
+		env  string
+	}{
+		{name: "5e", env: "CATALOG_API_5E_ADDR"},
+		{name: "5.5e", env: "CATALOG_API_55E_ADDR"},
+	} {
+		address := os.Getenv(edition.env)
+		if address == "" {
+			continue
+		}
+		client, err := catalogPersistence.NewSearchClient(context.Background(), address)
+		if err != nil {
+			log.Fatalf("Failed to initialize %s catalog API client: %v", edition.name, err)
+		}
+		defer client.Close()
+		catalogSearchers[edition.name] = client
+	}
+	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultSourceShort))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)
 	mux.HandleFunc("GET /giocare", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

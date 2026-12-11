@@ -22,7 +22,7 @@ func (s *recordingCatalogSearcher) Search(_ context.Context, query string) ([]ca
 func TestCatalogSearchHandlerRoutesByEdition(t *testing.T) {
 	oldEdition := &recordingCatalogSearcher{name: "5e"}
 	newEdition := &recordingCatalogSearcher{name: "5.5e"}
-	handler := CatalogSearchByEditionHandler(map[string]catalogSearcher{
+	handler := CatalogSearchByEditionHandler(map[string]CatalogSearcher{
 		"5e":   oldEdition,
 		"5.5e": newEdition,
 	}, "5.5e")
