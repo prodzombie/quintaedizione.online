@@ -62,6 +62,13 @@ func NewMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reade
 	}
 }
 
+func NewEditionAwareMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reader) *MonsterReader {
+	if !catalogapi.SupportsFullMonsterDetail() {
+		return NewMonsterReader(nil, fallback)
+	}
+	return NewMonsterReader(catalogs, fallback)
+}
+
 func (r *MonsterReader) Search(ctx context.Context, query monster.SearchQuery) ([]monster.Monster, error) {
 	if query.Source == "" {
 		return nil, nil

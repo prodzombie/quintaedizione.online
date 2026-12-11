@@ -128,3 +128,29 @@ func TestMonsterReaderResolvesLegacyIDsWithoutGuessingVariants(t *testing.T) {
 		}
 	}
 }
+
+func TestEditionAwareReaderUsesOnlyCapabilitiesPresentInCompiledAPI(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{{Slug: "ghoul", Name: "Ghoul API"}},
+		details: map[string]catalogapi.Detail{
+			"ghoul": {Name: "Ghoul API", Complete: true, Fields: map[string]any{"name": "Ghoul API", "type": "undead", "challenge_rating": float64(1), "xp": float64(200)}},
+		},
+	}
+	fallback := fakeFallback{items: []monster.Monster{{ID: "ghoul", Source: "5e", Name: "Ghoul embedded", XP: 200}}}
+	reader := NewEditionAwareMonsterReader(map[string]MonsterCatalog{"5e": api}, fallback)
+
+	got, err := reader.Search(context.Background(), monster.SearchQuery{Source: "5e", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("Search = %#v, want one monster", got)
+	}
+	if catalogapi.SupportsFullMonsterDetail() {
+		if got[0].Name != "Ghoul API" || api.listCalls != 1 {
+			t.Fatalf("reader with full-detail contract used %q and made %d list calls", got[0].Name, api.listCalls)
+		}
+	} else if got[0].Name != "Ghoul embedded" || api.listCalls != 0 {
+		t.Fatalf("older client used %q and made %d API list calls", got[0].Name, api.listCalls)
+	}
+}
