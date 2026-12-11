@@ -1378,19 +1378,38 @@ function selectedPlainText(selection) {
 	return output.join('').replace(/\n{3,}/g, '\n\n').replace(/\n$/, '');
 }
 
+function selectedEntry(selection) {
+	if (!selection || selection.isCollapsed || !selection.toString()) return null;
+	var start = selection.anchorNode && (selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode : selection.anchorNode.parentElement);
+	var end = selection.focusNode && (selection.focusNode.nodeType === Node.ELEMENT_NODE ? selection.focusNode : selection.focusNode.parentElement);
+	var startEntry = start && start.closest('.item-content');
+	var endEntry = end && end.closest('.item-content');
+	return startEntry && startEntry === endEntry ? startEntry : null;
+}
+
 function initEntrySelectionCopy() {
 	if (initEntrySelectionCopy._bound) return;
 	initEntrySelectionCopy._bound = true;
+	document.addEventListener('mouseup', function() {
+		if (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) return;
+		var selection = window.getSelection();
+		if (!selectedEntry(selection)) return;
+		var text = selectedPlainText(selection);
+		if (!text) return;
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).catch(function() {
+				document.execCommand('copy');
+			});
+		} else {
+			document.execCommand('copy');
+		}
+	});
 	document.addEventListener('copy', function(event) {
 		var selection = window.getSelection();
 		if (!selection || selection.isCollapsed || !selection.toString()) return;
 		var active = document.activeElement;
 		if (active && (/^(INPUT|TEXTAREA)$/.test(active.tagName) || active.isContentEditable)) return;
-		var start = selection.anchorNode && (selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode : selection.anchorNode.parentElement);
-		var end = selection.focusNode && (selection.focusNode.nodeType === Node.ELEMENT_NODE ? selection.focusNode : selection.focusNode.parentElement);
-		var startEntry = start && start.closest('.item-content');
-		var endEntry = end && end.closest('.item-content');
-		if (startEntry && startEntry === endEntry) {
+		if (selectedEntry(selection)) {
 			if (event.clipboardData) {
 				event.clipboardData.setData('text/plain', selectedPlainText(selection));
 				event.preventDefault();
