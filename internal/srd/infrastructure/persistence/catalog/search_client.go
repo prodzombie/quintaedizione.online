@@ -12,13 +12,13 @@ import (
 )
 
 type SearchResult struct {
-	ResourceType string
-	Slug         string
-	ClassSlug    string
-	Name         string
-	Before       string
-	Match        string
-	After        string
+	ResourceType string `json:"resource_type"`
+	Slug         string `json:"slug"`
+	ClassSlug    string `json:"class_slug,omitempty"`
+	Name         string `json:"name"`
+	Before       string `json:"excerpt_before"`
+	Match        string `json:"excerpt_match"`
+	After        string `json:"excerpt_after"`
 }
 
 type SearchClient struct {
