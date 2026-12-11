@@ -373,6 +373,23 @@ function renderCatalogSearchResults(container, results, edition) {
 	});
 }
 
+function saveCatalogSearchState(input, results, edition, query, captureScroll) {
+	var url = new URL(window.location.href);
+	if (Array.from(query).length >= 3) url.searchParams.set('q', query);
+	else url.searchParams.delete('q');
+	url.searchParams.set('edition', edition);
+	var state = Object.assign({}, history.state || {});
+	var previous = state.catalogSearch;
+	var sameSearch = previous && previous.query === query && previous.edition === edition;
+	state.catalogSearch = {
+		query: query,
+		edition: edition,
+		windowScrollY: captureScroll ? window.scrollY : (sameSearch ? previous.windowScrollY : window.scrollY),
+		resultsScrollTop: captureScroll ? results.scrollTop : (sameSearch ? previous.resultsScrollTop : 0)
+	};
+	history.replaceState(state, '', url.pathname + url.search + url.hash);
+}
+
 function bindCatalogInput(input, results, edition) {
 	if (!input || !results || !bindOnce(input, 'catalog-search')) return;
 	input._catalogSearchState = { sequence: 0, timer: null, controller: null };
@@ -382,8 +399,23 @@ function bindCatalogInput(input, results, edition) {
 			input.dispatchEvent(new Event('input', { bubbles: true }));
 		});
 	}
+	if (results && bindOnce(results, 'catalog-search-history')) {
+		results.addEventListener('click', function(event) {
+			if (event.target.closest('a.search-dropdown-item')) {
+				saveCatalogSearchState(input, results, edition ? edition.value : '5.5e', input.value.trim(), true);
+			}
+		});
+	}
+	var params = new URLSearchParams(window.location.search);
+	var restoredQuery = params.get('q') || '';
+	if (restoredQuery && !input.value) {
+		input.value = restoredQuery;
+		if (edition && params.has('edition')) edition.value = params.get('edition');
+	}
 	input.addEventListener('input', function() {
 		var query = input.value.trim();
+		var selectedEdition = edition ? edition.value : '5.5e';
+		saveCatalogSearchState(input, results, selectedEdition, query);
 		state.sequence++;
 		var sequence = state.sequence;
 		window.clearTimeout(state.timer);
@@ -394,7 +426,6 @@ function bindCatalogInput(input, results, edition) {
 			return;
 		}
 		state.timer = window.setTimeout(function() {
-			var selectedEdition = edition ? edition.value : '5.5e';
 			state.controller = new AbortController();
 			fetch('/catalog-search?q=' + encodeURIComponent(query) + '&edition=' + encodeURIComponent(selectedEdition), { signal: state.controller.signal })
 				.then(function(response) {
@@ -404,6 +435,11 @@ function bindCatalogInput(input, results, edition) {
 				.then(function(data) {
 					if (sequence !== state.sequence || input.value.trim() !== query) return;
 					renderCatalogSearchResults(results, data, selectedEdition);
+					var saved = history.state && history.state.catalogSearch;
+					if (saved && saved.query === query && saved.edition === selectedEdition) {
+						results.scrollTop = saved.resultsScrollTop || 0;
+						window.scrollTo(0, saved.windowScrollY || 0);
+					}
 				})
 				.catch(function() {
 					if (sequence !== state.sequence || input.value.trim() !== query) return;
@@ -414,6 +450,7 @@ function bindCatalogInput(input, results, edition) {
 				});
 		}, 120);
 	});
+	if (restoredQuery) input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 // Global search (desktop inline dropdown with browse-on-focus)
