@@ -94,6 +94,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
+		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
+			data.JSON = string(encoded)
+		}
 	}
 	return data
 }

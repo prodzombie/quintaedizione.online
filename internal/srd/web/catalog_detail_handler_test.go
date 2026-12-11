@@ -2,9 +2,11 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -94,6 +96,44 @@ func TestCatalogDetailRouteBuildsMarkdownExportFromCompleteNestedFields(t *testi
 	}
 	if strings.Count(markdown, `"damage"`) != 2 {
 		t.Errorf("Markdown export omitted a repeated nested field: %q", markdown)
+	}
+}
+
+func TestCatalogDetailRouteBuildsJSONExportFromCompleteNestedFields(t *testing.T) {
+	fields := map[string]any{
+		"slug": "fireball",
+		"name": "Palla di fuoco",
+		"descriptionParagraphs": []any{
+			"Prima riga.",
+			"Seconda riga, accento è.",
+		},
+		"components": []any{"V", "S"},
+		"saveDc":     float64(17),
+		"entries": []any{
+			map[string]any{"name": "Primo colpo", "damage": []any{"2d6", "2d8"}},
+			map[string]any{"name": "Secondo colpo", "damage": []any{"3d6"}},
+		},
+	}
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Fields: fields, Complete: true}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	request := httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("detail route returned %d: %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if !strings.Contains(body, `data-copy-catalog="json"`) {
+		t.Fatal("complete detail did not render the JSON export button")
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(renderedPreContent(t, body, "catalog-json")), &got); err != nil {
+		t.Fatalf("JSON export is invalid: %v", err)
+	}
+	if !reflect.DeepEqual(got, fields) {
+		t.Errorf("JSON export = %#v, want %#v", got, fields)
 	}
 }
 
