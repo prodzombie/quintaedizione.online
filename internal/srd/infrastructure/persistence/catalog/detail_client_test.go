@@ -20,6 +20,25 @@ type spellDetailServer struct {
 	language string
 }
 
+type typedMonsterServer struct {
+	monstersv1.UnimplementedMonstersServiceServer
+	gotSlug string
+}
+
+func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMonsterRequest) (*monstersv1.GetMonsterResponse, error) {
+	s.gotSlug = req.GetSlug()
+	return &monstersv1.GetMonsterResponse{Monster: &monstersv1.Monster{
+		Slug:                  req.GetSlug(),
+		Name:                  "Ghoul",
+		ChallengeRating:       1,
+		Xp:                    200,
+		HitPoints:             22,
+		DamageResistances:     []string{"necrotic"},
+		DamageImmunities:      []string{"poison"},
+		DamageVulnerabilities: []string{"radiant"},
+	}}, nil
+}
+
 type pagedMonsterServer struct {
 	monstersv1.UnimplementedMonstersServiceServer
 	tokens    []string
@@ -114,6 +133,35 @@ func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
 	}
 	if detail.Name != "Palla di fuoco" || detail.Fields["range"] != "45 m" || detail.Complete {
 		t.Fatalf("unexpected detail: %#v", detail)
+	}
+}
+
+func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &typedMonsterServer{}
+	grpcServer := grpc.NewServer()
+	monstersv1.RegisterMonstersServiceServer(grpcServer, server)
+	go grpcServer.Serve(listener)
+	defer grpcServer.Stop()
+
+	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	got, err := client.GetMonster(context.Background(), "ghoul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.gotSlug != "ghoul" || got.GetSlug() != "ghoul" || got.GetName() != "Ghoul" || got.GetXp() != 200 || got.GetHitPoints() != 22 {
+		t.Fatalf("GetMonster = %#v, request slug %q", got, server.gotSlug)
+	}
+	if len(got.GetDamageResistances()) != 1 || got.GetDamageResistances()[0] != "necrotic" || got.GetDamageImmunities()[0] != "poison" || got.GetDamageVulnerabilities()[0] != "radiant" {
+		t.Fatalf("typed damage defenses = %#v", got)
 	}
 }
 

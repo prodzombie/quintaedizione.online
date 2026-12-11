@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
@@ -105,6 +106,20 @@ func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classS
 		return Detail{}, err
 	}
 	return detailFromEnvelope(resourceType, method.entity, envelope)
+}
+
+func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*monstersv1.Monster, error) {
+	response, err := monstersv1.NewMonstersServiceClient(c.connection).GetMonster(
+		metadataForCatalog(ctx, c.apiKey),
+		&monstersv1.GetMonsterRequest{Slug: slug},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if response.GetMonster() == nil {
+		return nil, errors.New("catalog monster response is empty")
+	}
+	return response.GetMonster(), nil
 }
 
 func detailFromEnvelope(resourceType, entity string, envelope map[string]any) (Detail, error) {
