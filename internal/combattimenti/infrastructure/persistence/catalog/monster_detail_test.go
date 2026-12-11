@@ -37,3 +37,28 @@ func TestMonsterFromDetailMapsItalianCombatFields(t *testing.T) {
 		t.Errorf("combat stats = HP %q, AC %q, speed %q", got.HP, got.AC, got.Speed)
 	}
 }
+
+func TestMonsterFromDetailUsesLocalizedCreatureTypeFacets(t *testing.T) {
+	cases := []struct {
+		apiType string
+		want    string
+	}{
+		{apiType: "fey", want: "Folletto"},
+		{apiType: "plant", want: "Vegetale"},
+		{apiType: "swarm of Tiny beasts", want: "Sciame"},
+		{apiType: "swarm of tiny undead", want: "Sciame"},
+	}
+	for _, test := range cases {
+		got, err := monsterFromDetail("5e", "fixture", catalogapi.Detail{
+			Name:     "Creatura",
+			Complete: true,
+			Fields:   map[string]any{"name": "Creatura", "type": test.apiType},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Type != test.want {
+			t.Errorf("type %q = %q, want %q", test.apiType, got.Type, test.want)
+		}
+	}
+}

@@ -14,9 +14,10 @@ import (
 var creatureTypeLabels = map[string]string{
 	"aberration": "Aberrazione", "beast": "Bestia", "celestial": "Celestiale",
 	"construct": "Costrutto", "dragon": "Drago", "elemental": "Elementale",
-	"fey": "Fatato", "fiend": "Immondo", "giant": "Gigante",
+	"fey": "Folletto", "fiend": "Immondo", "giant": "Gigante",
 	"humanoid": "Umanoide", "monstrosity": "Mostruosità", "ooze": "Melma",
-	"plant": "Pianta", "undead": "Non morto",
+	"plant": "Vegetale", "swarm of tiny beasts": "Sciame", "swarm of tiny undead": "Sciame",
+	"undead": "Non morto",
 }
 
 func monsterFromDetail(source, slug string, detail catalogapi.Detail) (monster.Monster, error) {
