@@ -653,6 +653,25 @@ function initCopyMarkdownButton() {
 	if (initCopyMarkdownButton._bound) return;
 	initCopyMarkdownButton._bound = true;
 	document.body.addEventListener('click', function(e) {
+		var catalogCopyBtn = e.target.closest('[data-copy-catalog]');
+		if (catalogCopyBtn) {
+			e.preventDefault();
+			var format = catalogCopyBtn.getAttribute('data-copy-catalog');
+			var payload = document.getElementById(format === 'markdown' ? 'catalog-markdown' : 'catalog-json');
+			var raw = payload && payload.textContent;
+			if (!raw) {
+				showCopyMessage(catalogCopyBtn, 'Nessun contenuto da copiare', 'error');
+				return;
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(raw).then(() => {
+					showCopyMessage(catalogCopyBtn, 'Copiato', 'success');
+				}).catch(() => copyToClipboardFallback(raw, catalogCopyBtn));
+			} else {
+				copyToClipboardFallback(raw, catalogCopyBtn);
+			}
+			return;
+		}
 		var copyBtn = e.target.closest('#copy-markdown-btn, .roll-result-copy-btn');
 		if (copyBtn) {
 			e.preventDefault();
