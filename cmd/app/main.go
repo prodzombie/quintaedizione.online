@@ -149,6 +149,7 @@ func main() {
 		}
 	})
 	catalogSearchers := make(map[string]web.CatalogSearcher, 2)
+	catalogDetailReaders := make(map[string]web.CatalogDetailReader, 2)
 	for edition, apiConfig := range infrastructure.LoadCatalogAPIConfigs() {
 		if apiConfig.Address == "" {
 			continue
@@ -162,8 +163,10 @@ func main() {
 		}
 		defer client.Close()
 		catalogSearchers[edition] = client
+		catalogDetailReaders[edition] = client
 	}
 	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultSourceShort))
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", web.CatalogDetailByEditionHandler(catalogDetailReaders, defaultSourceShort))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)
 	mux.HandleFunc("GET /giocare", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

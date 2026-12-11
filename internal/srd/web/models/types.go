@@ -155,3 +155,21 @@ type SearchBrowseData struct {
 	CollectionLabel  string
 	Query            string
 }
+
+type CatalogDetailData struct {
+	PageData
+	ResourceType string
+	Edition      string
+	Slug         string
+	Name         string
+	Description  string
+	Fields       []CatalogDetailField
+	Complete     bool
+	Markdown     string
+	JSON         string
+}
+
+type CatalogDetailField struct {
+	Label string
+	Value string
+}

@@ -1,0 +1,40 @@
+package templates
+
+import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
+
+templ CatalogDetailPage(data models.CatalogDetailData) {
+	@SiteLayout(data.PageData.Title, data.PageData.Description, "srd", nil) {
+		<nav class="breadcrumb" aria-label="Breadcrumb">
+			<a href="/">Compendio</a>
+			<span class="breadcrumb-separator" aria-hidden="true">/</span>
+			<span class="breadcrumb-current">{ data.Name }</span>
+		</nav>
+		<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
+			<p class="item-edition-badge">{ data.ResourceType } · { data.Edition }</p>
+			<h1 id="item-title">{ data.Name }</h1>
+			if data.Description != "" {
+				<div class="item-description">{ data.Description }</div>
+			}
+			if len(data.Fields) > 0 {
+				<dl class="catalog-detail-fields">
+					for _, field := range data.Fields {
+						<div class="catalog-detail-field">
+							<dt>{ field.Label }</dt>
+							<dd><pre>{ field.Value }</pre></dd>
+						</div>
+					}
+				</dl>
+			}
+			if data.Complete {
+				<div class="catalog-detail-copy-actions">
+					<button type="button" class="btn btn-secondary" data-copy-catalog="markdown">Copia Markdown</button>
+					<button type="button" class="btn btn-secondary" data-copy-catalog="json">Copia JSON</button>
+					<pre id="catalog-markdown" hidden>{ data.Markdown }</pre>
+					<pre id="catalog-json" hidden>{ data.JSON }</pre>
+				</div>
+			} else {
+				<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
+			}
+		</article>
+	}
+}

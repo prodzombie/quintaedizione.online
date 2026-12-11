@@ -1,0 +1,115 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
+	siteTemplates "github.com/emiliopalmerini/quintaedizione.online/web/templates"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+type CatalogDetailReader interface {
+	GetDetail(ctx context.Context, resourceType, slug, classSlug string) (catalog.Detail, error)
+}
+
+func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defaultEdition string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resourceType := r.PathValue("resource")
+		edition := r.PathValue("edition")
+		if edition == "" {
+			edition = defaultEdition
+		}
+		reader := readers[edition]
+		if reader == nil {
+			http.Error(w, "catalog edition unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		detail, err := reader.GetDetail(r.Context(), resourceType, r.PathValue("slug"), r.URL.Query().Get("class_slug"))
+		if err != nil {
+			if status.Code(err) == codes.NotFound {
+				http.Error(w, "catalog entry not found", http.StatusNotFound)
+				return
+			}
+			http.Error(w, "catalog detail unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		data := catalogDetailPageData(detail, edition)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := siteTemplates.CatalogDetailPage(data).Render(r.Context(), w); err != nil {
+			http.Error(w, "catalog detail render failed", http.StatusInternalServerError)
+		}
+	})
+}
+
+func catalogDetailPageData(detail catalog.Detail, edition string) models.CatalogDetailData {
+	name := detail.Name
+	if name == "" {
+		name = detail.Slug
+	}
+	data := models.CatalogDetailData{
+		PageData: models.PageData{Title: name, Description: name + " — catalog detail"},
+		ResourceType: detail.ResourceType,
+		Edition:      edition,
+		Slug:         detail.Slug,
+		Name:         name,
+		Complete:     detail.Complete,
+	}
+	if description, ok := detail.Fields["description"].(string); ok {
+		data.Description = description
+	} else if paragraphs, ok := detail.Fields["descriptionParagraphs"].([]any); ok {
+		parts := make([]string, 0, len(paragraphs))
+		for _, paragraph := range paragraphs {
+			if value, ok := paragraph.(string); ok {
+				parts = append(parts, value)
+			}
+		}
+		data.Description = strings.Join(parts, "\n\n")
+	}
+	keys := make([]string, 0, len(detail.Fields))
+	for key := range detail.Fields {
+		if key == "slug" || key == "name" || key == "description" || key == "descriptionParagraphs" {
+			continue
+		}
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		value := detail.Fields[key]
+		var formatted string
+		if _, ok := value.(string); ok {
+			formatted = fmt.Sprint(value)
+		} else if encoded, err := json.MarshalIndent(value, "", "  "); err == nil {
+			formatted = string(encoded)
+		} else {
+			formatted = fmt.Sprint(value)
+		}
+		data.Fields = append(data.Fields, models.CatalogDetailField{Label: detailFieldLabel(key), Value: formatted})
+	}
+	return data
+}
+
+func detailFieldLabel(field string) string {
+	var label strings.Builder
+	for index, char := range field {
+		if char == '_' || char == '-' {
+			label.WriteByte(' ')
+			continue
+		}
+		if index > 0 && char >= 'A' && char <= 'Z' {
+			label.WriteByte(' ')
+		}
+		label.WriteRune(char)
+	}
+	result := strings.TrimSpace(label.String())
+	if result != "" {
+		return strings.ToUpper(result[:1]) + result[1:]
+	}
+	return result
+}
