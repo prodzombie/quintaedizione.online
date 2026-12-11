@@ -14,6 +14,7 @@ import (
 	mappeData "github.com/emiliopalmerini/quintaedizione-data-ita/data/mappe"
 	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
 	combatEncounter "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/application/encounter"
+	combatCatalog "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/catalog"
 	combatMemory "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/memory"
 	combatSrdPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/srd"
 	combatHandlers "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/web/handlers"
@@ -95,6 +96,21 @@ func main() {
 	if defaultSourceShort == "" && len(sources) > 0 {
 		defaultSourceShort = sources[0].ShortName
 	}
+	catalogClients := make(map[string]*catalogPersistence.SearchClient, 2)
+	for edition, apiConfig := range infrastructure.LoadCatalogAPIConfigs() {
+		if apiConfig.Address == "" {
+			continue
+		}
+		client, err := catalogPersistence.NewSearchClient(context.Background(), apiConfig.Address, catalogPersistence.SearchClientOptions{
+			APIKey: apiConfig.APIKey,
+			TLS:    apiConfig.TLS,
+		})
+		if err != nil {
+			log.Fatalf("Failed to initialize %s catalog API client: %v", edition, err)
+		}
+		defer client.Close()
+		catalogClients[edition] = client
+	}
 
 	searchRepo := srdPersistence.NewSearchRepository(store, defaultSourceShort)
 	searchService := search.NewFuzzySearchService(searchRepo)
@@ -110,7 +126,11 @@ func main() {
 
 	encounterService := combatEncounter.NewService(logger, encounterRepo)
 	queryHandler := combatEncounter.NewQueryHandler(logger, encounterRepo)
-	monsterReader := combatSrdPersistence.NewMonsterReader(repo)
+	monsterCatalogs := make(map[string]combatCatalog.MonsterCatalog, len(catalogClients))
+	for edition, client := range catalogClients {
+		monsterCatalogs[edition] = client
+	}
+	monsterReader := combatCatalog.NewEditionAwareMonsterReader(monsterCatalogs, combatSrdPersistence.NewMonsterReader(repo))
 	cartPricer := combatEncounter.NewCartPricer(logger, monsterReader, encounterRepo)
 
 	encounterHandler := combatHandlers.NewEncounterHandler(encounterService, queryHandler, cartPricer, monsterReader, logger)
@@ -148,20 +168,9 @@ func main() {
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		}
 	})
-	catalogSearchers := make(map[string]web.CatalogSearcher, 2)
+	catalogSearchers := make(map[string]web.CatalogSearcher, len(catalogClients))
 	catalogDetailReaders := make(map[string]web.CatalogDetailReader, 2)
-	for edition, apiConfig := range infrastructure.LoadCatalogAPIConfigs() {
-		if apiConfig.Address == "" {
-			continue
-		}
-		client, err := catalogPersistence.NewSearchClient(context.Background(), apiConfig.Address, catalogPersistence.SearchClientOptions{
-			APIKey: apiConfig.APIKey,
-			TLS:    apiConfig.TLS,
-		})
-		if err != nil {
-			log.Fatalf("Failed to initialize %s catalog API client: %v", edition, err)
-		}
-		defer client.Close()
+	for edition, client := range catalogClients {
 		catalogSearchers[edition] = client
 		catalogDetailReaders[edition] = client
 	}
