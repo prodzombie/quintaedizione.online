@@ -259,7 +259,9 @@ func main() {
 	// SRD routes under /srd
 	srdMux := http.NewServeMux()
 	srdHandlers.RegisterRoutes(srdMux)
-	mux.Handle("/srd/", http.StripPrefix("/srd", srdMux))
+	legacySRDHandler := http.StripPrefix("/srd", srdMux)
+	mux.Handle("GET /srd/mostri/{source}/{slug}", web.LegacyMonsterDetailHandler(monsterReader, legacySRDHandler))
+	mux.Handle("/srd/", legacySRDHandler)
 
 	// Build edition options for the encounter calculator
 	editions := make([]combatTemplates.EditionOption, 0, len(sources))
