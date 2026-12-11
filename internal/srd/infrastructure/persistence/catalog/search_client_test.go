@@ -14,12 +14,14 @@ type searchServer struct {
 	searchv1.UnimplementedSearchServiceServer
 	query string
 	lang  string
+	key   string
 }
 
 func (s *searchServer) Search(ctx context.Context, req *searchv1.SearchRequest) (*searchv1.SearchResponse, error) {
 	s.query = req.GetQuery()
 	if md, ok := metadata.FromIncomingContext(ctx); ok {
 		s.lang = md.Get("accept-language")[0]
+		s.key = md.Get("x-api-key")[0]
 	}
 	return &searchv1.SearchResponse{Items: []*searchv1.SearchResult{{ResourceType: "spell", Slug: "fuoco", Name: "Fuoco"}}}, nil
 }
@@ -35,7 +37,7 @@ func TestSearchClientSendsItalianQueryAndMapsResults(t *testing.T) {
 	go grpcServer.Serve(listener)
 	defer grpcServer.Stop()
 
-	client, err := NewSearchClient(context.Background(), listener.Addr().String())
+	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{APIKey: "fixture-key"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +47,8 @@ func TestSearchClientSendsItalianQueryAndMapsResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if server.query != "fuo" || server.lang != "it" {
-		t.Fatalf("server received query=%q language=%q", server.query, server.lang)
+	if server.query != "fuo" || server.lang != "it" || server.key != "fixture-key" {
+		t.Fatalf("server received query=%q language=%q key=%q", server.query, server.lang, server.key)
 	}
 	if len(results) != 1 || results[0].Slug != "fuoco" || results[0].ResourceType != "spell" {
 		t.Fatalf("unexpected results: %#v", results)
