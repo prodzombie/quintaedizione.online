@@ -230,3 +230,17 @@ func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
 	}
 	return ctx
 }
+
+func SupportsTypedMonsterCombatStats() bool {
+	resourceType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.Monster"))
+	if err != nil {
+		return false
+	}
+	fields := resourceType.Descriptor().Fields()
+	for _, name := range []protoreflect.Name{"type", "challenge_rating", "xp", "hit_points"} {
+		if fields.ByName(name) == nil {
+			return false
+		}
+	}
+	return true
+}

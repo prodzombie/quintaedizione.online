@@ -63,6 +63,9 @@ func NewMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reade
 }
 
 func NewEditionAwareMonsterReader(catalogs map[string]MonsterCatalog, fallback monster.Reader) *MonsterReader {
+	if !catalogapi.SupportsTypedMonsterCombatStats() {
+		return NewMonsterReader(nil, fallback)
+	}
 	return NewMonsterReader(catalogs, fallback)
 }
 
@@ -208,8 +211,11 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 			if r.fallback == nil {
 				return nil, fmt.Errorf("get %s monster %q: typed combat properties unavailable", source, summary.Slug)
 			}
-			item, fallbackErr := r.fallback.FindByID(ctx, source, summary.Slug)
+			item, found, fallbackErr := r.fallbackBySummary(ctx, source, summary)
 			if fallbackErr != nil {
+				return nil, fmt.Errorf("get %s monster %q: load embedded fallback: %w", source, summary.Slug, fallbackErr)
+			}
+			if !found {
 				return nil, fmt.Errorf("get %s monster %q: typed combat properties unavailable and embedded record missing", source, summary.Slug)
 			}
 			items = append(items, item)
@@ -235,6 +241,19 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 		slog.Default().Warn("legacy monster identifiers have no API match; embedded records remain available", "edition", source, "ids", unresolved)
 	}
 	return items, nil
+}
+
+func (r *MonsterReader) fallbackBySummary(ctx context.Context, source string, summary catalogapi.MonsterSummary) (monster.Monster, bool, error) {
+	items, err := r.fallback.Search(ctx, monster.SearchQuery{Source: source, Limit: int(^uint(0) >> 1)})
+	if err != nil {
+		return monster.Monster{}, false, err
+	}
+	for _, item := range items {
+		if item.ID == summary.Slug || normalizeMonsterName(item.Name) == normalizeMonsterName(summary.Name) {
+			return item, true, nil
+		}
+	}
+	return monster.Monster{}, false, nil
 }
 
 func (r *MonsterReader) resolveLegacyIDs(ctx context.Context, source string, items []monster.Monster) (map[string]string, []string, error) {

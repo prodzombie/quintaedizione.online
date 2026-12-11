@@ -82,6 +82,25 @@ func TestMonsterReaderHydratesAndCachesOneEditionSnapshot(t *testing.T) {
 	}
 }
 
+func TestMonsterReaderFallsBackByEditionNameForSparseAPIResource(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{{Slug: "giant-octopus", Name: "Piovra gigante"}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"giant-octopus": {Slug: "giant-octopus", Name: "Piovra gigante", HasCombatStats: false},
+		},
+	}
+	fallback := fakeFallback{items: []monster.Monster{{ID: "piovra", Source: "5.5e", Name: "Piovra gigante", XP: 200}}}
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5.5e": api}, fallback)
+
+	got, err := reader.Search(context.Background(), monster.SearchQuery{Source: "5.5e", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "piovra" || got[0].XP != 200 {
+		t.Fatalf("sparse API fallback = %#v, want embedded legacy record", got)
+	}
+}
+
 func TestMonsterReaderResolvesLegacyIDsWithoutGuessingVariants(t *testing.T) {
 	api := &fakeCatalog{
 		summaries: []catalogapi.MonsterSummary{
@@ -144,8 +163,12 @@ func TestEditionAwareReaderUsesTypedMonsterResources(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("Search = %#v, want one monster", got)
 	}
-	if got[0].Name != "Ghoul API" || api.listCalls != 1 {
-		t.Fatalf("reader used %q and made %d list calls, want typed API resource", got[0].Name, api.listCalls)
+	if catalogapi.SupportsTypedMonsterCombatStats() {
+		if got[0].Name != "Ghoul API" || api.listCalls != 1 {
+			t.Fatalf("reader used %q and made %d list calls, want typed API resource", got[0].Name, api.listCalls)
+		}
+	} else if got[0].Name != "Ghoul embedded" || api.listCalls != 0 {
+		t.Fatalf("partial compiled client used %q and made %d list calls, want embedded fallback", got[0].Name, api.listCalls)
 	}
 }
 
