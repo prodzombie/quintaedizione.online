@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -44,4 +45,69 @@ func TestCatalogDetailRouteRendersAvailableFieldsWithoutFullExports(t *testing.T
 	if strings.Contains(body, "Copia Markdown") || strings.Contains(body, "Copia JSON") {
 		t.Fatal("partial detail advertised full-entry exports")
 	}
+}
+
+func TestCatalogDetailRouteBuildsMarkdownExportFromCompleteNestedFields(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "spells",
+		Slug:         "fireball",
+		Name:         "Palla di fuoco",
+		Fields: map[string]any{
+			"slug":        "fireball",
+			"name":        "Palla di fuoco",
+			"range":       "45 m",
+			"description": "Una frase accentata.\n\nSeconda riga.",
+			"entries": []any{
+				map[string]any{"name": "Primo colpo", "damage": []any{"2d6", "2d8"}},
+				map[string]any{"name": "Secondo colpo", "damage": []any{"3d6"}},
+			},
+		},
+		Complete: true,
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	request := httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("detail route returned %d: %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if !strings.Contains(body, `data-copy-catalog="markdown"`) {
+		t.Fatal("complete detail did not render the Markdown export button")
+	}
+	markdown := renderedPreContent(t, body, "catalog-markdown")
+	for _, expected := range []string{
+		"# Palla di fuoco",
+		"## Range\n\n45 m",
+		"## Entries\n\n```json",
+		`"damage"`,
+		"2d6",
+		"2d8",
+		"3d6",
+		"## Description\n\nUna frase accentata.\n\nSeconda riga.",
+	} {
+		if !strings.Contains(markdown, expected) {
+			t.Errorf("Markdown export is missing %q in %q", expected, markdown)
+		}
+	}
+	if strings.Count(markdown, `"damage"`) != 2 {
+		t.Errorf("Markdown export omitted a repeated nested field: %q", markdown)
+	}
+}
+
+func renderedPreContent(t *testing.T, body, id string) string {
+	t.Helper()
+	startToken := `<pre id="` + id + `" hidden>`
+	start := strings.Index(body, startToken)
+	if start < 0 {
+		t.Fatalf("rendered page is missing %s", startToken)
+	}
+	start += len(startToken)
+	end := strings.Index(body[start:], "</pre>")
+	if end < 0 {
+		t.Fatalf("rendered page has an unterminated %s block", id)
+	}
+	return html.UnescapeString(body[start : start+end])
 }

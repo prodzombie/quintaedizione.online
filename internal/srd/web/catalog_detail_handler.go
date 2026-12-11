@@ -54,7 +54,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		name = detail.Slug
 	}
 	data := models.CatalogDetailData{
-		PageData: models.PageData{Title: name, Description: name + " — catalog detail"},
+		PageData:     models.PageData{Title: name, Description: name + " — catalog detail"},
 		ResourceType: detail.ResourceType,
 		Edition:      edition,
 		Slug:         detail.Slug,
@@ -92,7 +92,51 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 		data.Fields = append(data.Fields, models.CatalogDetailField{Label: detailFieldLabel(key), Value: formatted})
 	}
+	if detail.Complete {
+		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
+	}
 	return data
+}
+
+func catalogDetailMarkdown(name, description string, fields map[string]any) string {
+	var markdown strings.Builder
+	markdown.WriteString("# ")
+	markdown.WriteString(name)
+
+	keys := make([]string, 0, len(fields))
+	for key := range fields {
+		if key == "slug" || key == "name" || key == "description" || key == "descriptionParagraphs" {
+			continue
+		}
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		value := fields[key]
+		formatted, structured := value.(string)
+		if !structured {
+			if encoded, err := json.MarshalIndent(value, "", "  "); err == nil {
+				formatted = string(encoded)
+			} else {
+				formatted = fmt.Sprint(value)
+			}
+		}
+		markdown.WriteString("\n\n## ")
+		markdown.WriteString(detailFieldLabel(key))
+		markdown.WriteString("\n\n")
+		if structured {
+			markdown.WriteString(formatted)
+		} else {
+			markdown.WriteString("```json\n")
+			markdown.WriteString(formatted)
+			markdown.WriteString("\n```")
+		}
+	}
+	if description != "" {
+		markdown.WriteString("\n\n## Description\n\n")
+		markdown.WriteString(description)
+	}
+	return markdown.String()
 }
 
 func detailFieldLabel(field string) string {
