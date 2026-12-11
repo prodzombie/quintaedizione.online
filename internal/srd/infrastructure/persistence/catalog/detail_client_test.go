@@ -6,6 +6,7 @@ import (
 	"net"
 	"testing"
 
+	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -15,6 +16,61 @@ type spellDetailServer struct {
 	spellsv1.UnimplementedSpellsServiceServer
 	slug     string
 	language string
+}
+
+type pagedMonsterServer struct {
+	monstersv1.UnimplementedMonstersServiceServer
+	tokens    []string
+	languages []string
+	apiKeys   []string
+}
+
+func (s *pagedMonsterServer) ListMonsters(ctx context.Context, req *monstersv1.ListMonstersRequest) (*monstersv1.ListMonstersResponse, error) {
+	s.tokens = append(s.tokens, req.GetPageToken())
+	md, _ := metadata.FromIncomingContext(ctx)
+	s.languages = append(s.languages, md.Get("accept-language")[0])
+	s.apiKeys = append(s.apiKeys, md.Get("x-api-key")[0])
+	if req.GetPageToken() == "" {
+		return &monstersv1.ListMonstersResponse{
+			Items:         []*monstersv1.MonsterSummary{{Slug: "aboleth", Name: "Aboleth"}},
+			NextPageToken: "second-page",
+		}, nil
+	}
+	return &monstersv1.ListMonstersResponse{Items: []*monstersv1.MonsterSummary{{Slug: "vampiro", Name: "Vampiro"}}}, nil
+}
+
+func TestListMonstersReadsEveryPageWithItalianMetadata(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &pagedMonsterServer{}
+	grpcServer := grpc.NewServer()
+	monstersv1.RegisterMonstersServiceServer(grpcServer, server)
+	go grpcServer.Serve(listener)
+	defer grpcServer.Stop()
+
+	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{APIKey: "fixture-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	got, err := client.ListMonsters(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Slug != "aboleth" || got[1].Slug != "vampiro" {
+		t.Fatalf("ListMonsters = %#v, want both pages in API order", got)
+	}
+	if len(server.tokens) != 2 || server.tokens[0] != "" || server.tokens[1] != "second-page" {
+		t.Fatalf("page tokens = %#v", server.tokens)
+	}
+	for i := range server.tokens {
+		if server.languages[i] != "it" || server.apiKeys[i] != "fixture-key" {
+			t.Fatalf("page %d metadata = language %q, api key %q", i, server.languages[i], server.apiKeys[i])
+		}
+	}
 }
 
 func (s *spellDetailServer) GetSpell(ctx context.Context, req *spellsv1.GetSpellRequest) (*spellsv1.GetSpellResponse, error) {

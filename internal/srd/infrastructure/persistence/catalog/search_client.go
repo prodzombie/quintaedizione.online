@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 
+	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	searchv1 "github.com/prodzombie/quintaedizione.api/api/proto/search/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -19,6 +20,11 @@ type SearchResult struct {
 	Before       string `json:"excerpt_before"`
 	Match        string `json:"excerpt_match"`
 	After        string `json:"excerpt_after"`
+}
+
+type MonsterSummary struct {
+	Slug string
+	Name string
 }
 
 type SearchClient struct {
@@ -66,6 +72,26 @@ func (c *SearchClient) Search(ctx context.Context, query string) ([]SearchResult
 		})
 	}
 	return results, nil
+}
+
+func (c *SearchClient) ListMonsters(ctx context.Context) ([]MonsterSummary, error) {
+	client := monstersv1.NewMonstersServiceClient(c.connection)
+	ctx = metadataForCatalog(ctx, c.apiKey)
+	var summaries []MonsterSummary
+	pageToken := ""
+	for {
+		response, err := client.ListMonsters(ctx, &monstersv1.ListMonstersRequest{PageSize: 100, PageToken: pageToken})
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range response.GetItems() {
+			summaries = append(summaries, MonsterSummary{Slug: item.GetSlug(), Name: item.GetName()})
+		}
+		pageToken = response.GetNextPageToken()
+		if pageToken == "" {
+			return summaries, nil
+		}
+	}
 }
 
 func (c *SearchClient) Close() error {
