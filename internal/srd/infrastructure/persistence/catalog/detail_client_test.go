@@ -238,6 +238,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		kind, method, field, entity string
 	}{
 		{"magic-items", "/magicitems.v1.MagicItemsService/GetMagicItem", "magicItem", `{"slug":"adamantine-armor","name":"Armatura adamantina","rarity":{"name":"Non comune"},"description":["Primo.","Secondo."]}`},
+		{"classes", "/classes.v1.ClassesService/GetClass", "class", `{"slug":"barbarian","name":"Barbaro","hitDie":12,"progression":{"events":[{"type":"feature","level":1,"grants":{"featureIds":["rage"]}}],"features":[{"slug":"rage","name":"Ira","description":["Entra in ira."]}]}}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any
