@@ -28,7 +28,8 @@
         link.append(excerpt);
     }
 
-    function resultLink({ item, english, score, passage }) {
+    function resultLink(hit) {
+        const { item, english, score, passage } = hit;
         const link = document.createElement('a');
         link.className = 'desk-result';
         link.href = item.href;
@@ -49,6 +50,7 @@
             link.append(hint);
         }
         if (passage) showPassage(link, passage);
+        hit.link = link;
         return link;
     }
 
@@ -151,7 +153,8 @@
         more();
     }
 
-    async function passages(text) {
+    async function passages(text, matches) {
+        const byHref = new Map(matches.map(hit => [hit.item.href, hit]));
         const request = pending = new AbortController();
         const status = document.createElement('div');
         status.className = 'desk-progress';
@@ -165,7 +168,14 @@
             if (request.signal.aborted) return;
             for (const hit of data.items) {
                 const item = names.get(hit.href);
-                if (item) results.append(resultLink({ item, passage: hit }));
+                if (!item) continue;
+                const existing = byHref.get(hit.href);
+                if (existing) {
+                    existing.passage = hit;
+                    if (existing.link) showPassage(existing.link, hit);
+                } else {
+                    results.append(resultLink({ item, passage: hit }));
+                }
             }
             status.remove();
         } catch {
@@ -185,8 +195,9 @@
             if (!partial.hidden) fallback(text);
             return;
         }
-        renderNames(matchNames(text));
-        if (Array.from(text).length >= 3) passages(text);
+        const matches = matchNames(text);
+        renderNames(matches);
+        if (Array.from(text).length >= 3) passages(text, matches);
     }
 
     query.removeAttribute('minlength');

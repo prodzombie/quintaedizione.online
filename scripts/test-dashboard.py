@@ -345,6 +345,20 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_contain_text("<img> metà dei danni subiti")
         expect(self.results.locator("img")).to_have_count(0)
 
+    def test_T03_preserve_matching_row(self):
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda route: held.append(route))
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("prono")
+        link = self.results.get_by_role("link")
+        expect(link).to_be_visible()
+        link.focus()
+        original = link.element_handle()
+        held[0].fulfill(json={"items": [{"href": "/catalog/conditions/5.5e/prone", "at": "p", "match": "prono"}]})
+        expect(self.results.locator("mark")).to_have_text("prono")
+        expect(link).to_have_count(1)
+        self.assertTrue(original.evaluate("a => a === document.activeElement"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
