@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	abilitiesv1 "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
+	alignmentsv1 "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
 	ancestryv1 "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
 	backgroundsv1 "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
 	classesv1 "github.com/prodzombie/quintaedizione.api/api/proto/classes/v1"
@@ -36,7 +36,6 @@ var detailMethods = map[string]struct {
 	response string
 	entity   string
 }{
-	"alignments":   {"alignments.v1.AlignmentsService", "GetAlignment", "alignments.v1.GetAlignmentRequest", "alignments.v1.GetAlignmentResponse", "alignment"},
 	"conditions":   {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
 	"damage-types": {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
 	"languages":    {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
@@ -165,6 +164,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "skills":
 		response, err := abilitiesv1.NewAbilitiesServiceClient(c.connection).GetSkill(ctx, &abilitiesv1.GetSkillRequest{Slug: slug})
 		return response.GetSkill(), err
+	case "alignments":
+		response, err := alignmentsv1.NewAlignmentsServiceClient(c.connection).GetAlignment(ctx, &alignmentsv1.GetAlignmentRequest{Slug: slug})
+		return response.GetAlignment(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}

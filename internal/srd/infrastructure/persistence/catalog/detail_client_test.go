@@ -250,6 +250,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"proficiencies", "/proficiencies.v1.ProficienciesService/GetProficiency", "proficiency", `{"slug":"light-armor","name":"Armature leggere","subject":{"kind":"equipment-categories","reference":{"slug":"light-armor","name":"Armatura leggera"}}}`},
 		{"ability-scores", "/abilities.v1.AbilitiesService/GetAbilityScore", "abilityScore", `{"slug":"str","name":"FOR","fullName":"Forza","skills":[{"slug":"athletics","name":"Atletica"}]}`},
 		{"skills", "/abilities.v1.AbilitiesService/GetSkill", "skill", `{"slug":"acrobatics","name":"Acrobazia","abilityScore":{"slug":"dex","name":"DES"}}`},
+		{"alignments", "/alignments.v1.AlignmentsService/GetAlignment", "alignment", `{"slug":"lawful-good","name":"Legale buono","abbreviation":"LB","description":["Segue la legge."]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any
