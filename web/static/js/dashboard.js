@@ -50,7 +50,11 @@
             return;
         }
         const term = text.toLowerCase();
-        const matches = names.filter(item => item.name.toLowerCase().startsWith(term));
+        const prefixes = Array.from(term).length < 3;
+        const matches = names.filter(item => {
+            const name = item.name.toLowerCase();
+            return prefixes ? name.startsWith(term) : name.includes(term);
+        });
         results.replaceChildren(...matches.map(resultLink));
     }
 

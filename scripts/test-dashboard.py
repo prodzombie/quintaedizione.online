@@ -184,6 +184,13 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
         self.assertEqual(requests, [])
 
+    def test_N02_fragment(self):
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
+        self.query.fill("uo")
+        expect(self.results.get_by_role("link")).to_have_count(0)
+        self.query.fill("uoc")
+        expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
