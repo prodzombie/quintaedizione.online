@@ -191,6 +191,11 @@ class Dashboard(unittest.TestCase):
         self.query.fill("uoc")
         expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
 
+    def test_N03_normalized_name(self):
+        self.lookup({"name": "L’acqua dell’immortalità", "kind": "Regola", "href": "/srd/regole/5.5e/acqua"})
+        self.query.fill("   L'ACQUA   dell'immortalita ")
+        expect(self.results.get_by_role("link")).to_contain_text("L’acqua dell’immortalità")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

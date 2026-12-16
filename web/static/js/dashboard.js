@@ -37,6 +37,11 @@
         }
     }
 
+    function fold(text) {
+        return text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+            .replace(/’/g, "'").replace(/\s+/g, ' ');
+    }
+
     function search() {
         pending?.abort();
         const text = query.value.trim();
@@ -49,10 +54,10 @@
             if (!partial.hidden) fallback(text);
             return;
         }
-        const term = text.toLowerCase();
+        const term = fold(text);
         const prefixes = Array.from(term).length < 3;
         const matches = names.filter(item => {
-            const name = item.name.toLowerCase();
+            const name = fold(item.name);
             return prefixes ? name.startsWith(term) : name.includes(term);
         });
         results.replaceChildren(...matches.map(resultLink));
