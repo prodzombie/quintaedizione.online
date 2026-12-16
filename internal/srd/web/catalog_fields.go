@@ -142,6 +142,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {
+		if d.kind == "languages" && (keys[i] == "type" || keys[j] == "type") {
+			return keys[i] == "type"
+		}
 		// Slot and character levels run from 1 to 20.
 		a, errA := strconv.Atoi(keys[i])
 		b, errB := strconv.Atoi(keys[j])

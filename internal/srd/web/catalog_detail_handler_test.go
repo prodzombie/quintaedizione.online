@@ -383,6 +383,35 @@ func TestR15AbilityAndSkillExposeTheirRelationshipLinks(t *testing.T) {
 	}
 }
 
+func TestR16DefinitionsAndLanguageClassificationLeadSecondaryFacts(t *testing.T) {
+	for _, tc := range []struct {
+		kind, slug, name string
+		fields           map[string]any
+		order            []string
+	}{
+		{"damage-types", "fire", "Fuoco", map[string]any{"description": "Il fuoco brucia.", "source": "SRD"}, []string{"Il fuoco brucia.", "Origine"}},
+		{"alignments", "lawful-good", "Legale buono", map[string]any{"description": "Agisce secondo legge e bene.", "note": "nota"}, []string{"Agisce secondo legge e bene.", "Nota"}},
+		{"languages", "common", "Comune", map[string]any{"type": "standard", "script": "comune", "typicalSpeakers": "umani"}, []string{"Tipo", "standard", "Alfabeto", "comune", "Parlanti tipici"}},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true, Fields: tc.fields}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			last := -1
+			for _, part := range tc.order {
+				index := strings.Index(article, part)
+				if index <= last {
+					t.Fatalf("definition/classification order %q missing or out of order: %s", part, article)
+				}
+				last = index
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
