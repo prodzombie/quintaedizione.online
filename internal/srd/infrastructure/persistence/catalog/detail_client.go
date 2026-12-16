@@ -14,7 +14,7 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/conditions/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
+	featsv1 "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
 	magicitemsv1 "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
@@ -41,7 +41,6 @@ var detailMethods = map[string]struct {
 	"conditions":     {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
 	"damage-types":   {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
 	"equipment":      {"equipment.v1.EquipmentService", "GetEquipment", "equipment.v1.GetEquipmentRequest", "equipment.v1.GetEquipmentResponse", "equipment"},
-	"feats":          {"feats.v1.FeatsService", "GetFeat", "feats.v1.GetFeatRequest", "feats.v1.GetFeatResponse", "feat"},
 	"languages":      {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
 	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
 	"poisons":        {"poisons.v1.PoisonsService", "GetPoison", "poisons.v1.GetPoisonRequest", "poisons.v1.GetPoisonResponse", "poison"},
@@ -147,6 +146,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "backgrounds":
 		response, err := backgroundsv1.NewBackgroundsServiceClient(c.connection).GetBackground(ctx, &backgroundsv1.GetBackgroundRequest{Slug: slug})
 		return response.GetBackground(), err
+	case "feats":
+		response, err := featsv1.NewFeatsServiceClient(c.connection).GetFeat(ctx, &featsv1.GetFeatRequest{Slug: slug})
+		return response.GetFeat(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
