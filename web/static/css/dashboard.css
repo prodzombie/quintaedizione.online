@@ -100,3 +100,22 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-empty p { font-size: .95rem; }
   .desk-empty svg { display: none; }
 }
+.desk-tools { position: relative; font-size: .875rem; }
+.desk-tools summary { cursor: pointer; font-weight: 600; }
+.desk-tools nav {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  padding: 5px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  z-index: 1;
+}
+.desk-tools a { display: block; color: var(--color-text); padding: 9px 14px; }
+.desk-tools a:hover { background: var(--color-hover); }
+@media (max-width: 640px) {
+  .desk-page .site-nav-brand { font-size: 0; gap: 0; }
+  .desk-tools nav { left: 0; right: auto; }
+}

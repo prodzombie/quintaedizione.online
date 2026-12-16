@@ -86,6 +86,16 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 						<a href="/srd" class="site-nav-link">Compendio</a>
 					}
 				</nav>
+				if activeNav == "dashboard" {
+					<details class="desk-tools">
+						<summary>Strumenti</summary>
+						<nav aria-label="Strumenti">
+							<a href="/combattimenti">Prepara un incontro</a>
+							<a href="/mappe">Mappe</a>
+							<a href="/generatori">Generatori</a>
+						</nav>
+					</details>
+				}
 				<div class="theme-switcher" id="theme-switcher" role="radiogroup" aria-label="Tema">
 					<label class="theme-switcher-option">
 					<input type="radio" name="theme" value="light" checked/>

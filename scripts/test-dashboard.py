@@ -71,6 +71,16 @@ class Dashboard(unittest.TestCase):
         self.page.mouse.wheel(0, 1000)
         expect(self.query).to_be_in_viewport()
 
+    def test_H02_compact_navigation(self):
+        self.home()
+        for name, destination in (("Giocare", "/giocare"), ("Preparare", "/preparare"),
+                                  ("Compendio", "/srd"), ("Mostri", "/srd/mostri")):
+            expect(self.page.get_by_role("link", name=name, exact=True)).to_have_attribute("href", destination)
+        self.page.get_by_text("Strumenti", exact=True).click()
+        tools = self.page.get_by_role("navigation", name="Strumenti")
+        for path in ("/combattimenti", "/mappe", "/generatori"):
+            expect(tools.locator(f'a[href="{path}"]')).to_be_visible()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
