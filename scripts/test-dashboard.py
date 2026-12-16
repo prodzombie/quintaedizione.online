@@ -1224,6 +1224,28 @@ class Dashboard(unittest.TestCase):
             expect(card).to_be_in_viewport(ratio=0.99)
             self.assertEqual(card.locator(".desk-card-reading").evaluate("el => el.scrollTop"), offset)
 
+    def test_M04_scrolled_result_tap_hits_the_link(self):
+        self.touch_page()
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+                      for i in range(35)))
+        self.query.fill("pr")
+
+        def verify_center(index):
+            link = self.results.get_by_role("link").nth(index)
+            link.scroll_into_view_if_needed()
+            self.assertTrue(link.evaluate("""link => {
+                const b = link.getBoundingClientRect();
+                return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('a') === link;
+            }"""))
+
+        verify_center(16)
+        self.results.get_by_role("button", name="Altri risultati").tap()
+        verify_center(29)
+        path = "/srd/glossario/5.5e/29"
+        self.page.route(self.base + path, lambda r: r.fulfill(body="Una voce"))
+        self.results.get_by_role("link").nth(29).tap()
+        expect(self.page).to_have_url(self.base + path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
