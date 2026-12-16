@@ -192,6 +192,36 @@ func TestR07FireballResolutionPrecedesCastingInstructions(t *testing.T) {
 	}
 }
 
+func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
+		Fields: map[string]any{
+			"level":       3,
+			"description": "Il fuoco si diffonde nell'area.",
+			"effects": map[string]any{
+				"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES"}, "dcSuccess": "half", "description": "Metà dei danni."},
+				"damage": []any{
+					map[string]any{"damageType": map[string]any{"name": "Fuoco"}, "damageAtSlotLevel": map[string]any{"3": "8d6", "4": "9d6"}},
+					map[string]any{"damageType": map[string]any{"name": "Radiante"}, "damageAtSlotLevel": map[string]any{"3": "1d6", "4": "2d6"}},
+				},
+			},
+			"casting": map[string]any{"time": "azione"},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Risoluzione", "8d6 Fuoco", "1d6 Radiante", "Metà dei danni", "Metà dei danni.", "Progressione per livello", "9d6 Fuoco", "2d6 Radiante", "Tempo di lancio"}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("spell scaling or supplied outcome detail %q missing/out of order: %s", part, article)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

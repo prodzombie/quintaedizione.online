@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
@@ -129,9 +130,13 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 	success, _ := savingThrow["dcSuccess"].(string)
 	if success == "half" {
 		success = "Metà dei danni"
+	} else if success == "none" {
+		success = "Nessun danno"
 	}
 	level := fmt.Sprint(fields["level"])
-	var failure string
+	baseLevel, _ := strconv.Atoi(level)
+	var baseDamages []string
+	damageByLevel := map[int][]string{}
 	if damages, ok := effects["damage"].([]any); ok {
 		for _, raw := range damages {
 			damage, ok := raw.(map[string]any)
@@ -141,22 +146,45 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 			typeMap, _ := damage["damageType"].(map[string]any)
 			damageType, _ := typeMap["name"].(string)
 			byLevel, _ := damage["damageAtSlotLevel"].(map[string]any)
-			dice, _ := byLevel[level].(string)
-			if dice != "" {
-				failure = dice + " " + damageType
-			}
-			if failure != "" {
-				break
+			for levelText, value := range byLevel {
+				dice, ok := value.(string)
+				if !ok || dice == "" {
+					continue
+				}
+				slotLevel, err := strconv.Atoi(levelText)
+				if err != nil {
+					continue
+				}
+				formatted := dice
+				if damageType != "" {
+					formatted += " " + damageType
+				}
+				if slotLevel == baseLevel {
+					baseDamages = append(baseDamages, formatted)
+				} else if slotLevel > baseLevel {
+					damageByLevel[slotLevel] = append(damageByLevel[slotLevel], formatted)
+				}
 			}
 		}
 	}
+	levels := make([]int, 0, len(damageByLevel))
+	for level := range damageByLevel {
+		levels = append(levels, level)
+	}
+	sort.Ints(levels)
+	var progression []models.CatalogSpellDamageLevel
+	for _, slotLevel := range levels {
+		progression = append(progression, models.CatalogSpellDamageLevel{Level: strconv.Itoa(slotLevel), Damage: strings.Join(damageByLevel[slotLevel], "; ")})
+	}
+	failure := strings.Join(baseDamages, "; ")
 	if ability == "" || failure == "" || success == "" {
 		return nil
 	}
 	if ability == "DES" {
 		ability = "Destrezza"
 	}
-	return &models.CatalogSpellResolution{Ability: ability, Failure: failure, Success: success}
+	details, _ := savingThrow["description"].(string)
+	return &models.CatalogSpellResolution{Ability: ability, Failure: failure, Success: success, SuccessDetails: details, DamageByLevel: progression}
 }
 
 func renderCatalogProse(source string) string {

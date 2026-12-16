@@ -174,9 +174,16 @@ type CatalogDetailData struct {
 }
 
 type CatalogSpellResolution struct {
-	Ability string
-	Failure string
-	Success string
+	Ability        string
+	Failure        string
+	Success        string
+	SuccessDetails string
+	DamageByLevel  []CatalogSpellDamageLevel
+}
+
+type CatalogSpellDamageLevel struct {
+	Level  string
+	Damage string
 }
 
 type CatalogDetailField struct {
