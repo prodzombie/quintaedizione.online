@@ -254,6 +254,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"languages", "/languages.v1.LanguagesService/GetLanguage", "language", `{"slug":"common","name":"Comune","isRare":false,"typicalSpeakers":["Umani"]}`},
 		{"conditions", "/conditions.v1.ConditionsService/GetCondition", "condition", `{"slug":"blinded","name":"Accecato","description":["Primo.","Secondo."]}`},
 		{"damage-types", "/damagetypes.v1.DamageTypesService/GetDamageType", "damageType", `{"slug":"acid","name":"Acido","description":["Corrosivo."]}`},
+		{"rules", "/rules.v1.RulesService/GetRule", "rule", `{"slug":"combat","name":"Combattimento","navigation":{"children":[{"slug":"initiative","name":"Iniziativa"}]}}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any

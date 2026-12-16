@@ -20,25 +20,12 @@ import (
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	poisonsv1 "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
 	proficienciesv1 "github.com/prodzombie/quintaedizione.api/api/proto/proficiencies/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/rules/v1"
+	rulesv1 "github.com/prodzombie/quintaedizione.api/api/proto/rules/v1"
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/reflect/protoregistry"
 )
-
-var detailMethods = map[string]struct {
-	service  string
-	method   string
-	request  string
-	response string
-	entity   string
-}{
-	"monsters": {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
-	"rules":    {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
-}
 
 type Detail struct {
 	ResourceType string           `json:"resource_type"`
@@ -82,9 +69,6 @@ func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classS
 			return Detail{}, err
 		}
 		return Detail{ResourceType: resourceType, Slug: resource.Slug, Name: resource.Name, Monster: resource, Complete: resource.HasCombatStats}, nil
-	}
-	if _, ok := detailMethods[resourceType]; ok {
-		return c.partialDetail(ctx, resourceType, slug, classSlug)
 	}
 	resource, err := c.catalogResource(metadataForCatalog(ctx, c.apiKey), resourceType, slug, classSlug)
 	if err != nil {
@@ -173,49 +157,12 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "damage-types":
 		response, err := damagetypesv1.NewDamageTypesServiceClient(c.connection).GetDamageType(ctx, &damagetypesv1.GetDamageTypeRequest{Slug: slug})
 		return response.GetDamageType(), err
+	case "rules":
+		response, err := rulesv1.NewRulesServiceClient(c.connection).GetRule(ctx, &rulesv1.GetRuleRequest{Slug: slug})
+		return response.GetRule(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
-}
-
-func (c *SearchClient) partialDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
-	method := detailMethods[resourceType]
-	requestType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName(method.request))
-	if err != nil {
-		return Detail{}, err
-	}
-	request := requestType.New().Interface()
-	requestFields := request.ProtoReflect().Descriptor().Fields()
-	slugField := requestFields.ByName("slug")
-	if slugField == nil {
-		return Detail{}, errors.New("catalog detail request has no slug field")
-	}
-	request.ProtoReflect().Set(slugField, protoreflect.ValueOfString(slug))
-	if classSlug != "" {
-		classField := requestFields.ByName("class_slug")
-		if classField == nil {
-			return Detail{}, errors.New("catalog detail request does not accept a class slug")
-		}
-		request.ProtoReflect().Set(classField, protoreflect.ValueOfString(classSlug))
-	}
-	responseType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName(method.response))
-	if err != nil {
-		return Detail{}, err
-	}
-	response := responseType.New().Interface()
-	ctx = metadataForCatalog(ctx, c.apiKey)
-	if err := c.connection.Invoke(ctx, "/"+method.service+"/"+method.method, request, response); err != nil {
-		return Detail{}, err
-	}
-	encoded, err := protojson.Marshal(response)
-	if err != nil {
-		return Detail{}, err
-	}
-	var envelope map[string]any
-	if err := json.Unmarshal(encoded, &envelope); err != nil {
-		return Detail{}, err
-	}
-	return detailFromEnvelope(resourceType, method.entity, envelope)
 }
 
 func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterResource, error) {
@@ -251,16 +198,6 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 		HasCombatStats:        resource.GetType() != "" && hp.GetValue() > 0,
 		RawJSON:               encoded,
 	}, nil
-}
-
-func detailFromEnvelope(resourceType, entity string, envelope map[string]any) (Detail, error) {
-	fields, ok := envelope[entity].(map[string]any)
-	if !ok {
-		return Detail{}, errors.New("catalog detail response is empty")
-	}
-	name, _ := fields["name"].(string)
-	returnedSlug, _ := fields["slug"].(string)
-	return Detail{ResourceType: resourceType, Slug: returnedSlug, Name: name, Fields: fields}, nil
 }
 
 func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
