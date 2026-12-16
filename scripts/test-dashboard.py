@@ -629,6 +629,27 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_have_value("pr")
         expect(link).to_be_in_viewport()
 
+    def test_I13_composition_modified_link_and_other_form(self):
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("pr")
+        link = self.results.get_by_role("link")
+        events = link.evaluate("""link => {
+            const form = document.createElement('form');
+            document.body.append(form);
+            const results = [];
+            const record = e => { results.push([e.type, e.defaultPrevented]); e.preventDefault(); };
+            window.addEventListener('keydown', record);
+            window.addEventListener('click', record);
+            window.addEventListener('submit', record);
+            document.querySelector('#landing-search-query').dispatchEvent(new KeyboardEvent(
+              'keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+            link.dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true }));
+            form.requestSubmit();
+            return results;
+        }""")
+        self.assertEqual(events, [["keydown", False], ["click", False], ["submit", False]])
+        expect(self.query).to_have_value("pr")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
