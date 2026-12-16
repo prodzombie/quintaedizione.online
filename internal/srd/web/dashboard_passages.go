@@ -140,7 +140,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if after != "" {
 		return DashboardPassagesResponse{}, fmt.Errorf("unsupported continuation token")
 	}
-		matches := make([]DashboardPassageItem, 0)
+	matches := make([]DashboardPassageItem, 0)
 	for _, section := range sections {
 		searchText := section.folded
 		from := 0
@@ -153,9 +153,12 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			foldedEnd := foldedStart + len(needle)
 			start := int(section.foldedToByte[foldedStart])
 			end := int(section.foldedToByte[foldedEnd])
-					if start >= len(section.text) || end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
+			if start >= len(section.text) || end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
 				from = start + 1
 				continue
+			}
+			if actionEnd := markedActionSentenceEnd(section.text, end); actionEnd > end {
+				end = actionEnd
 			}
 			beforeStart := start - 80
 			if beforeStart < 0 {
@@ -172,7 +175,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				afterEnd--
 			}
 			matches = append(matches, DashboardPassageItem{
-				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
+				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: strings.ReplaceAll(section.text[start:end], "***", ""), After: section.text[end:afterEnd],
 				At: makePassageLocator(revision, section, start, end),
 			})
 			from = foldedEnd
@@ -184,8 +187,21 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	return DashboardPassagesResponse{Items: matches, Next: ""}, nil
 }
 
+func markedActionSentenceEnd(text string, end int) int {
+	const marker = ".*** "
+	if end >= len(text) || !strings.HasPrefix(text[end:], marker) {
+		return end
+	}
+	textStart := end + len(marker)
+	period := strings.IndexByte(text[textStart:], '.')
+	if period < 0 {
+		return end
+	}
+	return textStart + period + 1
+}
+
 type foldedPassageText struct {
-	text      string
+	text       string
 	toOriginal []uint32
 }
 
@@ -204,10 +220,10 @@ func foldPassageText(value string) foldedPassageText {
 		} else {
 			piece = strings.ToLower(norm.NFD.String(string(r)))
 			piece = strings.Map(func(r rune) rune {
-			if unicode.Is(unicode.Mn, r) {
-				return -1
-			}
-			return r
+				if unicode.Is(unicode.Mn, r) {
+					return -1
+				}
+				return r
 			}, piece)
 		}
 		folded.WriteString(piece)

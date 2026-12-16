@@ -142,6 +142,32 @@ func TestP06ShortTrimmedQuerySkipsSnapshotReads(t *testing.T) {
 	}
 }
 
+func TestP07ActionHeadingReturnsItsFullBonusAction(t *testing.T) {
+	store := loadActualSRDStore(t)
+	handler := DashboardPassagesHandler(nil, "5.5e", NewStoreEmbeddedPassages(store))
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("Fuga agile"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("action passage status=%d body=%s", response.Code, response.Body)
+	}
+	var payload struct {
+		Items []DashboardPassageItem `json:"items"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range payload.Items {
+		if strings.Contains(item.Href, "goblin-guerriero") && item.Heading == "Goblin guerriero" && strings.Contains(item.Match, "Fuga agile") {
+			if !strings.Contains(item.Match, "Il goblin effettua l'azione di Disimpegno") || !strings.Contains(item.Match, "Nascondersi") {
+				t.Fatalf("bonus action context = %#v", item)
+			}
+			return
+		}
+	}
+	t.Fatalf("Goblin guerriero bonus action not found: %#v", payload.Items)
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)
