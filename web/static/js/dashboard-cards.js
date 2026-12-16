@@ -245,6 +245,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     function removePin(state) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
+        dismiss(card);
         state.request?.abort();
         state.refresh?.abort();
         state.html = undefined;

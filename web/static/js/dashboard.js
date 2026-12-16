@@ -12,7 +12,7 @@
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
-    const pin = dashboardCards(desk, dismiss, showPassage, bindEntryLinks);
+    const pin = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks);
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -82,6 +82,12 @@
             }
             dismiss(layer);
         }, 170);
+    }
+
+    function dismissCardPreview(card) {
+        let root = inspection;
+        while (root?.parent) root = root.parent;
+        if (!card || (root && card.contains(root.trigger))) dismiss();
     }
 
     function dismiss(keep) {

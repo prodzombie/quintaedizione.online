@@ -1330,6 +1330,19 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Shift+Enter")
         expect(self.page.get_by_role("article", name="Prono")).to_be_focused()
 
+    def test_X07_close_card_also_closes_its_link_chain(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html",
+            body='<p><a href="/srd/glossario/5.5e/attacco">Attacco</a></p>'))
+        card, second = self.pin_names("Prono", "Attacco")
+        card.get_by_role("button", name="Espandi").click()
+        card.get_by_role("link", name="Attacco").focus()
+        preview = self.page.get_by_role("region", name="Anteprima di Attacco")
+        expect(preview).to_be_visible()
+        card.get_by_role("button", name="Chiudi", exact=True).press("Enter")
+        expect(card).to_have_count(0)
+        expect(preview).to_have_count(0)
+        expect(second).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
