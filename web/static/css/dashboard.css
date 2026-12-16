@@ -174,3 +174,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-preview small { color: var(--desk-accent); font-weight: 600; }
 .desk-preview-text { white-space: pre-line; line-height: 1.5; }
 .desk-preview > a { color: var(--desk-accent); width: fit-content; text-decoration: underline; }
+.desk-preview-close {
+  position: absolute; top: 6px; right: 6px; width: 36px; height: 36px;
+  background: none; border: 0; border-radius: 6px;
+}
+.desk-preview-close:hover { background: var(--color-hover); }

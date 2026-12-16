@@ -16,6 +16,26 @@
 
     let inspection;
     let leaveTimer;
+    let returningFocus = false;
+
+    function closePreview() {
+        const { trigger } = inspection;
+        dismiss();
+        returningFocus = true;
+        trigger.focus({ preventScroll: true });
+        returningFocus = false;
+    }
+
+    document.addEventListener('keydown', event => {
+        if (!inspection || event.isComposing) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closePreview();
+        } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.trigger) {
+            event.preventDefault();
+            inspection.panel.querySelector('button').focus();
+        }
+    });
 
     function leavePreview() {
         clearTimeout(leaveTimer);
@@ -37,7 +57,7 @@
 
     async function inspect(trigger, hit) {
         clearTimeout(leaveTimer);
-        if (inspection?.trigger === trigger) return;
+        if (returningFocus || inspection?.trigger === trigger) return;
         dismiss();
         const { item } = hit;
         const panel = document.createElement('section');
@@ -58,7 +78,13 @@
         const open = document.createElement('a');
         open.textContent = 'Apri pagina';
         open.href = item.href;
-        panel.append(caption, title, facts, body, open);
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '×';
+        close.className = 'desk-preview-close';
+        close.setAttribute('aria-label', 'Chiudi anteprima');
+        close.addEventListener('click', closePreview);
+        panel.append(caption, close, title, facts, body, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);

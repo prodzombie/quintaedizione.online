@@ -543,6 +543,17 @@ class Dashboard(unittest.TestCase):
         self.page.mouse.move(1260, 670)
         expect(preview).to_be_hidden()
 
+    def test_I09_escape_after_tab_from_trigger(self):
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        self.page.keyboard.press("Tab")
+        expect(preview.get_by_role("button", name="Chiudi anteprima")).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(preview).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
