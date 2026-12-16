@@ -440,6 +440,15 @@ class Dashboard(unittest.TestCase):
         expect(status).to_have_text("1 risultato")
         expect(self.query).to_be_focused()
 
+    def test_I01_focus_search_with_slash(self):
+        self.lookup()
+        self.query.fill("prono")
+        self.page.get_by_role("link", name="Giocare").focus()
+        self.page.keyboard.press("/")
+        expect(self.query).to_be_focused()
+        self.page.keyboard.type("danno/")
+        expect(self.query).to_have_value("danno/")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -149,3 +149,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-excerpt { margin-top: 6px; color: var(--color-text); font-size: .9rem; }
 .desk-excerpt b { display: block; font-size: .8rem; }
 .desk-page mark { background-color: var(--primary-light); color: inherit; text-decoration: underline; text-decoration-color: var(--desk-accent); }
+.desk-page kbd { font: 500 .78rem var(--font-mono); border-radius: 4px; background: var(--color-bg); border: 1px solid var(--color-border-strong); padding: 2px 6px; color: var(--desk-muted); }
+.desk-search kbd { margin: 0 12px 0 4px; }
+.desk-search:focus-within kbd { visibility: hidden; }
+@media (hover: none) { .desk-page kbd { display: none; } }

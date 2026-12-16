@@ -231,6 +231,14 @@
         else searchStatus().textContent = countLabel(matches.length);
     }
 
+    document.addEventListener('keydown', event => {
+        if (event.key !== '/' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+            event.target.isContentEditable || event.target.closest('input, textarea, select')) return;
+        event.preventDefault();
+        query.focus();
+        query.select();
+    });
+
     query.removeAttribute('minlength');
     query.value = new URLSearchParams(location.search).get('q') || '';
     query.addEventListener('input', search);

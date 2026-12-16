@@ -75,7 +75,7 @@ func dashboardSearch() templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<form id=\"catalog-search-form\" class=\"desk-search\" action=\"/cerca\" method=\"get\" role=\"search\"><label class=\"sr-only\" for=\"landing-search-query\">Cerca nel compendio</label> <button type=\"submit\" aria-label=\"Cerca\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.8\"></circle><path d=\"m16 16 5 5\"></path></svg></button> <input id=\"landing-search-query\" data-catalog-search name=\"q\" type=\"search\" placeholder=\"Cerca incantesimi, mostri, regole…\" autocomplete=\"off\" minlength=\"3\" aria-controls=\"landing-search-results\"> <select id=\"landing-search-edition\" data-catalog-edition aria-label=\"Edizione\"><option value=\"5.5e\" selected>2024</option> <option value=\"5e\">2014</option></select></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<form id=\"catalog-search-form\" class=\"desk-search\" action=\"/cerca\" method=\"get\" role=\"search\"><label class=\"sr-only\" for=\"landing-search-query\">Cerca nel compendio</label> <button type=\"submit\" aria-label=\"Cerca\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.8\"></circle><path d=\"m16 16 5 5\"></path></svg></button> <input id=\"landing-search-query\" data-catalog-search name=\"q\" type=\"search\" placeholder=\"Cerca incantesimi, mostri, regole…\" autocomplete=\"off\" minlength=\"3\" aria-controls=\"landing-search-results\"> <kbd aria-hidden=\"true\">/</kbd> <select id=\"landing-search-edition\" data-catalog-edition aria-label=\"Edizione\"><option value=\"5.5e\" selected>2024</option> <option value=\"5e\">2014</option></select></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -128,7 +128,7 @@ func LandingPage() templ.Component {
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 40, Col: 24}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 41, Col: 24}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -146,7 +146,7 @@ func LandingPage() templ.Component {
 					var templ_7745c5c3_Var7 templ.SafeURL
 					templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/srd/" + collection.String()))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 42, Col: 58}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 43, Col: 58}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 					if templ_7745c5c3_Err != nil {
@@ -163,7 +163,7 @@ func LandingPage() templ.Component {
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(collections.Registry[collection].Title)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 44, Col: 49}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 45, Col: 49}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 					if templ_7745c5c3_Err != nil {
