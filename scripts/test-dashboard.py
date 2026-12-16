@@ -861,6 +861,22 @@ class Dashboard(unittest.TestCase):
         expect(card).to_have_count(1)
         expect(card.get_by_text("Risposta tardiva")).to_have_count(0)
 
+    def test_C12_two_cards_stay_in_place_during_expansion(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        first, second = self.pin_names("Prono", "Vantaggio")
+        header, neighbor = self.query.bounding_box(), second.bounding_box()
+        self.assertGreater(first.bounding_box()["width"], 420)
+        self.assertGreater(neighbor["width"], 420)
+        self.assertLessEqual(neighbor["x"] + neighbor["width"], 1366)
+        first.get_by_role("button", name="Espandi").click()
+        expect(first.locator("[data-passage]")).to_be_in_viewport()
+        reading = first.locator(".desk-card-reading")
+        reading.evaluate("el => el.scrollTop = 432")
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 432)
+        self.assertEqual(second.bounding_box(), neighbor)
+        self.assertEqual(self.query.bounding_box(), header)
+        self.assertEqual(self.page.evaluate("document.scrollingElement.scrollTop"), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

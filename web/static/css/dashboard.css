@@ -220,8 +220,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-preview .desk-pin { justify-self: start; margin: 0; }
 .desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
 @media (hover: none) { .desk-hints { display: none; } }
-.desk-cards { align-items: flex-start; }
-.desk-card { max-height: 100%; }
+.desk-cards { flex: 1; align-items: flex-start; }
+.desk-card { flex: 0 0 calc((100% - 14px) / 2); max-height: 100%; }
 .desk-page .desk-card-actions button {
   font-size: .875rem;
   font-weight: 600;
