@@ -214,3 +214,28 @@ func renderedPreContent(t *testing.T, body, id string) string {
 	}
 	return html.UnescapeString(body[start : start+end])
 }
+
+func TestCatalogPageRendersNestedValuesAsItalianFields(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
+		Fields: map[string]any{
+			"level":       float64(0),
+			"casting":     map[string]any{"time": "1 azione", "ritual": false},
+			"targeting":   map[string]any{"range": "45 m"},
+			"higherLevel": []any{"Prima <nota>", "Seconda nota"},
+		},
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5e/fireball", nil))
+	body := response.Body.String()
+	for _, text := range []string{"Incantesimo · 5e", "Livello", ">0<", "Tempo di lancio", ">1 azione<", "Gittata", ">45 m<", "Rituale", ">No<", "Prima &lt;nota&gt;", "Seconda nota"} {
+		if !strings.Contains(body, text) {
+			t.Errorf("missing readable property %q", text)
+		}
+	}
+	if strings.Contains(body, "<dd><pre>") || strings.Contains(body, "Prima <nota>") {
+		t.Error("nested values should render as escaped text")
+	}
+}

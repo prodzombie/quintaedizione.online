@@ -10,8 +10,14 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 			<span class="breadcrumb-current">{ data.Name }</span>
 		</nav>
 		<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
-			<p class="item-edition-badge">{ data.ResourceType } · { data.Edition }</p>
-			<h1 id="item-title">{ data.Name }</h1>
+			<p class="catalog-edition">{ data.ResourceLabel } · { data.Edition }</p>
+			<h1 id="item-title" class="item-title">{ data.Name }</h1>
+			if data.Complete {
+				<div class="catalog-detail-copy-actions">
+					<button type="button" class="btn btn-secondary" data-copy-catalog="markdown">Copia Markdown</button>
+					<button type="button" class="btn btn-secondary" data-copy-catalog="json">Copia JSON</button>
+				</div>
+			}
 			if len(data.DescriptionParagraphs) > 0 {
 				<div class="item-description">
 					for _, paragraph := range data.DescriptionParagraphs {
@@ -19,26 +25,40 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					}
 				</div>
 			}
-			if len(data.Fields) > 0 {
-				<dl class="catalog-detail-fields">
-					for _, field := range data.Fields {
-						<div class="catalog-detail-field">
-							<dt>{ field.Label }</dt>
-							<dd><pre>{ field.Value }</pre></dd>
-						</div>
-					}
-				</dl>
-			}
+			@catalogFields(data.Fields)
 			if data.Complete {
-				<div class="catalog-detail-copy-actions">
-					<button type="button" class="btn btn-secondary" data-copy-catalog="markdown">Copia Markdown</button>
-					<button type="button" class="btn btn-secondary" data-copy-catalog="json">Copia JSON</button>
-					<pre id="catalog-markdown" hidden>{ data.Markdown }</pre>
-					<pre id="catalog-json" hidden>{ data.JSON }</pre>
-				</div>
+				<pre id="catalog-markdown" hidden>{ data.Markdown }</pre>
+				<pre id="catalog-json" hidden>{ data.JSON }</pre>
 			} else {
 				<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
 			}
 		</article>
+	}
+}
+
+templ catalogFields(fields []models.CatalogDetailField) {
+	if len(fields) > 0 {
+		<dl class="catalog-detail-fields">
+			for _, field := range fields {
+				<div>
+					<dt>{ field.Label }</dt>
+					<dd>@catalogFieldValue(field)</dd>
+				</div>
+			}
+		</dl>
+	}
+}
+
+templ catalogFieldValue(field models.CatalogDetailField) {
+	if field.Value != "" {
+		<span>{ field.Value }</span>
+	}
+	@catalogFields(field.Fields)
+	if len(field.Items) > 0 {
+		<ul>
+			for _, item := range field.Items {
+				<li>@catalogFieldValue(item)</li>
+			}
+		</ul>
 	}
 }

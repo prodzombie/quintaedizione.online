@@ -1,0 +1,128 @@
+package web
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
+)
+
+var catalogResourceLabels = map[string]string{
+	"ability-scores": "Caratteristica", "alignments": "Allineamento",
+	"backgrounds": "Background", "classes": "Classe", "subclasses": "Sottoclasse",
+	"conditions": "Condizione", "damage-types": "Tipo di danno",
+	"equipment": "Equipaggiamento", "equipment-categories": "Categoria di equipaggiamento",
+	"feats": "Talento", "languages": "Linguaggio", "magic-items": "Oggetto magico",
+	"monsters": "Mostro", "poisons": "Veleno", "proficiencies": "Competenza",
+	"races": "Razza", "rules": "Regola", "skills": "Abilità", "species": "Specie",
+	"spells": "Incantesimo",
+}
+
+var catalogFieldLabels = map[string]string{
+	"level": "Livello", "school": "Scuola", "casting": "Lancio", "time": "Tempo di lancio",
+	"ritual": "Rituale", "components": "Componenti", "codes": "Sigle", "material": "Materiale",
+	"targeting": "Bersaglio", "range": "Gittata", "areaOfEffect": "Area di effetto",
+	"duration": "Durata", "text": "Testo", "concentration": "Concentrazione", "effects": "Effetti",
+	"higherLevel": "Ai livelli superiori", "attackType": "Tipo di attacco",
+	"savingThrow": "Tiro salvezza", "damage": "Danni", "damageType": "Tipo di danno",
+	"damageAtSlotLevel": "Danni per livello dello slot", "damageAtCharacterLevel": "Danni per livello del personaggio",
+	"healAtSlotLevel": "Guarigione per livello dello slot", "dc": "CD", "dcType": "Caratteristica",
+	"dcValue": "Valore", "dcSuccess": "In caso di successo", "successType": "Esito",
+	"description": "Descrizione", "desc": "Descrizione", "summary": "Sintesi", "note": "Nota", "notes": "Note",
+	"size": "Taglia", "type": "Tipo", "subtype": "Sottotipo", "alignment": "Allineamento",
+	"challengeRating": "Grado di sfida", "xp": "Punti esperienza", "xpInLair": "PE nella tana",
+	"armorClass": "Classe armatura", "hitPoints": "Punti ferita", "dice": "Dadi", "roll": "Tiro",
+	"speed": "Velocità", "walk": "Camminare", "swim": "Nuotare", "climb": "Scalare",
+	"fly": "Volare", "burrow": "Scavare", "hover": "Fluttuare", "value": "Valore",
+	"damageImmunities": "Immunità ai danni", "damageResistances": "Resistenze ai danni",
+	"damageVulnerabilities": "Vulnerabilità ai danni", "conditionImmunities": "Immunità alle condizioni",
+	"specialAbilities": "Capacità speciali", "actions": "Azioni", "legendaryActions": "Azioni leggendarie",
+	"bonusActions": "Azioni bonus", "reactions": "Reazioni", "actionName": "Azione",
+	"attackBonus": "Bonus al tiro per colpire", "attacks": "Attacchi", "damageDice": "Dadi di danno",
+	"abilityScores": "Caratteristiche", "abilityScore": "Caratteristica", "strength": "Forza",
+	"dexterity": "Destrezza", "constitution": "Costituzione", "intelligence": "Intelligenza",
+	"wisdom": "Saggezza", "charisma": "Carisma", "senses": "Sensi", "darkvision": "Scurovisione",
+	"blindsight": "Vista cieca", "tremorsense": "Percezione tellurica", "truesight": "Vista pura",
+	"passivePerception": "Percezione passiva", "forms": "Forme", "usage": "Utilizzo", "times": "Utilizzi",
+	"hitDie": "Dado vita", "primaryAbility": "Caratteristica primaria", "spellcasting": "Incantesimi",
+	"spellcastingAbility": "Caratteristica da incantatore", "spell": "Incantesimo", "spells": "Incantesimi",
+	"classes": "Classi", "class": "Classe", "subclasses": "Sottoclassi", "subclassReferences": "Sottoclassi disponibili",
+	"levels": "Livelli", "progression": "Progressione", "events": "Eventi", "features": "Privilegi",
+	"feature": "Privilegio", "grants": "Benefici", "grantedBy": "Concessa da", "granted": "Benefici",
+	"savingThrows": "Tiri salvezza", "skillProficiencies": "Competenze nelle abilità", "featureIds": "Privilegi",
+	"proficiencies": "Competenze", "proficiency": "Competenza", "proficiencyBonus": "Bonus di competenza",
+	"startingProficiencies": "Competenze iniziali", "proficiencyChoices": "Competenze a scelta",
+	"subject": "Ambito", "kind": "Categoria", "reference": "Riferimento", "ability": "Caratteristica",
+	"skills": "Abilità", "languages": "Linguaggi", "languageOptions": "Linguaggi a scelta",
+	"fullName": "Nome completo", "abbreviation": "Abbreviazione", "script": "Alfabeto",
+	"typicalSpeakers": "Parlanti tipici", "isRare": "Raro", "characteristics": "Caratteristiche",
+	"age": "Età", "sizeDescription": "Descrizione della taglia", "abilityBonuses": "Bonus alle caratteristiche",
+	"fixed": "Fissa", "races": "Razze", "subraces": "Sottorazze", "traits": "Tratti", "subspecies": "Sottospecie",
+	"benefits": "Benefici", "feat": "Talento", "repeatable": "Ripetibile", "prerequisites": "Prerequisiti",
+	"minimumScore": "Punteggio minimo", "minimumLevel": "Livello minimo", "required": "Requisiti",
+	"personalityTraits": "Tratti caratteriali", "ideals": "Ideali", "bonds": "Legami", "flaws": "Difetti",
+	"equipment": "Equipaggiamento", "equipmentCategory": "Categoria di equipaggiamento",
+	"equipmentCategories": "Categorie di equipaggiamento", "startingEquipment": "Equipaggiamento iniziale",
+	"cost": "Costo", "money": "Denaro", "unit": "Unità", "quantity": "Quantità", "weight": "Peso",
+	"gear": "Equipaggiamento", "gearCategory": "Categoria", "weapon": "Arma", "armor": "Armatura",
+	"tool": "Strumento", "vehicle": "Veicolo", "properties": "Proprietà", "special": "Speciale",
+	"item": "Elemento", "items": "Elementi", "contents": "Contenuto", "capacity": "Capacità",
+	"rarity": "Rarità", "variants": "Varianti", "attunement": "Sintonia", "limitedTo": "Limiti",
+	"image": "Immagine", "choice": "Scelta", "choices": "Scelte", "choose": "Da scegliere",
+	"options": "Opzioni", "from": "Tra", "count": "Numero", "of": "Di", "source": "Origine",
+	"navigation": "Regole collegate", "parent": "Regola principale", "children": "Sottosezioni",
+}
+
+func catalogFields(values map[string]any, root bool) []models.CatalogDetailField {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		if key == "slug" || key == "name" || root && (key == "description" || key == "descriptionParagraphs") {
+			continue
+		}
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		// Slot and character levels run from 1 to 20.
+		a, errA := strconv.Atoi(keys[i])
+		b, errB := strconv.Atoi(keys[j])
+		if errA == nil && errB == nil {
+			return a < b
+		}
+		return keys[i] < keys[j]
+	})
+	fields := make([]models.CatalogDetailField, 0, len(keys))
+	for _, key := range keys {
+		field := catalogValue(values[key])
+		field.Label = catalogFieldLabels[key]
+		if field.Label == "" {
+			field.Label = detailFieldLabel(key)
+		}
+		fields = append(fields, field)
+	}
+	return fields
+}
+
+func catalogValue(value any) models.CatalogDetailField {
+	var field models.CatalogDetailField
+	switch v := value.(type) {
+	case map[string]any:
+		field.Value, _ = v["name"].(string)
+		if field.Value == "" {
+			field.Value, _ = v["slug"].(string)
+		}
+		field.Fields = catalogFields(v, false)
+	case []any:
+		for _, item := range v {
+			field.Items = append(field.Items, catalogValue(item))
+		}
+	case bool:
+		field.Value = "No"
+		if v {
+			field.Value = "Sì"
+		}
+	default:
+		field.Value = fmt.Sprint(v)
+	}
+	return field
+}

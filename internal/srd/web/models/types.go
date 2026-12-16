@@ -159,6 +159,7 @@ type SearchBrowseData struct {
 type CatalogDetailData struct {
 	PageData
 	ResourceType          string
+	ResourceLabel         string
 	Edition               string
 	Slug                  string
 	Name                  string
@@ -171,6 +172,8 @@ type CatalogDetailData struct {
 }
 
 type CatalogDetailField struct {
-	Label string
-	Value string
+	Label  string
+	Value  string
+	Fields []CatalogDetailField
+	Items  []CatalogDetailField
 }

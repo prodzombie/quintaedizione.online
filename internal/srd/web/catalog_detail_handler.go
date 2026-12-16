@@ -54,12 +54,13 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		name = detail.Slug
 	}
 	data := models.CatalogDetailData{
-		PageData:     models.PageData{Title: name, Description: name + " — catalog detail"},
-		ResourceType: detail.ResourceType,
-		Edition:      edition,
-		Slug:         detail.Slug,
-		Name:         name,
-		Complete:     detail.Complete,
+		PageData:      models.PageData{Title: name, Description: name + " — " + catalogResourceLabels[detail.ResourceType]},
+		ResourceType:  detail.ResourceType,
+		ResourceLabel: catalogResourceLabels[detail.ResourceType],
+		Edition:       edition,
+		Slug:          detail.Slug,
+		Name:          name,
+		Complete:      detail.Complete,
 	}
 	if description, ok := detail.Fields["description"]; ok {
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
@@ -67,26 +68,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
-	keys := make([]string, 0, len(detail.Fields))
-	for key := range detail.Fields {
-		if key == "slug" || key == "name" || key == "description" || key == "descriptionParagraphs" {
-			continue
-		}
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		value := detail.Fields[key]
-		var formatted string
-		if _, ok := value.(string); ok {
-			formatted = fmt.Sprint(value)
-		} else if encoded, err := json.MarshalIndent(value, "", "  "); err == nil {
-			formatted = string(encoded)
-		} else {
-			formatted = fmt.Sprint(value)
-		}
-		data.Fields = append(data.Fields, models.CatalogDetailField{Label: detailFieldLabel(key), Value: formatted})
-	}
+	data.Fields = catalogFields(detail.Fields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
 		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
