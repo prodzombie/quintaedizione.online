@@ -74,6 +74,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
+	if detail.ResourceType == "spells" {
+		data.SpellResolution = catalogSpellResolution(detail.Fields)
+	}
 	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(detail.Fields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
@@ -82,6 +85,51 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolution {
+	effects, ok := fields["effects"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	savingThrow, ok := effects["savingThrow"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	dcType, _ := savingThrow["dcType"].(map[string]any)
+	ability, _ := dcType["name"].(string)
+	success, _ := savingThrow["dcSuccess"].(string)
+	if success == "half" {
+		success = "Metà dei danni"
+	}
+	var failure string
+	if damages, ok := effects["damage"].([]any); ok {
+		for _, raw := range damages {
+			damage, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			typeMap, _ := damage["damageType"].(map[string]any)
+			damageType, _ := typeMap["name"].(string)
+			byLevel, _ := damage["damageAtSlotLevel"].(map[string]any)
+			for _, value := range byLevel {
+				if dice, ok := value.(string); ok && dice != "" {
+					failure = dice + " " + damageType
+					break
+				}
+			}
+			if failure != "" {
+				break
+			}
+		}
+	}
+	if ability == "" || failure == "" || success == "" {
+		return nil
+	}
+	if ability == "DES" {
+		ability = "Destrezza"
+	}
+	return &models.CatalogSpellResolution{Ability: ability, Failure: failure, Success: success}
 }
 
 func renderCatalogProse(source string) string {

@@ -17,6 +17,18 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					@templ.Raw(data.DescriptionHTML)
 				</div>
 			}
+			if data.SpellResolution != nil {
+				<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
+					<h2 id="spell-resolution-title">Risoluzione</h2>
+					<table>
+						<thead><tr><th scope="col">Tiro salvezza su { data.SpellResolution.Ability }</th><th scope="col">Esito</th></tr></thead>
+						<tbody>
+							<tr><th scope="row">Fallito</th><td>{ data.SpellResolution.Failure }</td></tr>
+							<tr><th scope="row">Riuscito</th><td>{ data.SpellResolution.Success }</td></tr>
+						</tbody>
+					</table>
+				</section>
+			}
 			@catalogFields(data.Fields)
 			if data.Complete {
 				<div class="catalog-detail-copy-actions">

@@ -165,11 +165,18 @@ type CatalogDetailData struct {
 	Name                  string
 	Description           string
 	DescriptionHTML       string
+	SpellResolution       *CatalogSpellResolution
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
 	Markdown              string
 	JSON                  string
+}
+
+type CatalogSpellResolution struct {
+	Ability string
+	Failure string
+	Success string
 }
 
 type CatalogDetailField struct {
