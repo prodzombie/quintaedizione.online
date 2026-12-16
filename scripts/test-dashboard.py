@@ -1003,6 +1003,45 @@ class Dashboard(unittest.TestCase):
         expect(drawer.get_by_role("listitem").last).to_contain_text("Vantaggio")
         expect(drawer.get_by_role("button", name="Ripristina Vantaggio")).to_be_focused()
 
+    def persistent_page(self, profile):
+        context = self.browser.browser_type.launch_persistent_context(profile, viewport={"width": 1366, "height": 768})
+        self.addCleanup(context.close)
+        self.page = context.pages[0]
+        self.page.set_default_timeout(5000)
+        self.page.route("https://fonts.**", lambda r: r.abort())
+        self.query = self.page.locator("#landing-search-query")
+        self.results = self.page.locator("#landing-search-results")
+        return context
+
+    def test_W05_ordered_lists_survive_a_browser_restart(self):
+        profile = tempfile.TemporaryDirectory()
+        self.addCleanup(profile.cleanup)
+        context = self.persistent_page(profile.name)
+        first, second, third, fourth = self.pin_names("Prono", "Attacco", "Vantaggio", "Concentrazione")
+        fourth.get_by_role("button", name="Metti da parte").click()
+        first.get_by_role("button", name="Metti da parte").click()
+        third.get_by_role("button", name="Sposta a sinistra").click()
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        third.get_by_role("button", name="Espandi").click()
+        expect(third.locator("[data-passage]")).to_be_in_viewport()
+        self.page.locator("#landing-search-edition").select_option("5e")
+        self.ready()
+        context.close()
+
+        self.persistent_page(profile.name)
+        self.catalog()
+        self.home()
+        self.ready()
+        expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Vantaggio", "Attacco"])
+        self.assertEqual([meta[-4:] for meta in self.page.locator(".desk-card small").all_inner_texts()], ["2024", "2024"])
+        expect(self.page.get_by_role("button", name="Espandi", exact=True)).to_have_count(2)
+        drawer = self.drawer()
+        expect(drawer.locator("summary")).to_contain_text("Cassetto (2)")
+        expect(drawer.locator("ul")).to_be_hidden()
+        drawer.locator("summary").click()
+        expect(drawer.locator("li span")).to_have_text(["Concentrazione · 2024", "Prono · 2024"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

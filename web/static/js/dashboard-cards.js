@@ -8,6 +8,50 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     const drawer = desk.querySelector('.desk-drawer');
     const storage = new Map();
 
+    const workspaceKey = 'desk.workspace';
+    let restoring = false;
+
+    function savedReference({ item, edition, passage }) {
+        return { href: item.href, title: item.name, edition, at: passage?.at };
+    }
+
+    function persist() {
+        if (restoring) return;
+        const workspace = {
+            version: 1,
+            row: Array.from(row.children, node => savedReference(pins.get(node.dataset.ref))),
+            drawer: Array.from(storage.values(), savedReference),
+        };
+        try {
+            localStorage.setItem(workspaceKey, JSON.stringify(workspace));
+        } catch { /* usable until the tab closes */ }
+    }
+
+    function restoreWorkspace() {
+        let saved;
+        try {
+            saved = JSON.parse(localStorage.getItem(workspaceKey));
+        } catch { return; }
+        if (saved?.version !== 1 || !Array.isArray(saved.row) || !Array.isArray(saved.drawer)) return;
+        restoring = true;
+        function read(record) {
+            const { href, title, edition, at } = record || {};
+            if (typeof href !== 'string' || typeof title !== 'string' || !title ||
+                !['5e', '5.5e'].includes(edition) || !/^\/(catalog|srd)\/[\w-]+\/(5e|5\.5e)\/[^/\\?#]+(?:\?class_slug=[^&#]+)?$/.test(href) ||
+                href.split('/')[3] !== edition || pins.has(href) || storage.has(href)) return;
+            return { item: { href, name: title }, edition, passage: typeof at === 'string' && at ? { at } : undefined };
+        }
+        for (const record of saved.row) {
+            const pinData = read(record);
+            if (pinData) pin(pinData.item, pinData.edition, pinData.passage);
+        }
+        for (const record of saved.drawer) {
+            const pinData = read(record);
+            if (pinData) putAway(pinData);
+        }
+        restoring = false;
+    }
+
     function describeDrawer() {
         drawer.querySelector('.desk-drawer-count').textContent = 'Cassetto (' + storage.size + ')';
         drawer.querySelector('.desk-drawer-items').textContent = Array.from(storage.values(),
@@ -37,6 +81,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             storage.delete(item.href);
             li.remove();
             describeDrawer();
+            persist();
             (neighbor?.querySelector('button') || document.querySelector('#landing-search-query')).focus();
         });
         li.append(label, restore, close);
@@ -96,6 +141,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             card.querySelector('.desk-left').disabled = !card.previousElementSibling;
             card.querySelector('.desk-right').disabled = !card.nextElementSibling;
         }
+        persist();
     }
 
     function move(card, left) {
@@ -126,7 +172,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     }
 
     function pin(item, edition, passage, offset) {
-        dismiss();
+        if (!restoring) dismiss();
         const stored = storage.get(item.href);
         if (stored) {
             storage.delete(item.href);
@@ -140,12 +186,13 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             return;
         }
         const card = template.content.firstElementChild.cloneNode(true);
+        card.dataset.ref = item.href;
         card.setAttribute('aria-label', item.name);
         card.querySelector('h2').textContent = item.name;
-        card.querySelector('small').textContent = item.kind + ' · ' + (edition === '5e' ? '2014' : '2024');
+        card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         card.querySelector('.desk-card-facts').textContent = item.facts || '';
         card.querySelector('.desk-card-actions a').href = item.href;
-        if (passage) showPassage(card.querySelector('.desk-card-compact'), passage);
+        if (passage && !restoring) showPassage(card.querySelector('.desk-card-compact'), passage);
         const toggle = card.querySelector('.desk-expand');
         const reading = card.querySelector('.desk-card-reading');
         const compact = card.querySelector('.desk-card-compact');
@@ -169,8 +216,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         pins.set(item.href, state);
         row.append(card);
         updateOrder();
-        focusPin(card);
+        if (!restoring) focusPin(card);
     }
 
+    restoreWorkspace();
     return pin;
 }
