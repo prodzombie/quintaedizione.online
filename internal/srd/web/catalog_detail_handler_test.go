@@ -93,8 +93,8 @@ func TestR02SuppliedMarkdownRendersAsSafeReadableProse(t *testing.T) {
 }
 
 func TestR03ComparisonTableRendersColumnAndRowHeaders(t *testing.T) {
-	got := renderCatalogProse("| Livello | Beneficio |\n| --- | --- |\n| 1 | Ira |")
-	for _, expected := range []string{`<th scope="col">Livello</th>`, `<th scope="col">Beneficio</th>`, `<th scope="row">1</th>`, `<td>Ira</td>`} {
+	got := renderCatalogProse("| Livello | Beneficio |\n| :--- | ---: |\n| 1 | Ira |\n| 2 | Ira migliorata |")
+	for _, expected := range []string{`<th scope="col" align="left">Livello</th>`, `<th scope="col" align="right">Beneficio</th>`, `<th scope="row" align="left">1</th>`, `<td align="right">Ira</td>`, `<th scope="row" align="left">2</th>`, `<td align="right">Ira migliorata</td>`} {
 		if !strings.Contains(got, expected) {
 			t.Errorf("table output missing %q in %s", expected, got)
 		}

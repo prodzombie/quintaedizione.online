@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -150,11 +150,32 @@ func renderCatalogProse(source string) string {
 		}
 		return ast.GoToNext
 	})
-	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML})
+	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML, RenderNodeHook: accessibleTableCell})
 	rendered := string(markdown.Render(root, renderer))
-	rendered = strings.ReplaceAll(rendered, "<th>", `<th scope="col">`)
-	rowHeader := regexp.MustCompile(`(?s)(<tbody>.*?<tr>\s*)<td>(.*?)</td>`)
-	return rowHeader.ReplaceAllString(rendered, `${1}<th scope="row">${2}</th>`)
+	return rendered
+}
+
+func accessibleTableCell(w io.Writer, node ast.Node, entering bool) (ast.WalkStatus, bool) {
+	cell, ok := node.(*ast.TableCell)
+	if !ok {
+		return ast.GoToNext, false
+	}
+	tag, scope := "td", ""
+	if cell.IsHeader {
+		tag, scope = "th", ` scope="col"`
+	} else if row, ok := cell.GetParent().(*ast.TableRow); ok && len(row.GetChildren()) > 0 && row.GetChildren()[0] == cell {
+		tag, scope = "th", ` scope="row"`
+	}
+	if entering {
+		_, _ = io.WriteString(w, "<"+tag+scope)
+		if alignment := cell.Align.String(); alignment != "" {
+			_, _ = io.WriteString(w, ` align="`+alignment+`"`)
+		}
+		_, _ = io.WriteString(w, ">")
+	} else {
+		_, _ = io.WriteString(w, "</"+tag+">\n")
+	}
+	return ast.GoToNext, true
 }
 
 func readableDescriptionParagraphs(value any) []string {
