@@ -99,7 +99,6 @@ html.dark .landing-page {
 
 .landing-intro {
   position: relative;
-  overflow: hidden;
   padding: clamp(2.5rem, 7vw, 5.5rem) clamp(1.25rem, 5vw, 4.5rem);
   color: var(--landing-ink);
   background:
