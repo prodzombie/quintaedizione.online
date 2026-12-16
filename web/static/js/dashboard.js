@@ -33,6 +33,7 @@
         history.replaceState({ desk: { top: rail.scrollTop, visibleNames, passagePages } }, '');
     });
 
+    const references = new WeakMap();
     let inspection;
     let leaveTimer;
     let returningFocus = false;
@@ -63,9 +64,12 @@
             results.querySelector('.desk-pin')?.click();
             return;
         }
-        if (!inspection || (inspection.trigger !== event.target && !inspection.panel.contains(event.target))) return;
+        const layer = inspection && (inspection.trigger === event.target || inspection.panel.contains(event.target))
+            ? inspection : null;
+        const hit = layer?.hit || references.get(event.target);
+        if (!hit) return;
         event.preventDefault();
-        pin(inspection.hit.item, inspection.hit.edition || edition.value, inspection.passage);
+        pin(hit.item, hit.edition || edition.value, layer?.passage || hit.passage);
     });
 
     function leavePreview() {
@@ -91,6 +95,7 @@
     }
 
     function bindReference(link, hit) {
+        references.set(link, hit);
         link.addEventListener('focus', () => inspect(link, hit));
         link.addEventListener('pointerenter', event => {
             if (event.pointerType === 'mouse') inspect(link, hit);

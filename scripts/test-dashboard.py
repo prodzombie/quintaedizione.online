@@ -1321,6 +1321,15 @@ class Dashboard(unittest.TestCase):
         expect(pinned).to_contain_text("Condizione · 2014")
         expect(pinned.get_by_role("link", name="Apri pagina")).to_have_attribute("href", old)
 
+    def test_X06_pin_immediately_after_dismissing_preview(self):
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        self.page.keyboard.press("Escape")
+        expect(self.results.get_by_role("link")).to_be_focused()
+        self.page.keyboard.press("Shift+Enter")
+        expect(self.page.get_by_role("article", name="Prono")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
