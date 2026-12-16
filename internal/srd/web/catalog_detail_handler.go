@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -151,7 +152,9 @@ func renderCatalogProse(source string) string {
 	})
 	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML})
 	rendered := string(markdown.Render(root, renderer))
-	return strings.ReplaceAll(rendered, "<th>", `<th scope="col">`)
+	rendered = strings.ReplaceAll(rendered, "<th>", `<th scope="col">`)
+	rowHeader := regexp.MustCompile(`(?s)(<tbody>.*?<tr>\s*)<td>(.*?)</td>`)
+	return rowHeader.ReplaceAllString(rendered, `${1}<th scope="row">${2}</th>`)
 }
 
 func readableDescriptionParagraphs(value any) []string {
