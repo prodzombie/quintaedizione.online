@@ -85,9 +85,8 @@ type MonsterResource struct {
 }
 
 type MonsterArmorClass struct {
-	Value       int32  `json:"value"`
-	Type        string `json:"type"`
-	Description string `json:"description"`
+	Value int32  `json:"value"`
+	Type  string `json:"type"`
 }
 
 type MonsterSpeed = monstersv1.MonsterSpeed
@@ -158,11 +157,16 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 	if err != nil {
 		return nil, err
 	}
+	armor := make([]MonsterArmorClass, 0, len(resource.GetArmorClass()))
+	for _, entry := range resource.GetArmorClass() {
+		armor = append(armor, MonsterArmorClass{Value: entry.GetValue(), Type: entry.GetType()})
+	}
 	hp := resource.GetHitPoints()
 	return &MonsterResource{
 		Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(),
 		Type: resource.GetType(), ChallengeRating: resource.GetChallengeRating(), XP: resource.GetXp(),
 		HitPoints: hp.GetValue(), HitPointsRoll: hp.GetRoll(),
+		ArmorClass:            armor,
 		Speed:                 resource.GetSpeed(),
 		DamageResistances:     resource.GetDamageResistances(),
 		DamageVulnerabilities: resource.GetDamageVulnerabilities(),

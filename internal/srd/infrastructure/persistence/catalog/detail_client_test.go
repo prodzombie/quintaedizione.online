@@ -38,6 +38,10 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 		resource.HitPoints = &monstersv1.Monster_HitPoints{Value: 22, Roll: proto.String("5d8")}
 	}
 	resource.Speed = &monstersv1.MonsterSpeed{Walk: "9 m", Swim: "6 m", Fly: "18 m", Climb: "3 m", Burrow: "1 m"}
+	resource.ArmorClass = []*monstersv1.ArmorClass{
+		{Value: 12, Type: "natural", Description: []string{"Primo", "Secondo"}},
+		{Value: 15, Type: "armor"},
+	}
 	resource.ChallengeRating = 1
 	resource.Xp = 200
 	resource.DamageResistances = []string{"necrotic"}
@@ -66,6 +70,13 @@ func monsterFixture(t *testing.T, server *typedMonsterServer) *MonsterResource {
 		t.Fatal(err)
 	}
 	return got
+}
+
+func TestGetMonsterReturnsOrderedArmorClasses(t *testing.T) {
+	armor := monsterFixture(t, &typedMonsterServer{}).ArmorClass
+	if len(armor) != 2 || armor[0].Value != 12 || armor[0].Type != "natural" || armor[1].Value != 15 || armor[1].Type != "armor" {
+		t.Fatalf("armor classes = %+v", armor)
+	}
 }
 
 func TestGetMonsterReturnsMovementModes(t *testing.T) {
