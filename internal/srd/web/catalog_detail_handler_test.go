@@ -335,6 +335,28 @@ func TestR13ConditionAndRuleEffectsPrecedeReferences(t *testing.T) {
 	}
 }
 
+func TestR14HeadingOnlyRuleOpensWithChildSections(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "rules", Slug: "combattimento", Name: "Combattimento", Complete: true,
+		Fields: map[string]any{"navigation": map[string]any{"children": []any{
+			map[string]any{"slug": "movement", "name": "Movimento"},
+			map[string]any{"slug": "attacks", "name": "Attacchi"},
+		}}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/rules/5e/combattimento", nil))
+	body := response.Body.String()
+	article, _, _ := strings.Cut(body, "<pre id=")
+	for _, expected := range []string{`<h1 id="item-title" class="item-title">Combattimento</h1>`, `href="/catalog/rules/5e/movement"`, "Movimento", `href="/catalog/rules/5e/attacks"`, "Attacchi"} {
+		if !strings.Contains(article, expected) {
+			t.Errorf("heading-only rule missing navigable child %q: %s", expected, article)
+		}
+	}
+	if strings.Contains(article, `<div class="item-description"></div>`) {
+		t.Fatal("heading-only rule rendered an empty prose section")
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
