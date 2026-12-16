@@ -33,7 +33,9 @@ function dashboardCards(desk, dismiss, showPassage) {
         reading.replaceChildren(entry);
         const target = entry.querySelector('[data-passage]');
         if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;
-        toggle.hidden = true;
+        toggle.disabled = false;
+        toggle.textContent = 'Riduci';
+        toggle.setAttribute('aria-expanded', 'true');
     }
 
     function pin(item, edition, passage) {
@@ -52,8 +54,19 @@ function dashboardCards(desk, dismiss, showPassage) {
         if (passage) showPassage(card.querySelector('.desk-card-compact'), passage);
         const toggle = card.querySelector('.desk-expand');
         const reading = card.querySelector('.desk-card-reading');
+        const compact = card.querySelector('.desk-card-compact');
         const state = { item, passage, card, toggle, reading };
-        toggle.addEventListener('click', () => expand(state));
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.addEventListener('click', () => {
+            if (toggle.getAttribute('aria-expanded') === 'false') {
+                expand(state);
+                return;
+            }
+            reading.replaceChildren(compact);
+            reading.scrollTop = 0;
+            toggle.textContent = 'Espandi';
+            toggle.setAttribute('aria-expanded', 'false');
+        });
         pins.set(item.href, state);
         row.append(card);
         card.focus();

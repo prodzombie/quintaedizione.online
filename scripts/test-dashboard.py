@@ -789,6 +789,19 @@ class Dashboard(unittest.TestCase):
         expect(card.get_by_role("alert")).to_have_count(0)
         self.assertEqual(attempts, [attempts[0]] * 2)
 
+    def test_C08_collapse_returns_to_the_compact_excerpt(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        card.locator(".desk-card-reading").evaluate("el => el.scrollTop = el.scrollHeight")
+        card.get_by_role("button", name="Riduci").click()
+        expect(card.locator("[data-passage]")).to_have_count(0)
+        expect(card.get_by_text("Dettaglio completo")).to_have_count(0)
+        expect(card.locator("mark")).to_be_in_viewport()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card.get_by_role("button", name="Espandi")).to_have_attribute("aria-expanded", "false")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
