@@ -122,6 +122,16 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(requests, ["edition=5.5e"])
         expect(self.page.locator("#desk-count")).to_have_text("1 voce")
 
+    def test_H06_url_over_saved_edition(self):
+        requests = self.catalog()
+        self.home("?edition=5e")
+        self.ready()
+        self.home()
+        self.ready()
+        self.home("?edition=5.5e")
+        self.ready()
+        self.assertEqual(requests, ["edition=5e", "edition=5e", "edition=5.5e"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -29,6 +29,20 @@
         }
     }
 
+    function selectEdition() {
+        const requested = new URLSearchParams(location.search).get('edition');
+        let saved;
+        try { saved = localStorage.getItem('desk.edition'); } catch { /* private browsing */ }
+        edition.value = [requested, saved].find(value => value === '5e' || value === '5.5e') || '5.5e';
+    }
+
+    function saveEdition() {
+        try { localStorage.setItem('desk.edition', edition.value); } catch { /* session only */ }
+    }
+
+    selectEdition();
+    saveEdition();
+    edition.addEventListener('change', saveEdition);
     edition.addEventListener('change', loadNames);
     loadNames();
 })();
