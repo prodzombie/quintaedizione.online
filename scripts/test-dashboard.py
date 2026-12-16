@@ -1261,6 +1261,13 @@ class Dashboard(unittest.TestCase):
         expect(links.nth(20)).to_contain_text("Prono 20")
         expect(links.nth(21)).to_contain_text("Combattimento")
 
+    def test_X01_cache_bust_card_script_with_its_content(self):
+        self.catalog()
+        self.home()
+        self.ready()
+        script = self.page.locator('script[src*="/js/dashboard-cards."]')
+        self.assertRegex(script.get_attribute("src"), r"^/static/js/dashboard-cards\.[0-9a-f]{16}\.js$")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
