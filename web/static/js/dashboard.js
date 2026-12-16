@@ -20,7 +20,9 @@
         link.href = item.href;
         const title = document.createElement('strong');
         title.textContent = item.name;
-        link.append(title);
+        const meta = document.createElement('small');
+        meta.textContent = item.kind + ' · ' + (edition.value === '5e' ? '2014' : '2024');
+        link.append(title, meta);
         if (item.facts) {
             const facts = document.createElement('span');
             facts.className = 'desk-facts';

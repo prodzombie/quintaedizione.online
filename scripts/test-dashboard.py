@@ -253,6 +253,15 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_contain_text("CA 15 · PF 10 · GS 1/4")
         self.assertEqual(reads, [])
 
+    def test_N10_same_slug_different_kinds(self):
+        kinds = {"spells": "Incantesimo", "equipment": "Equipaggiamento", "magic-items": "Oggetto magico"}
+        self.lookup(*({"name": "Scudo", "kind": kind, "href": f"/catalog/{key}/5.5e/shield"}
+                      for key, kind in kinds.items()))
+        self.query.fill("scudo")
+        for key, kind in kinds.items():
+            row = self.results.locator(f'a[href="/catalog/{key}/5.5e/shield"]')
+            expect(row).to_contain_text(kind + " · 2024")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
