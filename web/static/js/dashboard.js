@@ -47,6 +47,38 @@
             .replace(/’/g, "'").replace(/\s+/g, ' ');
     }
 
+    function ordered(name, words) {
+        let start = 0;
+        for (const word of words) {
+            const index = name.indexOf(word, start);
+            if (index === -1) return false;
+            start = index + 1;
+        }
+        return true;
+    }
+
+    function rank(name, term, words) {
+        if (name === term) return 0;
+        if (name.startsWith(term)) return 1;
+        if (Array.from(term).length < 3) return Infinity;
+        if (name.includes(term)) return 2;
+        if (words.length > 1 && ordered(name.split(' '), words)) return 3;
+        return Infinity;
+    }
+
+    function matchNames(text) {
+        const term = fold(text);
+        const words = term.split(' ');
+        const matches = [];
+        for (const item of names) {
+            const it = rank(fold(item.name), term, words);
+            const en = item.alias ? rank(fold(item.alias), term, words) : Infinity;
+            const score = Math.min(it, en);
+            if (score !== Infinity) matches.push({ item, score, english: en < it });
+        }
+        return matches;
+    }
+
     function search() {
         pending?.abort();
         const text = query.value.trim();
@@ -59,15 +91,7 @@
             if (!partial.hidden) fallback(text);
             return;
         }
-        const term = fold(text);
-        const prefixes = Array.from(term).length < 3;
-        const matches = [];
-        const accepts = name => prefixes ? name.startsWith(term) : name.includes(term);
-        for (const item of names) {
-            if (accepts(fold(item.name))) matches.push({ item });
-            else if (item.alias && accepts(fold(item.alias))) matches.push({ item, english: true });
-        }
-        results.replaceChildren(...matches.map(resultLink));
+        results.replaceChildren(...matchNames(text).map(resultLink));
     }
 
     query.removeAttribute('minlength');

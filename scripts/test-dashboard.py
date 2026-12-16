@@ -206,6 +206,13 @@ class Dashboard(unittest.TestCase):
             expect(link).to_contain_text("Nome inglese")
             expect(link).to_have_attribute("href", "/catalog/spells/5.5e/fireball")
 
+    def test_N05_ordered_words(self):
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
+        self.query.fill("palla fuoco")
+        expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
+        self.query.fill("fuoco palla")
+        expect(self.results.get_by_role("link")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
