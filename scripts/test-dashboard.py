@@ -610,6 +610,25 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_text("Primo testo")).to_have_count(0)
         expect(preview).to_contain_text("Secondo testo")
 
+    def test_I12_back_restores_second_page_and_edition(self):
+        path = "/catalog/spells/5e/29"
+        self.catalog(*({"name": f"Protezione {i:02}", "kind": "Incantesimo", "href": f"/catalog/spells/5e/{i}"}
+                       for i in range(32)))
+        self.page.route(self.base + path, lambda r: r.fulfill(body="Protezione 29"))
+        self.home("?edition=5e")
+        self.ready()
+        self.query.fill("pr")
+        self.page.get_by_role("button", name="Altri risultati").click()
+        link = self.page.locator(f'#landing-search-results [href="{path}"]')
+        link.scroll_into_view_if_needed()
+        link.press("Enter")
+        expect(self.page).to_have_url(self.base + path)
+        self.page.go_back(wait_until="domcontentloaded")
+        self.ready()
+        expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
+        expect(self.query).to_have_value("pr")
+        expect(link).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -13,6 +13,24 @@
 
     const results = document.querySelector('#landing-search-results');
     let pending;
+    const rail = desk.querySelector('.desk-rail');
+    let position = history.state?.desk;
+    let visibleNames = 0;
+    let passagePages = 0;
+
+    function syncAddress(text) {
+        const params = new URLSearchParams({ edition: edition.value });
+        if (text) params.set('q', text);
+        const search = '?' + params;
+        if (location.search === search) return;
+        position = null;
+        history.replaceState(null, '', location.pathname + search);
+    }
+
+    desk.addEventListener('click', event => {
+        if (!event.target.closest('a') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        history.replaceState({ desk: { top: rail.scrollTop, visibleNames, passagePages } }, '');
+    });
 
     let inspection;
     let leaveTimer;
@@ -264,11 +282,12 @@
 
     function renderNames(matches) {
         let start = 0;
-        function more() {
-            const rows = matches.slice(start, start + 20).map(resultLink);
+        function more(size = 20) {
+            const rows = matches.slice(start, start + size).map(resultLink);
             results.append(...rows);
             if (start > 0) rows[0].focus();
             start += rows.length;
+            visibleNames = start;
             if (start < matches.length) {
                 const button = document.createElement('button');
                 button.type = 'button';
@@ -281,7 +300,8 @@
                 results.append(button);
             }
         }
-        more();
+        more(position?.visibleNames || 20);
+        if (position) rail.scrollTop = position.top;
     }
 
     function countLabel(total) {
@@ -333,6 +353,12 @@
                         status.before(resultLink(row));
                     }
                 }
+                passagePages++;
+                if (position) {
+                    rail.scrollTop = position.top;
+                    if (data.next && passagePages < position.passagePages) return loadPage(data.next);
+                    position = null;
+                }
                 status.textContent = countLabel(byHref.size);
                 if (data.next) nextButton('Altri passaggi', data.next);
             } catch {
@@ -351,7 +377,8 @@
         results.replaceChildren();
         const ready = desk.dataset.ready === 'true';
         partial.hidden = ready || Array.from(text).length < 3;
-        saveCatalogSearchState(query, results, edition.value, text);
+        visibleNames = passagePages = 0;
+        syncAddress(text);
         if (!text) return;
         if (!ready) {
             if (!partial.hidden) fallback(text);
