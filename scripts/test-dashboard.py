@@ -1295,6 +1295,32 @@ class Dashboard(unittest.TestCase):
             expect(self.page.locator(".desk")).to_have_count(0)
         self.assertEqual(requests, [])
 
+    def test_X05_link_in_older_edition_pin_keeps_that_edition(self):
+        old = "/catalog/conditions/5e/prone"
+        self.page.route("**/dashboard/names?*", lambda r: r.fulfill(json={"revision": "two", "items": [
+            {"name": "Goblin", "kind": "Mostro", "href": "/catalog/monsters/5e/goblin"}
+        ] if r.request.url.endswith("=5e") else []}))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body=f'<p><a href="{old}">Prono</a></p>'))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            "href": old, "name": "Prono", "kind": "Condizione", "facts": "Movimento limitato",
+            "before": "Una condizione della vecchia edizione.", "at": "p1"}))
+        self.home("?edition=5e")
+        self.ready()
+        self.query.fill("go")
+        self.query.press("Shift+Enter")
+        self.page.locator("#landing-search-edition").select_option("5.5e")
+        self.ready()
+        card = self.page.get_by_role("article", name="Goblin")
+        card.get_by_role("button", name="Espandi").click()
+        card.get_by_role("link", name="Prono").focus()
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(preview).to_contain_text("Movimento limitato")
+        self.page.keyboard.press("Shift+Enter")
+        pinned = self.page.get_by_role("article", name="Prono")
+        expect(pinned).to_contain_text("Condizione · 2014")
+        expect(pinned.get_by_role("link", name="Apri pagina")).to_have_attribute("href", old)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

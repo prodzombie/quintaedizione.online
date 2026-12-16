@@ -98,23 +98,31 @@
         link.addEventListener('pointerleave', leavePreview);
     }
 
+    function linkedItem(href, name, sourceEdition) {
+        const known = names.get(href);
+        if (known) return known;
+        // An older visible pin must not require a second edition's list.
+        if (name && /^\/(?:catalog|srd)\/[\w-]+\/(?:5e|5\.5e)\/[^/]+$/.test(href) &&
+            href.split('/')[3] === sourceEdition) return { href, name };
+    }
+
     function bindEntryLinks(entry, sourceEdition) {
         for (const link of entry.querySelectorAll('a[href]')) {
             if (link.origin !== location.origin) continue;
             const href = link.pathname + link.search;
-            const item = names.get(href);
+            const item = linkedItem(href, link.textContent.trim(), sourceEdition);
             if (item) bindReference(link, { item, edition: sourceEdition });
         }
     }
 
-    function relatedLinks(body, passage) {
+    function relatedLinks(body, passage, sourceEdition) {
         for (const reference of passage.links || []) {
-            const item = names.get(reference.href);
+            const item = linkedItem(reference.href, reference.name, sourceEdition);
             if (!item) continue;
             const link = document.createElement('a');
             link.textContent = item.name;
             link.href = item.href;
-            bindReference(link, { item });
+            bindReference(link, { item, edition: sourceEdition });
             body.append(link);
         }
     }
@@ -170,7 +178,7 @@
         if (hit.passage) {
             layer.passage = hit.passage;
             showPassage(body, hit.passage);
-            relatedLinks(body, hit.passage);
+            relatedLinks(body, hit.passage, hit.edition || edition.value);
             return;
         }
 
@@ -180,9 +188,14 @@
             if (!response.ok) throw new Error('excerpt');
             const passage = await response.json();
             if (controller.signal.aborted) return;
+            if (!item.kind) {
+                item.kind = passage.kind;
+                item.facts = passage.facts;
+                facts.textContent = item.facts || item.kind || '';
+            }
             layer.passage = passage;
             body.textContent = [passage.before, passage.match, passage.after].join('');
-            relatedLinks(body, passage);
+            relatedLinks(body, passage, hit.edition || edition.value);
         } catch {
             if (!controller.signal.aborted) body.textContent = 'Anteprima non disponibile';
         }
