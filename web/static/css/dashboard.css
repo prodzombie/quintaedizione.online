@@ -124,3 +124,17 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 #desk-partial { font-size: .85rem; padding: 10px 16px; color: var(--desk-muted); }
 #desk-offline { padding: 10px 16px; font-size: .9rem; }
 #desk-offline button { border: 0; background: none; color: var(--desk-accent); text-decoration: underline; }
+.desk-result {
+  display: grid;
+  padding: 10px 16px;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.desk-result strong { font-weight: 600; line-height: 1.35; }
+.desk-result:hover, .desk-result:focus-visible {
+  outline: none;
+  color: var(--desk-accent);
+  background: var(--color-bg-secondary);
+  box-shadow: inset 3px 0 var(--desk-accent);
+}

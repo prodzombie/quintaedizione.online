@@ -11,11 +11,56 @@
     let names = [];
     let listRequest;
 
-    function showFallback() {
-        partial.hidden = desk.dataset.ready === 'true' || Array.from(query.value.trim()).length < 3;
+    const results = document.querySelector('#landing-search-results');
+    let pending;
+
+    function resultLink(item) {
+        const link = document.createElement('a');
+        link.className = 'desk-result';
+        link.href = item.href;
+        const title = document.createElement('strong');
+        title.textContent = item.name;
+        link.append(title);
+        return link;
     }
 
-    query.addEventListener('input', showFallback);
+    async function fallback(text) {
+        const request = pending = new AbortController();
+        const params = new URLSearchParams({ q: text, edition: edition.value });
+        try {
+            const response = await fetch('/catalog-search?' + params, { signal: request.signal });
+            if (!response.ok) throw new Error('partial');
+            const data = await response.json();
+            if (!request.signal.aborted) renderCatalogSearchResults(results, data, edition.value);
+        } catch {
+            if (!request.signal.aborted) results.textContent = 'Ricerca temporaneamente non disponibile.';
+        }
+    }
+
+    function search() {
+        pending?.abort();
+        const text = query.value.trim();
+        results.replaceChildren();
+        const ready = desk.dataset.ready === 'true';
+        partial.hidden = ready || Array.from(text).length < 3;
+        saveCatalogSearchState(query, results, edition.value, text);
+        if (!text) return;
+        if (!ready) {
+            if (!partial.hidden) fallback(text);
+            return;
+        }
+        const term = text.toLowerCase();
+        const matches = names.filter(item => item.name.toLowerCase().startsWith(term));
+        results.replaceChildren(...matches.map(resultLink));
+    }
+
+    query.removeAttribute('minlength');
+    query.value = new URLSearchParams(location.search).get('q') || '';
+    query.addEventListener('input', search);
+    query.form.addEventListener('submit', event => {
+        event.preventDefault();
+        results.querySelector('a')?.click();
+    });
 
     async function loadNames() {
         listRequest?.abort();
@@ -24,7 +69,7 @@
         offline.hidden = true;
         desk.dataset.ready = 'false';
         count.textContent = 'Caricamento…';
-        showFallback();
+        search();
         try {
             const response = await fetch('/dashboard/names?edition=' + edition.value,
                 { signal: request.signal });
@@ -34,7 +79,7 @@
             names = data.items;
             count.textContent = names.length === 1 ? '1 voce' : names.length + ' voci';
             desk.dataset.ready = 'true';
-            showFallback();
+            search();
         } catch {
             if (request.signal.aborted) return;
             count.textContent = '';

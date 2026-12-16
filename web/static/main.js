@@ -456,19 +456,6 @@ function bindCatalogInput(input, results, edition) {
 
 // Global search (desktop inline dropdown with browse-on-focus)
 function initGlobalSearch() {
-	var landingInput = document.getElementById('landing-search-query');
-	var landingResults = document.getElementById('landing-search-results');
-	var landingEdition = document.getElementById('landing-search-edition');
-	var landingForm = document.getElementById('catalog-search-form');
-	bindCatalogInput(landingInput, landingResults, landingEdition);
-	if (landingForm && landingResults && bindOnce(landingForm, 'catalog-search-submit')) {
-		landingForm.addEventListener('submit', function(e) {
-			e.preventDefault();
-			var firstResult = landingResults.querySelector('a.search-dropdown-item');
-			if (firstResult) window.location.href = firstResult.href;
-		});
-	}
-
 	var searchInput = document.getElementById('global-search');
 	var searchResults = document.getElementById('search-results');
 	var searchForm = document.getElementById('search-form');

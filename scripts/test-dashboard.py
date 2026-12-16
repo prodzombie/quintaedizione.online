@@ -165,6 +165,25 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_have_value("pa")
         self.assertEqual(len(calls), 2)
 
+    def lookup(self, *rows):
+        self.catalog(*rows)
+        self.home()
+        self.ready()
+        self.results = self.page.locator("#landing-search-results")
+
+    def test_N01_prefixes_without_network(self):
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"},
+                    {"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"},
+                    {"name": "Spada", "kind": "Arma", "href": "/catalog/equipment/5.5e/sword"})
+        requests = []
+        self.page.on("request", lambda request: requests.append(request.url))
+        self.query.fill("p")
+        expect(self.results.get_by_role("link")).to_have_count(2)
+        self.query.fill("pa")
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
+        self.assertEqual(requests, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
