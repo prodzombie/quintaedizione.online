@@ -151,6 +151,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 	})
 	fields := make([]models.CatalogDetailField, 0, len(keys))
 	for _, key := range keys {
+		if values[key] == nil {
+			continue
+		}
 		field := d.value(referenceTypes[key], values[key])
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {

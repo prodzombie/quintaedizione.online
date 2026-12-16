@@ -122,6 +122,24 @@ func TestR04ChoiceShowsRequiredCountAndAlternatives(t *testing.T) {
 	}
 }
 
+func TestR05FalseAndZeroRenderWithoutAbsentSections(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fixture", Name: "Incantesimo", Complete: true,
+		Fields: map[string]any{"level": 0, "casting": map[string]any{"ritual": false}, "duration": nil}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5e/fixture", nil))
+	body := response.Body.String()
+	for _, expected := range []string{"<dt>Livello</dt>", "<dd><span>0</span></dd>", "<dt>Rituale</dt>", "<dd><span>No</span></dd>"} {
+		if !strings.Contains(body, expected) {
+			t.Errorf("meaningful value missing %q in %s", expected, body)
+		}
+	}
+	if strings.Contains(body, "<dt>Durata</dt>") {
+		t.Fatal("nil optional duration rendered as an empty section")
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
