@@ -1109,6 +1109,24 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card h2")).to_have_text(names)
         self.assertEqual(len(tries), 2)
 
+    def test_W09_only_query_and_edition_travel_in_the_url(self):
+        card, = self.pin_names("Prono")
+        expect(card).to_be_focused()
+        self.query.fill("prono")
+        url = self.page.url
+        self.assertEqual(url, self.base + "/?edition=5.5e&q=prono")
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        other = context.new_page()
+        other.route("https://fonts.**", lambda r: r.abort())
+        other.route("**/dashboard/names?*", lambda r: r.fulfill(json={"revision": "new", "items": [
+            {"name": "Prono", "href": "/srd/glossario/5.5e/prono", "kind": "Glossario"}]}))
+        other.goto(url, wait_until="domcontentloaded")
+        expect(other.locator("#landing-search-query")).to_have_value("prono")
+        expect(other.locator("#landing-search-results strong")).to_have_text("Prono")
+        expect(other.get_by_role("article")).to_have_count(0)
+        expect(other.locator(".desk-drawer summary")).to_contain_text("Cassetto (0)")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
