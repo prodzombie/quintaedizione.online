@@ -215,3 +215,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card-facts { font-weight: 600; }
 .desk-card-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--color-border); }
 .desk-card-actions a { color: var(--desk-accent); text-decoration: underline; font-size: .875rem; margin-left: auto; }
+.desk-card .desk-excerpt { display: block; font-size: 1rem; margin-top: 12px; }
+.desk-card .desk-excerpt b { font-size: .9rem; color: var(--desk-muted); margin-bottom: 4px; }
+.desk-preview .desk-pin { justify-self: start; margin: 0; }

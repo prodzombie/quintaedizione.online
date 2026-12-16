@@ -666,6 +666,31 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_hidden()
         self.assertEqual(self.page.url, before)
 
+    def goblin_passage(self):
+        path = "/catalog/monsters/5.5e/goblin-warrior"
+        action = {"href": path, "at": "bonus/1", "heading": "Azioni bonus", "match": "Fuga agile",
+                  "after": " · Il goblin effettua l'azione di Disimpegno o Nascondersi."}
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={
+            "items": [action] if "fuga" in r.request.url else []}))
+        self.lookup({"name": "Goblin guerriero", "href": path, "kind": "Mostro", "facts": "CA 15 · PF 10 · GS 1/4"},
+                    {"name": "Prono", "href": "/catalog/conditions/5.5e/prone", "kind": "Condizione"})
+        self.query.fill("fuga agile")
+        expect(self.results.locator("mark")).to_have_text("Fuga agile")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
+        preview.get_by_role("button", name="Fissa", exact=True).click()
+        return self.page.get_by_role("article", name="Goblin guerriero")
+
+    def test_C02_pin_freezes_the_bonus_action(self):
+        card = self.goblin_passage()
+        self.query.fill("prono")
+        expect(self.results.get_by_text("Prono", exact=True)).to_be_visible()
+        expect(card).to_contain_text("CA 15 · PF 10 · GS 1/4")
+        expect(card).to_contain_text("Azioni bonus")
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card).to_contain_text("Il goblin effettua l'azione di Disimpegno o Nascondersi.")
+        expect(self.page.get_by_role("region", name="Anteprima di Goblin guerriero")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

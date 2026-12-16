@@ -12,7 +12,7 @@
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
-    const pin = dashboardCards(desk, dismiss);
+    const pin = dashboardCards(desk, dismiss, showPassage);
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -128,7 +128,12 @@
         close.className = 'desk-preview-close';
         close.setAttribute('aria-label', 'Chiudi anteprima');
         close.addEventListener('click', () => closePreview(layer));
-        panel.append(caption, close, title, facts, body, open);
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.textContent = 'Fissa';
+        save.className = 'desk-pin';
+        save.addEventListener('click', () => pin(item, edition.value, layer.passage));
+        panel.append(caption, close, title, facts, body, save, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);
@@ -208,7 +213,7 @@
         save.className = 'desk-pin';
         save.textContent = 'Fissa';
         save.setAttribute('aria-label', 'Fissa ' + item.name);
-        save.addEventListener('click', () => pin(item, edition.value));
+        save.addEventListener('click', () => pin(item, edition.value, hit.passage));
         row.append(link, save);
         return row;
     }
