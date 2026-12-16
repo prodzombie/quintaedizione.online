@@ -11,12 +11,25 @@ function dashboardCards(desk, dismiss, showPassage) {
         if (passage?.at) params.set('at', passage.at);
         toggle.disabled = true;
         toggle.textContent = 'Caricamento…';
-        const response = await fetch('/dashboard/entry?' + params);
-        if (!response.ok) throw new Error('entry');
+        reading.querySelector('[role="alert"]')?.remove();
+        let html;
+        try {
+            const response = await fetch('/dashboard/entry?' + params);
+            if (!response.ok) throw new Error('entry');
+            html = await response.text();
+        } catch {
+            const error = document.createElement('div');
+            error.setAttribute('role', 'alert');
+            error.textContent = 'Voce completa non disponibile';
+            reading.append(error);
+            toggle.textContent = 'Riprova';
+            toggle.disabled = false;
+            return;
+        }
         const entry = document.createElement('div');
         entry.className = 'desk-card-entry';
         // Same-origin fragment rendered by the site's escaped reference templates.
-        entry.innerHTML = await response.text();
+        entry.innerHTML = html;
         reading.replaceChildren(entry);
         const target = entry.querySelector('[data-passage]');
         if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;

@@ -768,6 +768,27 @@ class Dashboard(unittest.TestCase):
         expect(card.locator("[data-passage]")).to_have_text("Copertura")
         expect(card.locator("[data-passage]")).to_be_in_viewport()
 
+    def test_C07_retry_expansion_in_the_same_card(self):
+        attempts = []
+
+        def entry(route):
+            attempts.append(route.request.url)
+            if len(attempts) == 1:
+                route.fulfill(status=503)
+            else:
+                route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.get_by_role("alert")).to_contain_text("non disponibile")
+        expect(card).to_contain_text("CA 15 · PF 10 · GS 1/4")
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        card.get_by_role("button", name="Riprova").click()
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        expect(card.get_by_role("alert")).to_have_count(0)
+        self.assertEqual(attempts, [attempts[0]] * 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

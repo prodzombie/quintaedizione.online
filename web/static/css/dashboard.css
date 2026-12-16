@@ -234,3 +234,4 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card-entry { padding: 16px 18px; }
 .desk-card-entry :is(p, ul, ol) { margin: 0 0 .85em; }
 .desk-card-entry [data-passage] { box-shadow: inset 3px 0 var(--desk-accent); padding-left: 12px; }
+.desk-card [role="alert"] { color: var(--desk-accent); padding: 8px 18px; font-size: .875rem; }
