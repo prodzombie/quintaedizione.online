@@ -85,6 +85,13 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 		displayFields = withoutMonsterTurnFields(displayFields)
 	}
+	if detail.ResourceType == "classes" {
+		data.ClassProgression = catalogClassProgression(detail.Fields)
+		if data.ClassProgression != nil {
+			data.ClassHitDie = fmt.Sprint(detail.Fields["hitDie"])
+			displayFields = withoutClassProgressionFields(detail.Fields)
+		}
+	}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		if data.SpellResolution != nil {
@@ -99,6 +106,92 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func withoutClassProgressionFields(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if key != "progression" && key != "hitDie" {
+			copy[key] = value
+		}
+	}
+	if progression, ok := fields["progression"].(map[string]any); ok {
+		remaining := make(map[string]any)
+		for key, value := range progression {
+			if key != "events" && key != "features" {
+				remaining[key] = value
+			}
+		}
+		if len(remaining) > 0 {
+			copy["progression"] = remaining
+		}
+	}
+	return copy
+}
+
+func catalogClassProgression(fields map[string]any) *models.CatalogClassProgression {
+	progression, ok := fields["progression"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	featureBySlug := map[string]models.CatalogClassFeature{}
+	if sourceFeatures, ok := progression["features"].([]any); ok {
+		for _, raw := range sourceFeatures {
+			feature, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			slug, _ := feature["slug"].(string)
+			name, _ := feature["name"].(string)
+			if slug == "" || name == "" {
+				continue
+			}
+			description := readableDescriptionParagraphs(feature["description"])
+			featureBySlug[slug] = models.CatalogClassFeature{Slug: slug, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))}
+		}
+	}
+	levels := map[int][]models.CatalogClassFeature{}
+	if events, ok := progression["events"].([]any); ok {
+		for _, raw := range events {
+			event, ok := raw.(map[string]any)
+			if !ok || event["level"] == nil {
+				continue
+			}
+			level, err := strconv.Atoi(fmt.Sprint(event["level"]))
+			if err != nil {
+				continue
+			}
+			grants, _ := event["grants"].(map[string]any)
+			ids, _ := grants["featureIds"].([]any)
+			for _, rawID := range ids {
+				slug := fmt.Sprint(rawID)
+				feature, ok := featureBySlug[slug]
+				if !ok {
+					feature = models.CatalogClassFeature{Name: slug}
+				}
+				levels[level] = append(levels[level], feature)
+			}
+		}
+	}
+	orderedLevels := make([]int, 0, len(levels))
+	for level := range levels {
+		orderedLevels = append(orderedLevels, level)
+	}
+	sort.Ints(orderedLevels)
+	result := &models.CatalogClassProgression{}
+	for _, level := range orderedLevels {
+		result.Rows = append(result.Rows, models.CatalogClassProgressionRow{Level: level, Features: levels[level]})
+	}
+	features := make([]models.CatalogClassFeature, 0, len(featureBySlug))
+	for _, feature := range featureBySlug {
+		features = append(features, feature)
+	}
+	sort.Slice(features, func(i, j int) bool { return features[i].Name < features[j].Name })
+	result.Features = features
+	if len(result.Rows) == 0 && len(result.Features) == 0 {
+		return nil
+	}
+	return result
 }
 
 func withoutMonsterTurnFields(fields map[string]any) map[string]any {

@@ -412,6 +412,35 @@ func TestR16DefinitionsAndLanguageClassificationLeadSecondaryFacts(t *testing.T)
 	}
 }
 
+func TestR17ClassGainsUseAnAscendingLevelTable(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "classes", Slug: "barbarian", Name: "Barbaro", Complete: true,
+		Fields: map[string]any{
+			"hitDie": 12,
+			"progression": map[string]any{"events": []any{
+				map[string]any{"level": 2, "grants": map[string]any{"featureIds": []any{"reckless-attack"}}},
+				map[string]any{"level": 1, "grants": map[string]any{"featureIds": []any{"rage"}}},
+			}, "features": []any{
+				map[string]any{"slug": "reckless-attack", "name": "Attacco irruento", "description": []any{"Attacca con rischio."}},
+				map[string]any{"slug": "rage", "name": "Ira", "description": []any{"Entri in ira e ottieni benefici."}},
+			}},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5.5e/barbarian", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	for _, expected := range []string{`<table`, `<th scope="col">Livello</th>`, `href="#class-feature-rage"`, "Ira", `href="#class-feature-reckless-attack"`, "Attacco irruento", "Entri in ira e ottieni benefici."} {
+		if !strings.Contains(article, expected) {
+			t.Errorf("class progression missing %q: %s", expected, article)
+		}
+	}
+	first := strings.Index(article, "Ira")
+	second := strings.Index(article, "Attacco irruento")
+	if first < 0 || second < 0 || first >= second {
+		t.Fatal("class events were not ordered by level")
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

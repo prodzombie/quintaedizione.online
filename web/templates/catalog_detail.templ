@@ -92,6 +92,36 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					</dl>
 				</section>
 			}
+			if data.ClassProgression != nil {
+				<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
+					<h2 id="class-progression-title">Progressione di classe</h2>
+					if data.ClassHitDie != "" {
+						<p>Dado vita: { data.ClassHitDie }</p>
+					}
+					<table>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
+						<tbody>
+							for _, row := range data.ClassProgression.Rows {
+								<tr><th scope="row">{ row.Level }</th><td>
+									for _, feature := range row.Features {
+										if feature.Slug != "" {
+											<a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a>
+										} else {
+											{ feature.Name }
+										}
+									}
+								</td></tr>
+							}
+						</tbody>
+					</table>
+					for _, feature := range data.ClassProgression.Features {
+						<section id={ "class-feature-" + feature.Slug }>
+							<h3>{ feature.Name }</h3>
+							@templ.Raw(feature.DescriptionHTML)
+						</section>
+					}
+				</section>
+			}
 			if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)

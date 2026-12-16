@@ -168,6 +168,8 @@ type CatalogDetailData struct {
 	SpellResolution       *CatalogSpellResolution
 	MonsterCombat         *CatalogMonsterCombat
 	MonsterTurn           *CatalogMonsterTurn
+	ClassProgression      *CatalogClassProgression
+	ClassHitDie           string
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -207,6 +209,22 @@ type CatalogMonsterTurnAction struct {
 	Description     string
 	DescriptionHTML string
 	Fields          []CatalogDetailField
+}
+
+type CatalogClassProgression struct {
+	Rows     []CatalogClassProgressionRow
+	Features []CatalogClassFeature
+}
+
+type CatalogClassProgressionRow struct {
+	Level    int
+	Features []CatalogClassFeature
+}
+
+type CatalogClassFeature struct {
+	Slug            string
+	Name            string
+	DescriptionHTML string
 }
 
 type CatalogDetailField struct {
