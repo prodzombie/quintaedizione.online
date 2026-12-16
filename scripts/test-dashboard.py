@@ -1343,6 +1343,15 @@ class Dashboard(unittest.TestCase):
         expect(preview).to_have_count(0)
         expect(second).to_be_focused()
 
+    def test_X08_keyboard_preview_returns_to_results_when_tabbing_out(self):
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        preview.get_by_role("link", name="Apri pagina").press("Tab")
+        expect(preview).to_have_count(0)
+        expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

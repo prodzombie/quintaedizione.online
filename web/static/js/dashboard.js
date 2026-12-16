@@ -53,6 +53,12 @@
         } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.trigger) {
             event.preventDefault();
             inspection.panel.querySelector('button').focus();
+        } else if (event.key === 'Tab' && event.shiftKey && event.target.matches('.desk-preview-close')) {
+            event.preventDefault();
+            closePreview();
+        } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.panel.lastElementChild) {
+            // Resume the normal tab sequence just after the source reference.
+            closePreview();
         }
     });
 
