@@ -492,6 +492,43 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 	}
 }
 
+func TestR20BackgroundAndFeatLeadWithEligibilityAndBenefits(t *testing.T) {
+	cases := []struct {
+		kind, slug, name string
+		fields           map[string]any
+		order            []string
+	}{
+		{"backgrounds", "acolyte", "Accolito", map[string]any{
+			"startingEquipment": []any{"abito comune"},
+			"benefits":          []any{"Riconosciuto nei templi."},
+			"eligibility":       map[string]any{"prerequisites": []any{"nessuno"}, "prerequisiteOptions": map[string]any{"choose": 1}},
+		}, []string{"Prerequisiti", "nessuno", "Benefici", "Riconosciuto nei templi", "Equipaggiamento iniziale"}},
+		{"feats", "alert", "Allerta", map[string]any{
+			"repeatable":    false,
+			"benefits":      []any{"Non puoi essere sorpreso."},
+			"prerequisites": []any{map[string]any{"abilityScore": map[string]any{"slug": "dex", "name": "Destrezza"}, "minimumScore": 13}},
+		}, []string{"Prerequisiti", "Destrezza", "Benefici", "Non puoi essere sorpreso", "Ripetibile"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true, Fields: tc.fields}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5.5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			last := -1
+			for _, part := range tc.order {
+				index := strings.Index(article, part)
+				if index <= last {
+					t.Fatalf("eligibility/benefits order %q missing or out of order: %s", part, article)
+				}
+				last = index
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
