@@ -1084,6 +1084,31 @@ class Dashboard(unittest.TestCase):
         expect(card).not_to_contain_text("Una voce diversa")
         expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", href)
 
+    def test_W08_one_failed_restore_retains_its_slot_and_can_retry(self):
+        tries = []
+
+        def preview(route):
+            if "attacco" in route.request.url:
+                tries.append(route.request.url)
+                if len(tries) == 1:
+                    route.fulfill(status=503)
+                    return
+            route.fulfill(json={"available": True, "kind": "Glossario", "facts": "Regola di gioco"})
+
+        self.page.route("**/dashboard/preview?*", preview)
+        names = ["Prono", "Attacco", "Vantaggio"]
+        self.restore_pins(*({"href": "/srd/glossario/5.5e/" + title.lower(), "title": title, "edition": "5.5e"}
+                            for title in names))
+        cards = self.page.get_by_role("article")
+        expect(cards.first).to_contain_text("Regola di gioco")
+        expect(cards.last).to_contain_text("Regola di gioco")
+        expect(self.page.locator(".desk-card h2")).to_have_text(names)
+        expect(cards.nth(1).get_by_role("button", name="Chiudi", exact=True)).to_be_visible()
+        cards.nth(1).get_by_role("button", name="Riprova").click()
+        expect(cards.nth(1)).to_contain_text("Regola di gioco")
+        expect(self.page.locator(".desk-card h2")).to_have_text(names)
+        self.assertEqual(len(tries), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

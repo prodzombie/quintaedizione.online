@@ -121,7 +121,18 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
                 showPassage(compact, preview);
             }
         } catch {
-            if (!request.signal.aborted) compact.append('Dati non disponibili');
+            if (request.signal.aborted) return;
+            const error = document.createElement('div');
+            error.setAttribute('role', 'alert');
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.textContent = 'Riprova';
+            retry.addEventListener('click', () => {
+                error.remove();
+                refresh(state);
+            });
+            error.append('Dati non disponibili ', retry);
+            compact.append(error);
         } finally {
             toggle.disabled = false;
         }
