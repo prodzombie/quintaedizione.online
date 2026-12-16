@@ -271,6 +271,28 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_have_count(40)
         expect(self.results.get_by_role("link", name="Prova 020")).to_be_focused()
 
+    def test_N12_switch_preserves_query(self):
+        old = []
+
+        def page_for_edition(route):
+            if route.request.url.endswith("5.5e"):
+                old.append(route)
+                return
+            route.fulfill(json={"revision": "new", "items": [
+                {"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5e/fireball"}
+            ]})
+
+        self.page.route("**/dashboard/names?*", page_for_edition)
+        self.page.route("**/catalog-search?*", lambda route: route.fulfill(json=[]))
+        self.home()
+        self.query.fill("palla")
+        self.page.locator("#landing-search-edition").select_option("5e")
+        self.ready()
+        self.assertEqual(len(old), 1)
+        old[0].fulfill(json={"revision": "old", "items": []})
+        expect(self.query).to_have_value("palla")
+        expect(self.page.locator("#landing-search-results a")).to_have_attribute("href", "/catalog/spells/5e/fireball")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
