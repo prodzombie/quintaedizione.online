@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 
@@ -74,7 +75,42 @@ var catalogFieldLabels = map[string]string{
 	"navigation": "Regole collegate", "parent": "Regola principale", "children": "Sottosezioni",
 }
 
-func catalogFields(values map[string]any, root bool) []models.CatalogDetailField {
+// A reference without a resource type gets its destination from the owning field.
+// Some related data (e.g. magic schools) has no detail RPC.
+var referenceTypes = map[string]string{
+	"abilityScore": "ability-scores", "abilityScores": "ability-scores",
+	"ability": "ability-scores", "savingThrows": "ability-scores",
+	"dcType": "ability-scores", "spellcastingAbility": "ability-scores",
+	"skills": "skills", "alignments": "alignments", "feat": "feats",
+	"classes": "classes", "class": "classes", "backgrounds": "backgrounds",
+	"subclasses": "subclasses", "subclassReferences": "subclasses",
+	"condition": "conditions", "conditionImmunities": "conditions",
+	"damageType": "damage-types", "spell": "spells", "spells": "spells",
+	"armor": "equipment", "equipment": "equipment", "equipmentCategory": "equipment-categories",
+	"equipmentCategories": "equipment-categories", "forms": "monsters",
+	"proficiency": "proficiencies", "proficiencies": "proficiencies",
+	"startingProficiencies": "proficiencies", "children": "rules", "parent": "rules",
+}
+
+type catalogPage struct {
+	edition, kind, slug string
+}
+
+func (d catalogPage) referenceURL(kind, slug string) string {
+	if catalogResourceLabels[kind] == "" || slug == "" || slug == "." || slug == ".." {
+		return ""
+	}
+	path := "/catalog/" + kind + "/" + url.PathEscape(d.edition) + "/" + url.PathEscape(slug)
+	if kind == "subclasses" {
+		if d.kind != "classes" {
+			return ""
+		}
+		path += "?class_slug=" + url.QueryEscape(d.slug)
+	}
+	return path
+}
+
+func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDetailField {
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		if key == "slug" || key == "name" || root && (key == "description" || key == "descriptionParagraphs") {
@@ -93,7 +129,7 @@ func catalogFields(values map[string]any, root bool) []models.CatalogDetailField
 	})
 	fields := make([]models.CatalogDetailField, 0, len(keys))
 	for _, key := range keys {
-		field := catalogValue(values[key])
+		field := d.value(referenceTypes[key], values[key])
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)
@@ -103,18 +139,24 @@ func catalogFields(values map[string]any, root bool) []models.CatalogDetailField
 	return fields
 }
 
-func catalogValue(value any) models.CatalogDetailField {
+func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
+		if ref, ok := v["reference"].(map[string]any); ok {
+			target, _ := v["kind"].(string)
+			return d.value(target, ref)
+		}
+		slug, _ := v["slug"].(string)
+		field.Href = d.referenceURL(kind, slug)
 		field.Value, _ = v["name"].(string)
 		if field.Value == "" {
-			field.Value, _ = v["slug"].(string)
+			field.Value = slug
 		}
-		field.Fields = catalogFields(v, false)
+		field.Fields = d.fields(v, false)
 	case []any:
 		for _, item := range v {
-			field.Items = append(field.Items, catalogValue(item))
+			field.Items = append(field.Items, d.value(kind, item))
 		}
 	case bool:
 		field.Value = "No"

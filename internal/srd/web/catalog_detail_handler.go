@@ -68,7 +68,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
-	data.Fields = catalogFields(detail.Fields, true)
+	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(detail.Fields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
 		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {

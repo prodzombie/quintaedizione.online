@@ -239,3 +239,48 @@ func TestCatalogPageRendersNestedValuesAsItalianFields(t *testing.T) {
 		t.Error("nested values should render as escaped text")
 	}
 }
+
+func TestCatalogReferenceDestinations(t *testing.T) {
+	ref := map[string]any{"slug": "target", "name": "Nome <locale>", "note": "Nota editoriale"}
+	for _, tc := range []struct {
+		kind, field string
+		value       any
+		target      string
+	}{
+		{"proficiencies", "subject", map[string]any{"kind": "equipment-categories", "reference": ref}, "equipment-categories"},
+		{"equipment-categories", "equipment", []any{map[string]any{"kind": "magic-items", "reference": ref}}, "magic-items"},
+		{"spells", "classes", []any{ref}, "classes"},
+		{"monsters", "actions", []any{map[string]any{"damage": []any{map[string]any{"damageType": ref}}}}, "damage-types"},
+		{"skills", "abilityScore", ref, "ability-scores"},
+		{"rules", "navigation", map[string]any{"parent": ref}, "rules"},
+		{"classes", "progression", map[string]any{"subclassReferences": []any{ref}}, "subclasses"},
+		{"spells", "subclasses", []any{ref}, ""},
+		{"proficiencies", "subject", map[string]any{"kind": "../unsupported", "reference": ref}, ""},
+	} {
+		t.Run(tc.kind+"/"+tc.field, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: "origin", Name: "Scheda",
+				Fields: map[string]any{tc.field: tc.value}, Complete: true}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5.5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/origin", nil))
+			visible, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			if !strings.Contains(visible, "Nome &lt;locale&gt;") || !strings.Contains(visible, "Nota editoriale") {
+				t.Fatal("reference lost its name or note")
+			}
+			if tc.target == "" {
+				if strings.Contains(visible, `href="/catalog/`) {
+					t.Error("reference without verified destination was linked")
+				}
+				return
+			}
+			want := "/catalog/" + tc.target + "/5e/target"
+			if tc.target == "subclasses" {
+				want += "?class_slug=origin"
+			}
+			if !strings.Contains(visible, `href="`+want+`"`) {
+				t.Errorf("missing link to %s", want)
+			}
+		})
+	}
+}

@@ -50,7 +50,9 @@ templ catalogFields(fields []models.CatalogDetailField) {
 }
 
 templ catalogFieldValue(field models.CatalogDetailField) {
-	if field.Value != "" {
+	if field.Href != "" {
+		<a href={ field.Href }>{ field.Value }</a>
+	} else if field.Value != "" {
 		<span>{ field.Value }</span>
 	}
 	@catalogFields(field.Fields)

@@ -172,6 +172,7 @@ type CatalogDetailData struct {
 }
 
 type CatalogDetailField struct {
+	Href   string
 	Label  string
 	Value  string
 	Fields []CatalogDetailField
