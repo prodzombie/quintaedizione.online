@@ -15,6 +15,16 @@
     let pending;
 
     let inspection;
+    let leaveTimer;
+
+    function leavePreview() {
+        clearTimeout(leaveTimer);
+        leaveTimer = setTimeout(() => {
+            if (!inspection) return;
+            const { panel, trigger } = inspection;
+            if (![panel, trigger].some(el => el.matches(':hover, :focus-within'))) dismiss();
+        }, 170);
+    }
 
     function dismiss() {
         if (!inspection) return;
@@ -26,6 +36,7 @@
     }
 
     async function inspect(trigger, hit) {
+        clearTimeout(leaveTimer);
         if (inspection?.trigger === trigger) return;
         dismiss();
         const { item } = hit;
@@ -48,6 +59,8 @@
         open.textContent = 'Apri pagina';
         open.href = item.href;
         panel.append(caption, title, facts, body, open);
+        panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
+        panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);
 
         const box = trigger.getBoundingClientRect();
@@ -116,6 +129,10 @@
         if (passage) showPassage(link, passage);
         hit.link = link;
         link.addEventListener('focus', () => inspect(link, hit));
+        link.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') inspect(link, hit);
+        });
+        link.addEventListener('pointerleave', leavePreview);
         return link;
     }
 
