@@ -8,7 +8,7 @@
     const partial = document.querySelector('#desk-partial');
     const offline = document.querySelector('#desk-offline');
     const count = document.querySelector('#desk-count');
-    let names = [];
+    const names = new Map();
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
@@ -102,7 +102,7 @@
         const term = fold(text);
         const words = term.split(' ');
         const matches = [];
-        for (const item of names) {
+        for (const item of names.values()) {
             const it = rank(fold(item.name), term, words);
             const en = item.alias ? rank(fold(item.alias), term, words) : Infinity;
             const score = Math.min(it, en);
@@ -136,6 +136,28 @@
         more();
     }
 
+    async function passages(text) {
+        const request = pending = new AbortController();
+        const status = document.createElement('div');
+        status.className = 'desk-progress';
+        status.textContent = 'Cerco anche nel testo…';
+        results.append(status);
+        const params = new URLSearchParams({ q: text, edition: edition.value });
+        try {
+            const response = await fetch('/dashboard/passages?' + params, { signal: request.signal });
+            if (!response.ok) throw new Error('passages');
+            const data = await response.json();
+            if (request.signal.aborted) return;
+            for (const hit of data.items) {
+                const item = names.get(hit.href);
+                if (item) results.append(resultLink({ item, passage: hit }));
+            }
+            status.remove();
+        } catch {
+            if (!request.signal.aborted) status.textContent = 'Ricerca nel testo non disponibile';
+        }
+    }
+
     function search() {
         pending?.abort();
         const text = query.value.trim();
@@ -149,6 +171,7 @@
             return;
         }
         renderNames(matchNames(text));
+        if (Array.from(text).length >= 3) passages(text);
     }
 
     query.removeAttribute('minlength');
@@ -162,7 +185,7 @@
     async function loadNames() {
         listRequest?.abort();
         const request = listRequest = new AbortController();
-        names = [];
+        names.clear();
         offline.hidden = true;
         desk.dataset.ready = 'false';
         count.textContent = 'Caricamento…';
@@ -173,8 +196,8 @@
             if (!response.ok) throw new Error('catalog');
             const data = await response.json();
             if (request.signal.aborted) return;
-            names = data.items;
-            count.textContent = names.length === 1 ? '1 voce' : names.length + ' voci';
+            for (const item of data.items) names.set(item.href, item);
+            count.textContent = names.size === 1 ? '1 voce' : names.size + ' voci';
             desk.dataset.ready = 'true';
             search();
         } catch {

@@ -318,6 +318,22 @@ class Dashboard(unittest.TestCase):
         expect(index).to_be_visible()
         expect(self.results.get_by_role("link")).to_have_count(0)
 
+    def test_T01_names_do_not_wait_for_passages(self):
+        requests = []
+        self.page.route("**/dashboard/passages?*", lambda route: requests.append(route))
+        self.lookup({"name": "Fuga", "kind": "Regola", "href": "/srd/regole/5.5e/fuga"},
+                    {"name": "Goblin guerriero", "kind": "Mostro", "href": "/catalog/monsters/5.5e/goblin-warrior"})
+        self.query.fill("fug")
+        expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_visible()
+        expect(self.results.get_by_role("link")).to_contain_text("Fuga")
+        self.page.wait_for_timeout(2000)
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        self.assertEqual(len(requests), 1)
+        requests[0].fulfill(json={"items": [{"href": "/catalog/monsters/5.5e/goblin-warrior",
+                                              "heading": "Azioni bonus", "at": "bonus", "match": "Fug", "after": "a agile"}]})
+        expect(self.results.locator("a strong")).to_have_text(["Fuga", "Goblin guerriero"])
+        expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_hidden()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

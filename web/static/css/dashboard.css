@@ -145,3 +145,4 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border: none; font-size: .875rem; font-weight: 600; color: var(--desk-accent);
 }
 .desk-more:hover { background: var(--color-hover); }
+.desk-progress { color: var(--desk-muted); font-size: .875rem; padding: 14px 16px; }
