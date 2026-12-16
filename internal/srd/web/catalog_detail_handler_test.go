@@ -166,8 +166,9 @@ func TestR06PartialDetailShowsOnlyAvailableFacts(t *testing.T) {
 func TestR07FireballResolutionPrecedesCastingInstructions(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
 		Fields: map[string]any{
-			"level":     3,
-			"targeting": map[string]any{"range": "45 metri"},
+			"level":       3,
+			"targeting":   map[string]any{"range": "45 metri"},
+			"description": "Il fuoco si diffonde nell'area.",
 			"effects": map[string]any{
 				"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES", "slug": "dex"}, "dcSuccess": "half"},
 				"damage":      []any{map[string]any{"damageType": map[string]any{"name": "Fuoco"}, "damageAtSlotLevel": map[string]any{"3": "8d6"}}},
@@ -180,7 +181,7 @@ func TestR07FireballResolutionPrecedesCastingInstructions(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
 	body := response.Body.String()
 	article, _, _ := strings.Cut(body, "<pre id=")
-	ordered := []string{`<h2 id="spell-resolution-title">Risoluzione</h2>`, "Tiro salvezza su Destrezza", "Fallito", "8d6 Fuoco", "Riuscito", "Metà dei danni"}
+	ordered := []string{`<h2 id="spell-resolution-title">Risoluzione</h2>`, "Tiro salvezza su Destrezza", "Fallito", "8d6 Fuoco", "Riuscito", "Metà dei danni", "Il fuoco si diffonde nell'area.", "Tempo di lancio"}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)

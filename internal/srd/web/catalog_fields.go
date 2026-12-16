@@ -204,9 +204,6 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 		}
 	case string:
 		field.Value = v
-		if d.kind == "spells" && v == "half" {
-			field.Value = "Metà"
-		}
 	default:
 		field.Value = fmt.Sprint(v)
 	}

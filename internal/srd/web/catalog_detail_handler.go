@@ -75,10 +75,14 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
+	displayFields := detail.Fields
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
+		if data.SpellResolution != nil {
+			displayFields = withoutSpellResolutionFields(detail.Fields)
+		}
 	}
-	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(detail.Fields, true)
+	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(displayFields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
 		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
@@ -86,6 +90,29 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func withoutSpellResolutionFields(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		copy[key] = value
+	}
+	effects, ok := copy["effects"].(map[string]any)
+	if !ok {
+		return copy
+	}
+	effectsCopy := make(map[string]any, len(effects))
+	for key, value := range effects {
+		if key != "savingThrow" && key != "damage" {
+			effectsCopy[key] = value
+		}
+	}
+	if len(effectsCopy) == 0 {
+		delete(copy, "effects")
+	} else {
+		copy["effects"] = effectsCopy
+	}
+	return copy
 }
 
 func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolution {
@@ -103,6 +130,7 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 	if success == "half" {
 		success = "Metà dei danni"
 	}
+	level := fmt.Sprint(fields["level"])
 	var failure string
 	if damages, ok := effects["damage"].([]any); ok {
 		for _, raw := range damages {
@@ -113,11 +141,9 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 			typeMap, _ := damage["damageType"].(map[string]any)
 			damageType, _ := typeMap["name"].(string)
 			byLevel, _ := damage["damageAtSlotLevel"].(map[string]any)
-			for _, value := range byLevel {
-				if dice, ok := value.(string); ok && dice != "" {
-					failure = dice + " " + damageType
-					break
-				}
+			dice, _ := byLevel[level].(string)
+			if dice != "" {
+				failure = dice + " " + damageType
 			}
 			if failure != "" {
 				break
