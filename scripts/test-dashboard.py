@@ -81,6 +81,17 @@ class Dashboard(unittest.TestCase):
         for path in ("/combattimenti", "/mappe", "/generatori"):
             expect(tools.locator(f'a[href="{path}"]')).to_be_visible()
 
+    def test_H03_native_form(self):
+        page = self.browser.new_page(java_script_enabled=False)
+        self.addCleanup(page.close)
+        page.route("https://fonts.**", lambda route: route.abort())
+        page.goto(self.base, wait_until="domcontentloaded")
+        query = page.locator("#landing-search-query")
+        query.fill("palla di fuoco")
+        with page.expect_request(self.base + "/cerca?q=palla+di+fuoco"):
+            query.press("Enter")
+        expect(page).to_have_url(self.base + "/srd/search?q=palla+di+fuoco")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
