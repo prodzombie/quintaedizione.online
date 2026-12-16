@@ -90,13 +90,7 @@ type MonsterArmorClass struct {
 	Description string `json:"description"`
 }
 
-type MonsterSpeed struct {
-	Walk   string `json:"walk"`
-	Fly    string `json:"fly"`
-	Swim   string `json:"swim"`
-	Climb  string `json:"climb"`
-	Burrow string `json:"burrow"`
-}
+type MonsterSpeed = monstersv1.MonsterSpeed
 
 func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
 	if resourceType == "monsters" {
@@ -169,6 +163,7 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 		Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(),
 		Type: resource.GetType(), ChallengeRating: resource.GetChallengeRating(), XP: resource.GetXp(),
 		HitPoints: hp.GetValue(), HitPointsRoll: hp.GetRoll(),
+		Speed:                 resource.GetSpeed(),
 		DamageResistances:     resource.GetDamageResistances(),
 		DamageVulnerabilities: resource.GetDamageVulnerabilities(),
 		DamageImmunities:      resource.GetDamageImmunities(),

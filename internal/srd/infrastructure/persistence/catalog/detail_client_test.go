@@ -37,6 +37,7 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 		resource.Type = "undead"
 		resource.HitPoints = &monstersv1.Monster_HitPoints{Value: 22, Roll: proto.String("5d8")}
 	}
+	resource.Speed = &monstersv1.MonsterSpeed{Walk: "9 m", Swim: "6 m", Fly: "18 m", Climb: "3 m", Burrow: "1 m"}
 	resource.ChallengeRating = 1
 	resource.Xp = 200
 	resource.DamageResistances = []string{"necrotic"}
@@ -45,26 +46,37 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 	return &monstersv1.GetMonsterResponse{Monster: resource}, nil
 }
 
-func TestGetMonsterMarksSparseTypedResponseUnavailable(t *testing.T) {
+func monsterFixture(t *testing.T, server *typedMonsterServer) *MonsterResource {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &typedMonsterServer{sparse: true}
 	grpcServer := grpc.NewServer()
 	monstersv1.RegisterMonstersServiceServer(grpcServer, server)
 	go grpcServer.Serve(listener)
 	defer grpcServer.Stop()
-	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
+	client, err := NewSearchClient(t.Context(), listener.Addr().String(), SearchClientOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
-
-	got, err := client.GetMonster(context.Background(), "ghoul")
+	got, err := client.GetMonster(t.Context(), "ghoul")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return got
+}
+
+func TestGetMonsterReturnsMovementModes(t *testing.T) {
+	speed := monsterFixture(t, &typedMonsterServer{}).Speed
+	if speed == nil || speed.Walk != "9 m" || speed.Swim != "6 m" || speed.Fly != "18 m" || speed.Climb != "3 m" || speed.Burrow != "1 m" {
+		t.Fatalf("movement modes = %+v", speed)
+	}
+}
+
+func TestGetMonsterMarksSparseTypedResponseUnavailable(t *testing.T) {
+	got := monsterFixture(t, &typedMonsterServer{sparse: true})
 	if got.HasCombatStats {
 		t.Fatalf("sparse response was marked complete: %#v", got)
 	}
@@ -170,26 +182,8 @@ func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
 }
 
 func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
 	server := &typedMonsterServer{}
-	grpcServer := grpc.NewServer()
-	monstersv1.RegisterMonstersServiceServer(grpcServer, server)
-	go grpcServer.Serve(listener)
-	defer grpcServer.Stop()
-
-	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-
-	got, err := client.GetMonster(context.Background(), "ghoul")
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := monsterFixture(t, server)
 	if server.gotSlug != "ghoul" || got.Slug != "ghoul" || got.Name != "Ghoul" || got.Size != "Media" {
 		t.Fatalf("GetMonster = %#v, request slug %q", got, server.gotSlug)
 	}
