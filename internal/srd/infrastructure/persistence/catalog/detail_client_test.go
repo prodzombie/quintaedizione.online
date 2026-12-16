@@ -255,7 +255,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"conditions", "/conditions.v1.ConditionsService/GetCondition", "condition", `{"slug":"blinded","name":"Accecato","description":["Primo.","Secondo."]}`},
 		{"damage-types", "/damagetypes.v1.DamageTypesService/GetDamageType", "damageType", `{"slug":"acid","name":"Acido","description":["Corrosivo."]}`},
 		{"rules", "/rules.v1.RulesService/GetRule", "rule", `{"slug":"combat","name":"Combattimento","navigation":{"children":[{"slug":"initiative","name":"Iniziativa"}]}}`},
-		{"monsters", "/monsters.v1.MonstersService/GetMonster", "monster", `{"slug":"rat","name":"Ratto","type":"beast","challengeRating":0,"xp":"10","hitPoints":{"value":1,"dice":"1d4"},"armorClass":[{"type":"natural","value":10,"description":["Primo.","Secondo."]}]}`},
+		{"monsters", "/monsters.v1.MonstersService/GetMonster", "monster", `{"slug":"frog","name":"Rana","type":"beast","challengeRating":0,"xp":"0","hitPoints":{"value":1,"dice":"1d4"},"armorClass":[{"type":"natural","value":10,"description":["Primo.","Secondo."]}]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any

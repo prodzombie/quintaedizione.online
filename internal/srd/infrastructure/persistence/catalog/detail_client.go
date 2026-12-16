@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	abilitiesv1 "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	alignmentsv1 "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
@@ -32,8 +33,7 @@ type Detail struct {
 	Slug         string         `json:"slug"`
 	Name         string         `json:"name"`
 	Fields       map[string]any `json:"fields"`
-
-	Complete bool `json:"complete"`
+	Complete     bool           `json:"complete"`
 }
 
 type MonsterResource struct {
@@ -83,8 +83,9 @@ func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classS
 	case *monstersv1.Monster:
 		complete = complete && hasCombatStats(entry)
 		if complete {
-			// ProtoJSON omits default scalars, but a challenge rating of zero is meaningful.
+			// ProtoJSON omits default scalars, but zero CR and XP are meaningful.
 			fields["challengeRating"] = entry.GetChallengeRating()
+			fields["xp"] = strconv.FormatInt(entry.GetXp(), 10)
 		}
 	}
 	return Detail{ResourceType: resourceType, Slug: slug, Name: resource.GetName(), Fields: fields, Complete: complete}, nil
