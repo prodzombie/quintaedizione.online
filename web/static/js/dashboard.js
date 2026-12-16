@@ -54,6 +54,12 @@
         panel.style.left = Math.max(8, Math.min(box.right + 8, innerWidth - panel.offsetWidth - 8)) + 'px';
         panel.style.top = Math.max(8, Math.min(box.top, innerHeight * 0.45)) + 'px';
 
+        if (hit.passage) {
+            inspection.passage = hit.passage;
+            showPassage(body, hit.passage);
+            return;
+        }
+
         try {
             const params = new URLSearchParams({ ref: item.href });
             const response = await fetch('/dashboard/preview?' + params, { signal: controller.signal });
@@ -79,6 +85,11 @@
         mark.textContent = passage.match;
         excerpt.append(passage.before || '', mark, passage.after || '');
         link.append(excerpt);
+        if (inspection?.trigger === link) {
+            inspection.controller.abort();
+            inspection.passage = passage;
+            inspection.panel.querySelector('.desk-preview-text').replaceChildren(excerpt.cloneNode(true));
+        }
     }
 
     function resultLink(hit) {

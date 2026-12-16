@@ -515,6 +515,20 @@ class Dashboard(unittest.TestCase):
         expect(preview).to_contain_text("Una creatura prona può strisciare.")
         expect(preview.get_by_role("link", name="Apri pagina")).to_have_attribute("href", "/catalog/conditions/5.5e/prone")
 
+    def test_I07_preview_the_matched_line(self):
+        ref = "/srd/glossario/5.5e/concentrazione"
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
+            {"href": ref, "before": "almeno ", "match": "metà dei danni subiti", "after": " in un colpo", "at": "p2"},
+        ]}))
+        self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": ref})
+        self.query.fill("meta dei danni subiti")
+        expect(self.results.locator("mark")).to_be_visible()
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Concentrazione")
+        expect(preview.locator("mark")).to_have_text("metà dei danni subiti")
+        expect(preview.locator("mark")).to_be_in_viewport()
+        expect(preview).to_contain_text("almeno metà dei danni subiti in un colpo")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
