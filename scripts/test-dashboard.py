@@ -1268,6 +1268,22 @@ class Dashboard(unittest.TestCase):
         script = self.page.locator('script[src*="/js/dashboard-cards."]')
         self.assertRegex(script.get_attribute("src"), r"^/static/js/dashboard-cards\.[0-9a-f]{16}\.js$")
 
+    def test_X03_prone_preview_leaves_the_pinned_turn_visible(self):
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            "before": "Una creatura prona può strisciare o rialzarsi. " * 4}))
+        card = self.goblin_passage()
+        self.query.fill("prono")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(preview).to_contain_text("Una creatura prona")
+        for part in (card.locator("h2"), card.locator(".desk-card-facts"), card.locator("mark")):
+            self.assertTrue(part.evaluate("""el => {
+                const b = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+            }"""))
+        self.page.keyboard.press("Escape")
+        expect(card.locator("mark")).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -162,7 +162,9 @@
         desk.append(panel);
 
         const box = trigger.getBoundingClientRect();
-        panel.style.left = Math.max(8, Math.min(box.right + 8, innerWidth - panel.offsetWidth - 8)) + 'px';
+        const rightEdge = innerWidth - panel.offsetWidth - 8;
+        const beside = results.contains(trigger) && desk.querySelector('.desk-card') ? rightEdge : box.right + 8;
+        panel.style.left = Math.max(8, Math.min(beside, rightEdge)) + 'px';
         panel.style.top = Math.max(8, Math.min(box.top, innerHeight * 0.45)) + 'px';
 
         if (hit.passage) {
