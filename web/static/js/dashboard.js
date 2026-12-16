@@ -21,6 +21,12 @@
         const title = document.createElement('strong');
         title.textContent = item.name;
         link.append(title);
+        if (item.facts) {
+            const facts = document.createElement('span');
+            facts.className = 'desk-facts';
+            facts.textContent = item.facts;
+            link.append(facts);
+        }
         if (english || score === 4) {
             const hint = document.createElement('small');
             hint.textContent = english ? 'Nome inglese · ' + item.alias : 'Nome simile';

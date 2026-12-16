@@ -232,6 +232,18 @@ class Dashboard(unittest.TestCase):
             "Pala", "Vanga", "Pala di ferro", "Rana", "La pala", "Palla di fuoco",
         ])
 
+    def test_N08_spell_at_a_glance(self):
+        facts = "3° livello · 45 metri · azione"
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "facts": facts,
+                     "href": "/catalog/spells/5.5e/fireball"},
+                    {"name": "Palla di fuoco ritardata", "kind": "Incantesimo",
+                     "href": "/catalog/spells/5.5e/delayed-blast-fireball"})
+        self.query.fill("palla di fu")
+        expect(self.results.get_by_role("link")).to_have_count(2)
+        line = self.results.get_by_text(facts)
+        expect(line).to_be_in_viewport()
+        self.assertLess(line.bounding_box()["height"], 28)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
