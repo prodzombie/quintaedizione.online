@@ -1151,6 +1151,20 @@ class Dashboard(unittest.TestCase):
         card.get_by_role("button", name="Metti da parte").click()
         expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
 
+    def test_W12_back_from_a_pinned_page_preserves_both_lists(self):
+        self.page.route(self.base + "/srd/glossario/5.5e/prono", lambda r: r.fulfill(body="Prono"))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Glossario", "available": True}))
+        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
+        second.get_by_role("button", name="Metti da parte").click()
+        first.get_by_role("link", name="Apri pagina").click()
+        expect(self.page).to_have_url(self.base + "/srd/glossario/5.5e/prono")
+        self.page.go_back(wait_until="domcontentloaded")
+        self.ready()
+        expect(self.query).to_have_value("va")
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Vantaggio"])
+        self.drawer().locator("summary").click()
+        expect(self.drawer().locator("li span")).to_have_text(["Attacco · 2024"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
