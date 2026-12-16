@@ -15,7 +15,7 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
 	equipmentv1 "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
 	featsv1 "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
+	languagesv1 "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
 	magicitemsv1 "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	poisonsv1 "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
@@ -38,7 +38,6 @@ var detailMethods = map[string]struct {
 }{
 	"conditions":   {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
 	"damage-types": {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
-	"languages":    {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
 	"monsters":     {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
 	"rules":        {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 }
@@ -167,6 +166,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "alignments":
 		response, err := alignmentsv1.NewAlignmentsServiceClient(c.connection).GetAlignment(ctx, &alignmentsv1.GetAlignmentRequest{Slug: slug})
 		return response.GetAlignment(), err
+	case "languages":
+		response, err := languagesv1.NewLanguagesServiceClient(c.connection).GetLanguage(ctx, &languagesv1.GetLanguageRequest{Slug: slug})
+		return response.GetLanguage(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
