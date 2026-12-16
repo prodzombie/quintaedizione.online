@@ -484,6 +484,22 @@ class Dashboard(unittest.TestCase):
         expect(links.nth(17)).to_be_focused()
         expect(links.nth(17)).to_be_in_viewport()
 
+    def test_I05_enter_uses_focused_link(self):
+        path = "/catalog/spells/5.5e/delayed-blast-fireball"
+        first = "/catalog/spells/5.5e/fireball"
+        self.page.route(self.base + path, lambda r: r.fulfill(body="Ritardata"))
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda r: held.append(r))
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": first},
+                    {"name": "Palla di fuoco ritardata", "kind": "Incantesimo", "href": path})
+        self.query.fill("palla")
+        self.query.press("ArrowDown")
+        self.page.keyboard.press("ArrowDown")
+        held[0].fulfill(json={"items": [{"href": first, "match": "Palla", "at": "p1"}]})
+        expect(self.results.locator("mark")).to_be_visible()
+        self.page.keyboard.press("Enter")
+        expect(self.page).to_have_url(self.base + path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
