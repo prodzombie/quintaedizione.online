@@ -101,6 +101,33 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 	}
 }
 
+type unavailableLegacyCatalog struct{}
+
+func (unavailableLegacyCatalog) Search(context.Context, string) ([]catalog.SearchResult, error) {
+	return nil, context.DeadlineExceeded
+}
+
+func (unavailableLegacyCatalog) CanonicalSlug(context.Context, string, string) (string, bool, error) {
+	return "", false, context.DeadlineExceeded
+}
+
+func TestLegacyLinksSurviveCatalogOutage(t *testing.T) {
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	lookup := func(context.Context, string, string, string) (string, error) { return "Palla di fuoco", nil }
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5e": unavailableLegacyCatalog{}},
+		map[string]CatalogDetailReader{"5e": legacyCatalogDetailReader{}}, lookup, fallback))
+	mux.Handle("GET /srd/mostri/{source}/{slug}", LegacyMonsterDetailHandler(unavailableLegacyCatalog{}, fallback))
+	for _, path := range []string{"/srd/incantesimi/5e/palla-di-fuoco", "/srd/mostri/5e/ghoul"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusNoContent {
+			t.Errorf("%s returned %d, want embedded handler", path, response.Code)
+		}
+	}
+}
+
 func TestUnverifiedCatalogMatchesStayEmbedded(t *testing.T) {
 	hit := catalog.SearchResult{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco"}
 	page := make([]catalog.SearchResult, 20)

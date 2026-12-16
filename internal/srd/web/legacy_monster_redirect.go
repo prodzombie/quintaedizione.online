@@ -16,11 +16,7 @@ func LegacyMonsterDetailHandler(resolver MonsterSlugResolver, fallback http.Hand
 			source := r.PathValue("source")
 			legacyID := r.PathValue("slug")
 			canonicalSlug, found, err := resolver.CanonicalSlug(r.Context(), source, legacyID)
-			if err != nil {
-				http.Error(w, "monster detail unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			if found {
+			if err == nil && found {
 				location := "/catalog/monsters/" + url.PathEscape(source) + "/" + url.PathEscape(canonicalSlug)
 				if r.URL.RawQuery != "" {
 					location += "?" + r.URL.RawQuery
@@ -29,10 +25,6 @@ func LegacyMonsterDetailHandler(resolver MonsterSlugResolver, fallback http.Hand
 				return
 			}
 		}
-		if fallback == nil {
-			http.NotFound(w, r)
-			return
-		}
-		fallback.ServeHTTP(w, r)
+		serveLegacyCatalogFallback(w, r, fallback)
 	})
 }

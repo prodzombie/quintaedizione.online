@@ -50,7 +50,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 		}
 		results, err := searcher.Search(r.Context(), title)
 		if err != nil {
-			http.Error(w, "catalog detail unavailable", http.StatusServiceUnavailable)
+			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
 		if len(results) >= 20 {
