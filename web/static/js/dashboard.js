@@ -326,10 +326,10 @@
 
     function renderNames(matches) {
         let start = 0;
-        function more(size = 20) {
+        function more(size = 20, boundary = null) {
             const rows = matches.slice(start, start + size).map(resultLink);
-            results.append(...rows);
-            if (start > 0) rows[0].focus();
+            for (const row of rows) results.insertBefore(row, boundary);
+            if (start > 0) rows[0].querySelector('a').focus();
             start += rows.length;
             visibleNames = start;
             if (start < matches.length) {
@@ -338,10 +338,10 @@
                 button.className = 'desk-more';
                 button.textContent = 'Altri risultati';
                 button.addEventListener('click', () => {
+                    more(20, button);
                     button.remove();
-                    more();
                 });
-                results.append(button);
+                results.insertBefore(button, boundary);
             }
         }
         more(position?.visibleNames || 20);

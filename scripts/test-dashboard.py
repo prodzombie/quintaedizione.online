@@ -1246,6 +1246,21 @@ class Dashboard(unittest.TestCase):
         self.results.get_by_role("link").nth(29).tap()
         expect(self.page).to_have_url(self.base + path)
 
+    def test_X02_more_names_precede_passage_only_hits(self):
+        path = "/srd/regole/5.5e/combattimento"
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
+            {"href": path, "before": "Essere ", "match": "prono", "at": "effects"},
+        ]}))
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+                      for i in range(21)), {"name": "Combattimento", "kind": "Regola", "href": path})
+        self.query.fill("prono")
+        expect(self.results.locator("mark")).to_have_text("prono")
+        self.results.get_by_role("button", name="Altri risultati").click()
+        links = self.results.get_by_role("link")
+        expect(links.nth(20)).to_be_focused()
+        expect(links.nth(20)).to_contain_text("Prono 20")
+        expect(links.nth(21)).to_contain_text("Combattimento")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
