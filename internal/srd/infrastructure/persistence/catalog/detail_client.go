@@ -13,7 +13,7 @@ import (
 	classesv1 "github.com/prodzombie/quintaedizione.api/api/proto/classes/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/conditions/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
+	equipmentv1 "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
 	featsv1 "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
 	magicitemsv1 "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
@@ -40,7 +40,6 @@ var detailMethods = map[string]struct {
 	"alignments":     {"alignments.v1.AlignmentsService", "GetAlignment", "alignments.v1.GetAlignmentRequest", "alignments.v1.GetAlignmentResponse", "alignment"},
 	"conditions":     {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
 	"damage-types":   {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
-	"equipment":      {"equipment.v1.EquipmentService", "GetEquipment", "equipment.v1.GetEquipmentRequest", "equipment.v1.GetEquipmentResponse", "equipment"},
 	"languages":      {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
 	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
 	"poisons":        {"poisons.v1.PoisonsService", "GetPoison", "poisons.v1.GetPoisonRequest", "poisons.v1.GetPoisonResponse", "poison"},
@@ -152,6 +151,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "species":
 		response, err := ancestryv1.NewAncestryServiceClient(c.connection).GetSpecies(ctx, &ancestryv1.GetSpeciesRequest{Slug: slug})
 		return response.GetSpecies(), err
+	case "equipment":
+		response, err := equipmentv1.NewEquipmentServiceClient(c.connection).GetEquipment(ctx, &equipmentv1.GetEquipmentRequest{Slug: slug})
+		return response.GetEquipment(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
