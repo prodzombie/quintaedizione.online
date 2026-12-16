@@ -253,7 +253,10 @@ func (r *MonsterReader) fallbackBySummary(ctx context.Context, source string, su
 }
 
 func (r *MonsterReader) resolveLegacyIDs(ctx context.Context, source string, items []monster.Monster) (map[string]string, []string, error) {
-	aliases := make(map[string]string)
+	aliases := make(map[string]string, len(items))
+	for _, item := range items {
+		aliases[item.ID] = item.ID
+	}
 	if r.fallback == nil {
 		return aliases, nil, nil
 	}
@@ -261,18 +264,15 @@ func (r *MonsterReader) resolveLegacyIDs(ctx context.Context, source string, ite
 	if err != nil {
 		return nil, nil, fmt.Errorf("load %s legacy monster identities: %w", source, err)
 	}
-	bySlug := make(map[string]monster.Monster, len(items))
 	byName := make(map[string][]string, len(items))
 	for _, item := range items {
-		bySlug[item.ID] = item
 		key := normalizeMonsterName(item.Name)
 		byName[key] = append(byName[key], item.ID)
 	}
 	explicit := explicitLegacyMonsterAliases[source]
 	var unresolved []string
 	for _, item := range legacy {
-		if _, ok := bySlug[item.ID]; ok {
-			aliases[item.ID] = item.ID
+		if aliases[item.ID] == item.ID {
 			continue
 		}
 		candidates := byName[normalizeMonsterName(item.Name)]
@@ -281,7 +281,7 @@ func (r *MonsterReader) resolveLegacyIDs(ctx context.Context, source string, ite
 			continue
 		}
 		if slug := explicit[item.ID]; slug != "" {
-			if _, ok := bySlug[slug]; ok {
+			if aliases[slug] == slug {
 				aliases[item.ID] = slug
 				continue
 			}

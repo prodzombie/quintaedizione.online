@@ -232,3 +232,15 @@ func TestSparseMonsterIsNotACanonicalRedirect(t *testing.T) {
 		t.Fatalf("embedded record became a redirect to %q, err %v", slug, err)
 	}
 }
+
+func TestPickerSlugResolvesWithoutAnEmbeddedCounterpart(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{{Slug: "vampire-vampire", Name: "Vampiro"}},
+		monsters:  map[string]*catalogapi.MonsterResource{"vampire-vampire": {Slug: "vampire-vampire", Name: "Vampiro", HasCombatStats: true}},
+	}
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5.5e": api}, nil)
+	got, found, err := reader.CanonicalSlug(t.Context(), "5.5e", "vampire-vampire")
+	if err != nil || !found || got != "vampire-vampire" {
+		t.Fatalf("picker link resolves to %q, found %t, err %v", got, found, err)
+	}
+}
