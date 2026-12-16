@@ -38,6 +38,25 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					}
 				</section>
 			}
+			if data.MonsterCombat != nil {
+				<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
+					<h2 id="monster-combat-title">Statistiche di combattimento</h2>
+					<dl>
+						if data.MonsterCombat.ArmorClass != "" {
+							<div><dt>CA</dt><dd>{ data.MonsterCombat.ArmorClass }</dd></div>
+						}
+						if data.MonsterCombat.HitPoints != "" {
+							<div><dt>PF</dt><dd>{ data.MonsterCombat.HitPoints }</dd></div>
+						}
+						if data.MonsterCombat.Speed != "" {
+							<div><dt>Velocità</dt><dd>{ data.MonsterCombat.Speed }</dd></div>
+						}
+						if data.MonsterCombat.ChallengeRating != "" {
+							<div><dt>GS</dt><dd>{ data.MonsterCombat.ChallengeRating }</dd></div>
+						}
+					</dl>
+				</section>
+			}
 			if len(data.DescriptionParagraphs) > 0 {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)

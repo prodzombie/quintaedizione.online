@@ -166,6 +166,7 @@ type CatalogDetailData struct {
 	Description           string
 	DescriptionHTML       string
 	SpellResolution       *CatalogSpellResolution
+	MonsterCombat         *CatalogMonsterCombat
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -184,6 +185,13 @@ type CatalogSpellResolution struct {
 type CatalogSpellDamageLevel struct {
 	Level  string
 	Damage string
+}
+
+type CatalogMonsterCombat struct {
+	ArmorClass      string
+	HitPoints       string
+	Speed           string
+	ChallengeRating string
 }
 
 type CatalogDetailField struct {

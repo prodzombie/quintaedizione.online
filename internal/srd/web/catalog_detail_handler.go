@@ -77,6 +77,12 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
 	displayFields := detail.Fields
+	if detail.ResourceType == "monsters" {
+		data.MonsterCombat = catalogMonsterCombat(detail.Fields)
+		if data.MonsterCombat != nil {
+			displayFields = withoutMonsterCombatFields(detail.Fields)
+		}
+	}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		if data.SpellResolution != nil {
@@ -91,6 +97,74 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func withoutMonsterCombatFields(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if key != "armorClass" && key != "hitPoints" && key != "hitDice" && key != "speed" && key != "challengeRating" {
+			copy[key] = value
+		}
+	}
+	return copy
+}
+
+func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
+	var combat models.CatalogMonsterCombat
+	if value, ok := fields["armorClass"]; ok && value != nil {
+		switch armor := value.(type) {
+		case []any:
+			if len(armor) > 0 {
+				if first, ok := armor[0].(map[string]any); ok && first["value"] != nil {
+					combat.ArmorClass = fmt.Sprint(first["value"])
+				}
+			}
+		default:
+			combat.ArmorClass = fmt.Sprint(value)
+		}
+	}
+	if hitPoints, ok := fields["hitPoints"].(map[string]any); ok {
+		value, formula := fmt.Sprint(hitPoints["value"]), fmt.Sprint(hitPoints["formula"])
+		if hitPoints["value"] != nil {
+			combat.HitPoints = value
+			if formula != "<nil>" && formula != "" {
+				combat.HitPoints += " (" + formula + ")"
+			}
+		}
+	} else if value := fields["hitPoints"]; value != nil {
+		combat.HitPoints = fmt.Sprint(value)
+		if dice := fields["hitDice"]; dice != nil {
+			combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
+		}
+	}
+	if speed, ok := fields["speed"].(map[string]any); ok {
+		if walk := speed["walk"]; walk != nil {
+			combat.Speed = fmt.Sprint(walk)
+		}
+	}
+	if value := fields["challengeRating"]; value != nil {
+		combat.ChallengeRating = formatChallengeRating(value)
+	}
+	if combat.ArmorClass == "" && combat.HitPoints == "" && combat.Speed == "" && combat.ChallengeRating == "" {
+		return nil
+	}
+	return &combat
+}
+
+func formatChallengeRating(value any) string {
+	if number, ok := value.(float64); ok {
+		switch number {
+		case 0.125:
+			return "1/8"
+		case 0.25:
+			return "1/4"
+		case 0.5:
+			return "1/2"
+		default:
+			return strconv.FormatFloat(number, 'f', -1, 64)
+		}
+	}
+	return fmt.Sprint(value)
 }
 
 func withoutSpellResolutionFields(fields map[string]any) map[string]any {
