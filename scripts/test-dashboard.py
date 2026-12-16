@@ -244,6 +244,15 @@ class Dashboard(unittest.TestCase):
         expect(line).to_be_in_viewport()
         self.assertLess(line.bounding_box()["height"], 28)
 
+    def test_N09_monster_from_local_facts(self):
+        self.lookup({"name": "Goblin guerriero", "kind": "Mostro", "facts": "CA 15 · PF 10 · GS 1/4",
+                     "href": "/catalog/monsters/5.5e/goblin-warrior"})
+        reads = []
+        self.page.on("request", lambda r: reads.append(r.url) if "/entry?" in r.url or "/catalog/" in r.url else None)
+        self.query.fill("goblin")
+        expect(self.results.get_by_role("link")).to_contain_text("CA 15 · PF 10 · GS 1/4")
+        self.assertEqual(reads, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
