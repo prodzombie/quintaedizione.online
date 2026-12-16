@@ -821,6 +821,25 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(reading.evaluate("el => el.scrollTop"), 543)
         self.assertEqual(len(requests), 1)
 
+    def pin_names(self, *names):
+        self.lookup(*({"name": name, "kind": "Glossario", "href": "/srd/glossario/5.5e/" + name.lower()}
+                      for name in names))
+        for name in names:
+            self.query.fill(name[:2].lower())
+            self.results.get_by_role("button", name="Fissa " + name, exact=True).click()
+        return [self.page.get_by_role("article", name=name, exact=True) for name in names]
+
+    def test_C10_close_moves_focus_to_closest_neighbor(self):
+        first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
+        middle.get_by_role("button", name="Chiudi", exact=True).click()
+        expect(last).to_be_focused()
+        expect(middle).to_have_count(0)
+        last.get_by_role("button", name="Chiudi", exact=True).click()
+        expect(first).to_be_focused()
+        first.get_by_role("button", name="Chiudi", exact=True).click()
+        expect(self.query).to_be_focused()
+        expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_visible()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

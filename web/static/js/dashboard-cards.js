@@ -40,6 +40,14 @@ function dashboardCards(desk, dismiss, showPassage) {
         toggle.setAttribute('aria-expanded', 'true');
     }
 
+    function removePin(state) {
+        const { item, card } = state;
+        const neighbor = card.nextElementSibling || card.previousElementSibling;
+        card.remove();
+        pins.delete(item.href);
+        (neighbor || document.querySelector('#landing-search-query')).focus();
+    }
+
     function pin(item, edition, passage) {
         dismiss();
         const existing = pins.get(item.href);
@@ -70,6 +78,7 @@ function dashboardCards(desk, dismiss, showPassage) {
             toggle.textContent = 'Espandi';
             toggle.setAttribute('aria-expanded', 'false');
         });
+        card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         pins.set(item.href, state);
         row.append(card);
         card.focus();
