@@ -114,21 +114,51 @@ func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
 	if value, ok := fields["armorClass"]; ok && value != nil {
 		switch armor := value.(type) {
 		case []any:
-			if len(armor) > 0 {
-				if first, ok := armor[0].(map[string]any); ok && first["value"] != nil {
-					combat.ArmorClass = fmt.Sprint(first["value"])
+			var entries []string
+			for _, raw := range armor {
+				entry, ok := raw.(map[string]any)
+				if !ok || entry["value"] == nil {
+					continue
 				}
+				formatted := fmt.Sprint(entry["value"])
+				var details []string
+				if items, ok := entry["armor"].([]any); ok {
+					for _, item := range items {
+						if ref, ok := item.(map[string]any); ok && ref["name"] != nil {
+							details = append(details, fmt.Sprint(ref["name"]))
+						}
+					}
+				}
+				for _, key := range []string{"condition", "spell"} {
+					if ref, ok := entry[key].(map[string]any); ok && ref["name"] != nil {
+						details = append(details, fmt.Sprint(ref["name"]))
+					}
+				}
+				if notes, ok := entry["description"].([]any); ok {
+					for _, note := range notes {
+						details = append(details, fmt.Sprint(note))
+					}
+				}
+				if len(details) > 0 {
+					formatted += " (" + strings.Join(details, "; ") + ")"
+				}
+				entries = append(entries, formatted)
 			}
+			combat.ArmorClass = strings.Join(entries, "; ")
 		default:
 			combat.ArmorClass = fmt.Sprint(value)
 		}
 	}
 	if hitPoints, ok := fields["hitPoints"].(map[string]any); ok {
-		value, formula := fmt.Sprint(hitPoints["value"]), fmt.Sprint(hitPoints["formula"])
+		value := fmt.Sprint(hitPoints["value"])
 		if hitPoints["value"] != nil {
 			combat.HitPoints = value
-			if formula != "<nil>" && formula != "" {
-				combat.HitPoints += " (" + formula + ")"
+			dice := hitPoints["roll"]
+			if dice == nil || dice == "" {
+				dice = hitPoints["dice"]
+			}
+			if dice != nil && dice != "" {
+				combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
 			}
 		}
 	} else if value := fields["hitPoints"]; value != nil {
@@ -138,9 +168,16 @@ func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
 		}
 	}
 	if speed, ok := fields["speed"].(map[string]any); ok {
-		if walk := speed["walk"]; walk != nil {
-			combat.Speed = fmt.Sprint(walk)
+		var movement []string
+		for _, mode := range []struct{ key, label string }{{"walk", "Camminare"}, {"burrow", "Scavare"}, {"climb", "Scalare"}, {"fly", "Volare"}, {"swim", "Nuotare"}} {
+			if value := speed[mode.key]; value != nil && value != "" {
+				movement = append(movement, fmt.Sprint(value))
+			}
 		}
+		if hover, ok := speed["hover"].(bool); ok && hover {
+			movement = append(movement, "Fluttuare")
+		}
+		combat.Speed = strings.Join(movement, "; ")
 	}
 	if value := fields["challengeRating"]; value != nil {
 		combat.ChallengeRating = formatChallengeRating(value)
