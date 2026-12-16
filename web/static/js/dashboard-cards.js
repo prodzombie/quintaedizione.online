@@ -1,5 +1,5 @@
 // Pins are independent of the current search. A card holds only its own reference.
-function dashboardCards(desk, dismiss, showPassage) {
+function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     'use strict';
     const row = desk.querySelector('.desk-cards');
     const pins = new Map();
@@ -35,6 +35,7 @@ function dashboardCards(desk, dismiss, showPassage) {
         entry.className = 'desk-card-entry';
         // Same-origin fragment rendered by the site's escaped reference templates.
         entry.innerHTML = state.html;
+        bindEntryLinks(entry, state.edition);
         reading.replaceChildren(entry);
         const target = entry.querySelector('[data-passage]');
         if (state.offset !== undefined) reading.scrollTop = state.offset;
@@ -94,7 +95,7 @@ function dashboardCards(desk, dismiss, showPassage) {
         const toggle = card.querySelector('.desk-expand');
         const reading = card.querySelector('.desk-card-reading');
         const compact = card.querySelector('.desk-card-compact');
-        const state = { item, passage, card, toggle, reading };
+        const state = { item, edition, passage, card, toggle, reading };
         toggle.setAttribute('aria-expanded', 'false');
         toggle.addEventListener('click', () => {
             if (toggle.getAttribute('aria-expanded') === 'false') {

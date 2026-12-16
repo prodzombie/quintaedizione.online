@@ -911,6 +911,28 @@ class Dashboard(unittest.TestCase):
         expect(second).to_be_focused()
         self.assertEqual(body.evaluate("node => node.scrollTop"), 470)
 
+    def test_C15_card_link_returns_without_moving_the_card(self):
+        ref = "/srd/glossario/5.5e/attacco"
+        html = self.entry_html(f'<a href="{ref}">Attacco</a>')
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=html))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
+        first, second = self.pin_names("Prono", "Attacco")
+        first.get_by_role("button", name="Espandi").click()
+        link = first.get_by_role("link", name="Attacco")
+        expect(link).to_be_in_viewport()
+        body = first.locator(".desk-card-reading")
+        top = body.evaluate("el => el.scrollTop")
+        self.assertGreater(top, 0)
+        link.focus()
+        preview = self.page.get_by_role("region", name="Anteprima di Attacco")
+        expect(preview).to_contain_text("Una definizione.")
+        self.page.keyboard.press("Tab")
+        expect(preview.get_by_role("button", name="Chiudi anteprima")).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(preview).to_have_count(0)
+        expect(link).to_be_focused()
+        self.assertEqual(body.evaluate("el => el.scrollTop"), top)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -12,7 +12,7 @@
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
-    const pin = dashboardCards(desk, dismiss, showPassage);
+    const pin = dashboardCards(desk, dismiss, showPassage, bindEntryLinks);
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -65,7 +65,7 @@
         }
         if (!inspection || (inspection.trigger !== event.target && !inspection.panel.contains(event.target))) return;
         event.preventDefault();
-        pin(inspection.hit.item, edition.value, inspection.passage);
+        pin(inspection.hit.item, inspection.hit.edition || edition.value, inspection.passage);
     });
 
     function leavePreview() {
@@ -96,6 +96,15 @@
             if (event.pointerType === 'mouse') inspect(link, hit);
         });
         link.addEventListener('pointerleave', leavePreview);
+    }
+
+    function bindEntryLinks(entry, sourceEdition) {
+        for (const link of entry.querySelectorAll('a[href]')) {
+            if (link.origin !== location.origin) continue;
+            const href = link.pathname + link.search;
+            const item = names.get(href);
+            if (item) bindReference(link, { item, edition: sourceEdition });
+        }
     }
 
     function relatedLinks(body, passage) {
@@ -146,7 +155,7 @@
         save.textContent = 'Fissa';
         save.className = 'desk-pin';
         save.setAttribute('aria-keyshortcuts', 'Shift+Enter');
-        save.addEventListener('click', () => pin(item, edition.value, layer.passage));
+        save.addEventListener('click', () => pin(item, hit.edition || edition.value, layer.passage));
         panel.append(caption, close, title, facts, body, save, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
