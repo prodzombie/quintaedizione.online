@@ -457,6 +457,19 @@ class Dashboard(unittest.TestCase):
         self.query.press("Enter")
         expect(self.page).to_have_url(self.base + path)
 
+    def test_I03_enter_cannot_open_an_old_result(self):
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
+        self.query.fill("pa")
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        requests = []
+        self.page.route("**/dashboard/passages?*", lambda r: requests.append(r))
+        self.query.fill("zzzzz")
+        expect(self.results.get_by_role("status")).to_contain_text("Cerco anche nel testo…")
+        self.query.press("Enter")
+        expect(self.query).to_be_focused()
+        requests[0].fulfill(json={"items": []})
+        expect(self.results.get_by_role("status")).to_have_text("Nessun risultato")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
