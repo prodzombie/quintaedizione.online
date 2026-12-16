@@ -213,6 +213,15 @@ class Dashboard(unittest.TestCase):
         self.query.fill("fuoco palla")
         expect(self.results.get_by_role("link")).to_have_count(0)
 
+    def test_N06_one_edit(self):
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
+        for value in ("pala fuoco", "pallla fuoco", "palla fuocoX", "palla fioco"):
+            self.query.fill(value)
+            expect(self.results.get_by_role("link")).to_contain_text("Nome simile")
+        for value in ("pala foco", "pallla fioco", "palla du fuoco", "pal fioco"):
+            self.query.fill(value)
+            expect(self.results.get_by_role("link")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

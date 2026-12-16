@@ -14,16 +14,16 @@
     const results = document.querySelector('#landing-search-results');
     let pending;
 
-    function resultLink({ item, english }) {
+    function resultLink({ item, english, score }) {
         const link = document.createElement('a');
         link.className = 'desk-result';
         link.href = item.href;
         const title = document.createElement('strong');
         title.textContent = item.name;
         link.append(title);
-        if (english) {
+        if (english || score === 4) {
             const hint = document.createElement('small');
-            hint.textContent = 'Nome inglese · ' + item.alias;
+            hint.textContent = english ? 'Nome inglese · ' + item.alias : 'Nome simile';
             link.append(hint);
         }
         return link;
@@ -57,12 +57,35 @@
         return true;
     }
 
+    // At most one insertion, deletion or substitution in one word.
+    function oneEdit(a, b) {
+        if (a === b || a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+        if (!/^\p{L}+$/u.test(a) || !/^\p{L}+$/u.test(b)) return false;
+        let i = 0;
+        while (i < a.length && a[i] === b[i]) i++;
+        return a.slice(i + (a.length >= b.length ? 1 : 0)) ===
+            b.slice(i + (b.length >= a.length ? 1 : 0));
+    }
+
+    function similar(name, words) {
+        for (let i = 0; i < name.length; i++) {
+            for (let j = 0; j < words.length; j++) {
+                if (oneEdit(words[j], name[i]) &&
+                    ordered(name.slice(0, i), words.slice(0, j)) &&
+                    ordered(name.slice(i + 1), words.slice(j + 1))) return true;
+            }
+        }
+        return false;
+    }
+
     function rank(name, term, words) {
         if (name === term) return 0;
         if (name.startsWith(term)) return 1;
         if (Array.from(term).length < 3) return Infinity;
         if (name.includes(term)) return 2;
-        if (words.length > 1 && ordered(name.split(' '), words)) return 3;
+        const tokens = name.split(' ');
+        if (words.length > 1 && ordered(tokens, words)) return 3;
+        if (similar(tokens, words)) return 4;
         return Infinity;
     }
 
