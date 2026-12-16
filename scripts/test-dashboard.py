@@ -982,6 +982,16 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(reading.evaluate("el => el.scrollTop"), 320)
         self.assertEqual(len(requests), 2)
 
+    def test_W03_repin_takes_a_reference_out_of_the_drawer(self):
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Metti da parte").click()
+        self.query.fill("go")
+        self.query.press("Shift+Enter")
+        expect(card).to_be_focused()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
+        expect(self.drawer().get_by_role("listitem")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

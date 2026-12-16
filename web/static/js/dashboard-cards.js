@@ -16,8 +16,8 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
 
     function putAway(record) {
         const { item, edition } = record;
-        storage.set(item.href, record);
         const li = document.createElement('li');
+        storage.set(item.href, { ...record, li });
         const label = document.createElement('span');
         label.textContent = item.name + ' · ' + (edition === '5e' ? '2014' : '2024');
         const restore = document.createElement('button');
@@ -25,10 +25,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         restore.setAttribute('aria-label', 'Ripristina ' + item.name);
         restore.textContent = 'Ripristina';
         restore.addEventListener('click', () => {
-            storage.delete(item.href);
-            li.remove();
-            describeDrawer();
-            pin(item, edition, record.passage, record.offset);
+            pin(item, edition);
         });
         li.append(label, restore);
         drawer.querySelector('ul').append(li);
@@ -118,6 +115,13 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
 
     function pin(item, edition, passage, offset) {
         dismiss();
+        const stored = storage.get(item.href);
+        if (stored) {
+            storage.delete(item.href);
+            stored.li.remove();
+            describeDrawer();
+            ({ item, edition, passage, offset } = stored);
+        }
         const existing = pins.get(item.href);
         if (existing) {
             focusPin(existing.card);
