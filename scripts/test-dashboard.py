@@ -992,6 +992,17 @@ class Dashboard(unittest.TestCase):
         expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
         expect(self.drawer().get_by_role("listitem")).to_have_count(0)
 
+    def test_W04_only_close_the_selected_drawer_item(self):
+        for card in self.pin_names("Prono", "Attacco", "Vantaggio"):
+            card.get_by_role("button", name="Metti da parte").click()
+        drawer = self.drawer()
+        drawer.locator("summary").click()
+        drawer.get_by_role("button", name="Chiudi Attacco").click()
+        expect(drawer.get_by_role("listitem")).to_have_count(2)
+        expect(drawer.get_by_role("listitem").first).to_contain_text("Prono")
+        expect(drawer.get_by_role("listitem").last).to_contain_text("Vantaggio")
+        expect(drawer.get_by_role("button", name="Ripristina Vantaggio")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -27,7 +27,19 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         restore.addEventListener('click', () => {
             pin(item, edition);
         });
-        li.append(label, restore);
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Chiudi ' + item.name);
+        close.title = 'Chiudi';
+        close.textContent = '×';
+        close.addEventListener('click', () => {
+            const neighbor = li.nextElementSibling || li.previousElementSibling;
+            storage.delete(item.href);
+            li.remove();
+            describeDrawer();
+            (neighbor?.querySelector('button') || document.querySelector('#landing-search-query')).focus();
+        });
+        li.append(label, restore, close);
         drawer.querySelector('ul').append(li);
         describeDrawer();
     }
