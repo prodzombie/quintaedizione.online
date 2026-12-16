@@ -551,6 +551,36 @@ func TestR21AncestryPagesUseOnlyTheirEditionData(t *testing.T) {
 	}
 }
 
+func TestR22ProficiencyScopeAndCategoryMembersLeadRelatedFacts(t *testing.T) {
+	cases := []struct {
+		kind, slug, first, second string
+		fields                    map[string]any
+	}{
+		{"proficiencies", "light-armor", "Ambito", "Classi", map[string]any{
+			"subject": map[string]any{"kind": "equipment-categories", "reference": map[string]any{"slug": "light-armor", "name": "Armature leggere"}},
+			"classes": []any{map[string]any{"slug": "fighter", "name": "Guerriero"}},
+		}},
+		{"equipment-categories", "adventuring-gear", "Equipaggiamento", "Classi", map[string]any{
+			"equipment": []any{map[string]any{"slug": "torch", "name": "Torcia"}},
+			"classes":   []any{map[string]any{"slug": "rogue", "name": "Ladro"}},
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.first, Complete: true, Fields: tc.fields}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5.5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			first, second := strings.Index(article, tc.first), strings.Index(article, tc.second)
+			if first < 0 || second < 0 || first >= second {
+				t.Fatalf("scope/member should lead related facts: %s", article)
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

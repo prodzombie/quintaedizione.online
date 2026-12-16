@@ -142,6 +142,12 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {
+		if d.kind == "proficiencies" && (keys[i] == "subject" || keys[j] == "subject") {
+			return keys[i] == "subject"
+		}
+		if d.kind == "equipment-categories" && (keys[i] == "equipment" || keys[j] == "equipment") {
+			return keys[i] == "equipment"
+		}
 		if d.kind == "backgrounds" || d.kind == "feats" {
 			priority := map[string]int{"prerequisites": 0, "eligibility": 0, "benefits": 1, "choices": 2, "choice": 2, "startingEquipment": 3, "equipment": 4, "repeatable": 5, "notes": 6}
 			a, aok := priority[keys[i]]
