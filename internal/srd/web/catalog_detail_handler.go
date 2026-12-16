@@ -207,7 +207,7 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 			featureBySlug[slug] = models.CatalogClassFeature{Slug: slug, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))}
 		}
 	}
-	levels := map[int][]models.CatalogClassFeature{}
+	levels := map[int]models.CatalogClassProgressionRow{}
 	if events, ok := progression["events"].([]any); ok {
 		for _, raw := range events {
 			event, ok := raw.(map[string]any)
@@ -220,13 +220,22 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 			}
 			grants, _ := event["grants"].(map[string]any)
 			ids, _ := grants["featureIds"].([]any)
+			choices := classEventChoices(event["choices"])
 			for _, rawID := range ids {
 				slug := fmt.Sprint(rawID)
 				feature, ok := featureBySlug[slug]
 				if !ok {
 					feature = models.CatalogClassFeature{Name: slug}
 				}
-				levels[level] = append(levels[level], feature)
+				row := levels[level]
+				row.Features = append(row.Features, feature)
+				row.Choices = append(row.Choices, choices...)
+				levels[level] = row
+			}
+			if len(ids) == 0 && len(choices) > 0 {
+				row := levels[level]
+				row.Choices = append(row.Choices, choices...)
+				levels[level] = row
 			}
 		}
 	}
@@ -237,7 +246,9 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 	sort.Ints(orderedLevels)
 	result := &models.CatalogClassProgression{}
 	for _, level := range orderedLevels {
-		result.Rows = append(result.Rows, models.CatalogClassProgressionRow{Level: level, Features: levels[level]})
+		row := levels[level]
+		row.Level = level
+		result.Rows = append(result.Rows, row)
 	}
 	features := make([]models.CatalogClassFeature, 0, len(featureBySlug))
 	for _, feature := range featureBySlug {
@@ -249,6 +260,33 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 		return nil
 	}
 	return result
+}
+
+func classEventChoices(value any) []string {
+	items, _ := value.([]any)
+	var choices []string
+	for _, raw := range items {
+		choice, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		count := fmt.Sprint(choice["count"])
+		label := "Scegli " + count
+		if pool, ok := choice["pool"].(string); ok && pool != "" {
+			label += " " + pool
+		}
+		if options, ok := choice["eligibleIds"].([]any); ok {
+			var names []string
+			for _, option := range options {
+				names = append(names, fmt.Sprint(option))
+			}
+			if len(names) > 0 {
+				label += ": " + strings.Join(names, ", ")
+			}
+		}
+		choices = append(choices, label)
+	}
+	return choices
 }
 
 func withoutMonsterTurnFields(fields map[string]any) map[string]any {

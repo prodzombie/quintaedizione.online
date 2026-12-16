@@ -466,6 +466,32 @@ func TestR18SubclassNamesParentBeforeOrderedFeatures(t *testing.T) {
 	}
 }
 
+func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "classes", Slug: "barbarian", Name: "Barbaro", Complete: true,
+		Fields: map[string]any{"progression": map[string]any{
+			"events": []any{map[string]any{
+				"level":   1,
+				"grants":  map[string]any{"featureIds": []any{"rage"}},
+				"choices": []any{map[string]any{"pool": "competenze", "count": 2, "eligibleIds": []any{"athletics", "survival"}}},
+			}},
+			"features": []any{map[string]any{"slug": "rage", "name": "Ira", "description": []any{"Ottieni benefici in ira."}}},
+		}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5e/barbarian", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Benefici automatici", "Scelte", "Ira", "Scegli 2", "athletics", "survival"}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("class grant/choice %q missing or out of order: %s", part, article)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

@@ -220,6 +220,7 @@ type CatalogClassProgression struct {
 type CatalogClassProgressionRow struct {
 	Level    int
 	Features []CatalogClassFeature
+	Choices  []string
 }
 
 type CatalogClassFeature struct {

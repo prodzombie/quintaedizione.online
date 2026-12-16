@@ -99,7 +99,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 						<p>Dado vita: { data.ClassHitDie }</p>
 					}
 					<table>
-						<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Scelte</th></tr></thead>
 						<tbody>
 							for _, row := range data.ClassProgression.Rows {
 								<tr><th scope="row">{ row.Level }</th><td>
@@ -110,7 +110,11 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 											{ feature.Name }
 										}
 									}
-								</td></tr>
+								</td><td><ul>
+									for _, choice := range row.Choices {
+										<li>{ choice }</li>
+									}
+								</ul></td></tr>
 							}
 						</tbody>
 					</table>
