@@ -711,6 +711,23 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_role("article", name="Vantaggio")).to_be_focused()
         expect(self.page.get_by_role("article")).to_have_count(3)
 
+    def test_C04_identity_includes_kind(self):
+        self.lookup({"name": "Scudo", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/shield"},
+                    {"name": "Scudo", "kind": "Equipaggiamento", "href": "/catalog/equipment/5.5e/shield"})
+        self.query.fill("sc")
+        cards = self.page.get_by_role("article", name="Scudo")
+        spell = self.results.locator(".desk-hit").filter(has_text="Incantesimo").get_by_role("button", name="Fissa Scudo")
+        spell.click()
+        spell.click()
+        expect(cards).to_have_count(1)
+        expect(cards).to_be_focused()
+        self.results.locator(".desk-hit").filter(has_text="Equipaggiamento").get_by_role("button", name="Fissa Scudo").click()
+        expect(cards).to_have_count(2)
+        expect(cards.first).to_contain_text("Incantesimo")
+        expect(cards.last).to_contain_text("Equipaggiamento")
+        spell.click()
+        expect(cards.first).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
