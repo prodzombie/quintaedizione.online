@@ -280,6 +280,30 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 	}
 }
 
+func TestR12ReactionKeepsItsTriggerAndExceptionsTogether(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "fixture", Name: "Mostro", Complete: true,
+		Fields: map[string]any{"reactions": []any{map[string]any{
+			"name": "Parata",
+			"description": []any{"Quando viene colpito da un attacco, **riduce** i danni.", "Se l'attaccante è invisibile, la reazione non ha effetto."},
+		}}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5e/fixture", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	entryStart := strings.Index(article, "<li><strong>Parata</strong>")
+	entryEnd := strings.Index(article[entryStart:], "</li>")
+	if entryStart < 0 || entryEnd < 0 {
+		t.Fatalf("reaction entry missing: %s", article)
+	}
+	entry := article[entryStart : entryStart+entryEnd]
+	for _, expected := range []string{"Quando viene colpito", "<strong>riduce</strong>", "Se l'attaccante è invisibile"} {
+		if !strings.Contains(entry, expected) {
+			t.Errorf("reaction trigger or exception missing from same entry: %q in %s", expected, entry)
+		}
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

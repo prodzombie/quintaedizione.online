@@ -64,21 +64,21 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 						if len(data.MonsterTurn.Actions) > 0 {
 							<div><dt>Azione</dt><dd><ul>
 								for _, action := range data.MonsterTurn.Actions {
-									<li><strong>{ action.Name }</strong> { action.Description } @catalogFields(action.Fields)</li>
+									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
 								}
 							</ul></dd></div>
 						}
 						if len(data.MonsterTurn.BonusActions) > 0 {
 							<div><dt>Azione bonus</dt><dd><ul>
 								for _, action := range data.MonsterTurn.BonusActions {
-									<li><strong>{ action.Name }</strong> { action.Description } @catalogFields(action.Fields)</li>
+									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
 								}
 							</ul></dd></div>
 						}
 						if len(data.MonsterTurn.Reactions) > 0 {
 							<div><dt>Reazione</dt><dd><ul>
 								for _, action := range data.MonsterTurn.Reactions {
-									<li><strong>{ action.Name }</strong> { action.Description } @catalogFields(action.Fields)</li>
+									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
 								}
 							</ul></dd></div>
 						}
