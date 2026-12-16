@@ -802,6 +802,25 @@ class Dashboard(unittest.TestCase):
         expect(card.locator("mark")).to_have_text("Fuga agile")
         expect(card.get_by_role("button", name="Espandi")).to_have_attribute("aria-expanded", "false")
 
+    def test_C09_reopen_without_network_at_same_position(self):
+        requests = []
+
+        def entry(route):
+            requests.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        reading = card.locator(".desk-card-reading")
+        reading.evaluate("el => el.scrollTop = 543")
+        card.get_by_role("button", name="Riduci").click()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.locator("[data-passage]")).to_be_attached()
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 543)
+        self.assertEqual(len(requests), 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -12,11 +12,12 @@ function dashboardCards(desk, dismiss, showPassage) {
         toggle.disabled = true;
         toggle.textContent = 'Caricamento…';
         reading.querySelector('[role="alert"]')?.remove();
-        let html;
         try {
-            const response = await fetch('/dashboard/entry?' + params);
-            if (!response.ok) throw new Error('entry');
-            html = await response.text();
+            if (state.html === undefined) {
+                const response = await fetch('/dashboard/entry?' + params);
+                if (!response.ok) throw new Error('entry');
+                state.html = await response.text();
+            }
         } catch {
             const error = document.createElement('div');
             error.setAttribute('role', 'alert');
@@ -29,10 +30,11 @@ function dashboardCards(desk, dismiss, showPassage) {
         const entry = document.createElement('div');
         entry.className = 'desk-card-entry';
         // Same-origin fragment rendered by the site's escaped reference templates.
-        entry.innerHTML = html;
+        entry.innerHTML = state.html;
         reading.replaceChildren(entry);
         const target = entry.querySelector('[data-passage]');
-        if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;
+        if (state.offset !== undefined) reading.scrollTop = state.offset;
+        else if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;
         toggle.disabled = false;
         toggle.textContent = 'Riduci';
         toggle.setAttribute('aria-expanded', 'true');
@@ -62,6 +64,7 @@ function dashboardCards(desk, dismiss, showPassage) {
                 expand(state);
                 return;
             }
+            state.offset = reading.scrollTop;
             reading.replaceChildren(compact);
             reading.scrollTop = 0;
             toggle.textContent = 'Espandi';
