@@ -77,6 +77,12 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
 	displayFields := detail.Fields
+	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
+		data.ItemSummary = catalogItemSummary(detail.Fields)
+		if data.ItemSummary != nil {
+			displayFields = withoutField(detail.Fields, "cost")
+		}
+	}
 	if detail.ResourceType == "monsters" {
 		data.MonsterCombat = catalogMonsterCombat(detail.Fields)
 		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
@@ -112,6 +118,42 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func catalogItemSummary(fields map[string]any) *models.CatalogItemSummary {
+	description := fields["description"]
+	if description == nil {
+		description = fields["desc"]
+	}
+	paragraphs := readableDescriptionParagraphs(description)
+	cost := fields["cost"]
+	costText := ""
+	if values, ok := cost.(map[string]any); ok {
+		amount := values["quantity"]
+		if amount == nil {
+			amount = values["amount"]
+		}
+		unit := values["unit"]
+		if amount != nil && unit != nil {
+			costText = fmt.Sprint(amount) + " " + fmt.Sprint(unit)
+		}
+	} else if cost != nil {
+		costText = fmt.Sprint(cost)
+	}
+	if len(paragraphs) == 0 || costText == "" {
+		return nil
+	}
+	return &models.CatalogItemSummary{DescriptionHTML: renderCatalogProse(strings.Join(paragraphs, "\n\n")), Cost: costText}
+}
+
+func withoutField(fields map[string]any, excluded string) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if key != excluded {
+			copy[key] = value
+		}
+	}
+	return copy
 }
 
 func withoutSubclassProgressionFields(fields map[string]any) map[string]any {

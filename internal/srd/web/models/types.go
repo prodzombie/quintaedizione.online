@@ -171,6 +171,7 @@ type CatalogDetailData struct {
 	ClassProgression      *CatalogClassProgression
 	ClassHitDie           string
 	SubclassProgression   *CatalogSubclassProgression
+	ItemSummary           *CatalogItemSummary
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -240,6 +241,11 @@ type CatalogSubclassFeature struct {
 	Slug            string
 	Name            string
 	DescriptionHTML string
+}
+
+type CatalogItemSummary struct {
+	DescriptionHTML string
+	Cost            string
 }
 
 type CatalogDetailField struct {

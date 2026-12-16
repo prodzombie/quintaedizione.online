@@ -581,6 +581,30 @@ func TestR22ProficiencyScopeAndCategoryMembersLeadRelatedFacts(t *testing.T) {
 	}
 }
 
+func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
+	cases := []struct {
+		kind, slug, name, purpose, cost string
+		fields                          map[string]any
+	}{
+		{"equipment", "acid", "Acido", "Corrode una serratura.", "25 mo", map[string]any{"description": "Corrode una serratura.", "cost": map[string]any{"quantity": 25, "unit": "mo"}, "weight": "0,5 kg", "properties": []any{"Acido"}}},
+		{"poisons", "assassin-blood", "Sangue dell'assassino", "Indebolisce chi lo ingerisce.", "150 mo", map[string]any{"description": "Indebolisce chi lo ingerisce.", "cost": map[string]any{"quantity": 150, "unit": "mo"}, "notes": "Uso raro."}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true, Fields: tc.fields}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, tc.cost)
+			if purpose < 0 || cost < 0 || purpose >= cost {
+				t.Fatalf("purpose and price are not shown together before secondary fields: %s", article)
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
