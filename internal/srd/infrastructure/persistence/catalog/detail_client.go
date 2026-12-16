@@ -16,7 +16,7 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
+	magicitemsv1 "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/proficiencies/v1"
@@ -45,7 +45,6 @@ var detailMethods = map[string]struct {
 	"equipment":      {"equipment.v1.EquipmentService", "GetEquipment", "equipment.v1.GetEquipmentRequest", "equipment.v1.GetEquipmentResponse", "equipment"},
 	"feats":          {"feats.v1.FeatsService", "GetFeat", "feats.v1.GetFeatRequest", "feats.v1.GetFeatResponse", "feat"},
 	"languages":      {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
-	"magic-items":    {"magicitems.v1.MagicItemsService", "GetMagicItem", "magicitems.v1.GetMagicItemRequest", "magicitems.v1.GetMagicItemResponse", "magicItem"},
 	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
 	"poisons":        {"poisons.v1.PoisonsService", "GetPoison", "poisons.v1.GetPoisonRequest", "poisons.v1.GetPoisonResponse", "poison"},
 	"proficiencies":  {"proficiencies.v1.ProficienciesService", "GetProficiency", "proficiencies.v1.GetProficiencyRequest", "proficiencies.v1.GetProficiencyResponse", "proficiency"},
@@ -139,6 +138,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "spells":
 		response, err := spellsv1.NewSpellsServiceClient(c.connection).GetSpell(ctx, &spellsv1.GetSpellRequest{Slug: slug})
 		return response.GetSpell(), err
+	case "magic-items":
+		response, err := magicitemsv1.NewMagicItemsServiceClient(c.connection).GetMagicItem(ctx, &magicitemsv1.GetMagicItemRequest{Slug: slug})
+		return response.GetMagicItem(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}

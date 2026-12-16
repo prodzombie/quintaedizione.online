@@ -2,14 +2,18 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"net"
+	"reflect"
 	"testing"
 
 	catalogv1 "github.com/prodzombie/quintaedizione.api/api/proto/catalog/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -226,5 +230,51 @@ func TestCompleteSpellPreservesCastingAndParagraphs(t *testing.T) {
 		len(description) != 2 || description[1] != "Secondo paragrafo." ||
 		len(higher) != 1 || higher[0] != "Un dado aggiuntivo." {
 		t.Fatalf("complete spell = %+v", detail)
+	}
+}
+
+func TestCompleteCatalogResources(t *testing.T) {
+	for _, tc := range []struct {
+		kind, method, field, entity string
+	}{
+		{"magic-items", "/magicitems.v1.MagicItemsService/GetMagicItem", "magicItem", `{"slug":"adamantine-armor","name":"Armatura adamantina","rarity":{"name":"Non comune"},"description":["Primo.","Secondo."]}`},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			var want map[string]any
+			if err := json.Unmarshal([]byte(tc.entity), &want); err != nil {
+				t.Fatal(err)
+			}
+			slug := want["slug"].(string)
+			var parent string
+			if tc.kind == "subclasses" {
+				parent = want["class"].(map[string]any)["slug"].(string)
+			}
+			calls := 0
+			intercept := func(ctx context.Context, method string, req, reply any, _ *grpc.ClientConn, _ grpc.UnaryInvoker, _ ...grpc.CallOption) error {
+				calls++
+				md, _ := metadata.FromOutgoingContext(ctx)
+				if method != tc.method || req.(interface{ GetSlug() string }).GetSlug() != slug ||
+					!reflect.DeepEqual(md.Get("accept-language"), []string{"it"}) || !reflect.DeepEqual(md.Get("x-api-key"), []string{"fixture-key"}) {
+					t.Fatalf("unexpected call %s %v, metadata %v", method, req, md)
+				}
+				if parent != "" && req.(interface{ GetClassSlug() string }).GetClassSlug() != parent {
+					t.Fatalf("wrong subclass parent in %v", req)
+				}
+				return protojson.Unmarshal([]byte(`{"`+tc.field+`":`+tc.entity+`}`), reply.(proto.Message))
+			}
+			conn, err := grpc.NewClient("passthrough:///fixture", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(intercept))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			client := SearchClient{connection: conn, apiKey: "fixture-key"}
+			got, err := client.GetDetail(t.Context(), tc.kind, slug, parent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 || !got.Complete || got.Name != want["name"] || got.Slug != slug || got.ResourceType != tc.kind || !reflect.DeepEqual(got.Fields, want) {
+				t.Fatalf("%d calls, detail = %+v, want %s", calls, got, tc.entity)
+			}
+		})
 	}
 }
