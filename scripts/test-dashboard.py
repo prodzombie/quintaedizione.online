@@ -132,6 +132,21 @@ class Dashboard(unittest.TestCase):
         self.ready()
         self.assertEqual(requests, ["edition=5e", "edition=5e", "edition=5.5e"])
 
+    def test_H07_partial_fallback(self):
+        held, lookups = [], []
+        self.page.route("**/dashboard/names?*", lambda route: held.append(route))
+
+        def legacy(route):
+            lookups.append(route.request.url)
+            route.fulfill(json=[{"resource_type": "spells", "slug": "fireball", "name": "Palla di fuoco"}])
+
+        self.page.route("**/catalog-search?*", legacy)
+        self.home("?edition=5e")
+        self.query.fill("pal")
+        expect(self.page.locator("#landing-search-results a")).to_be_visible()
+        expect(self.page.get_by_text("Risultati parziali")).to_be_visible()
+        self.assertEqual(lookups, [self.base + "/catalog-search?q=pal&edition=5e"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

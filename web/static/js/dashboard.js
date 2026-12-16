@@ -4,9 +4,17 @@
 
     const desk = document.querySelector('.desk');
     const edition = document.querySelector('#landing-search-edition');
+    const query = document.querySelector('#landing-search-query');
+    const partial = document.querySelector('#desk-partial');
     const count = document.querySelector('#desk-count');
     let names = [];
     let listRequest;
+
+    function showFallback() {
+        partial.hidden = desk.dataset.ready === 'true' || Array.from(query.value.trim()).length < 3;
+    }
+
+    query.addEventListener('input', showFallback);
 
     async function loadNames() {
         listRequest?.abort();
@@ -14,6 +22,7 @@
         names = [];
         desk.dataset.ready = 'false';
         count.textContent = 'Caricamento…';
+        showFallback();
         try {
             const response = await fetch('/dashboard/names?edition=' + edition.value,
                 { signal: request.signal });
@@ -23,6 +32,7 @@
             names = data.items;
             count.textContent = names.length === 1 ? '1 voce' : names.length + ' voci';
             desk.dataset.ready = 'true';
+            showFallback();
         } catch {
             if (request.signal.aborted) return;
             count.textContent = 'Indice non disponibile';
