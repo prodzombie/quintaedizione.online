@@ -1127,6 +1127,20 @@ class Dashboard(unittest.TestCase):
         expect(other.get_by_role("article")).to_have_count(0)
         expect(other.locator(".desk-drawer summary")).to_contain_text("Cassetto (0)")
 
+    def test_W10_local_storage_has_only_identity_title_and_locator(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        self.query.fill("una ricerca privata")
+        saved = self.page.evaluate("""() => Object.fromEntries(Object.keys(localStorage)
+            .filter(key => key.startsWith('desk.')).map(key => [key, localStorage.getItem(key)]))""")
+        self.assertEqual(set(saved), {"desk.edition", "desk.workspace"})
+        self.assertEqual(saved["desk.edition"], "5.5e")
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('desk.workspace'))"), {
+            "version": 1, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
+                                    "title": "Goblin guerriero", "at": "bonus/1"}], "drawer": []})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
