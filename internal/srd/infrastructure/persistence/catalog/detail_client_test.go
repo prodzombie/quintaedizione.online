@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"encoding/json"
 	"net"
 	"testing"
 
@@ -18,6 +17,7 @@ type spellDetailServer struct {
 	spellsv1.UnimplementedSpellsServiceServer
 	slug     string
 	language string
+	complete bool
 }
 
 type typedMonsterServer struct {
@@ -153,20 +153,26 @@ func (s *spellDetailServer) GetSpell(ctx context.Context, req *spellsv1.GetSpell
 	if md, ok := metadata.FromIncomingContext(ctx); ok {
 		s.language = md.Get("accept-language")[0]
 	}
-	return &spellsv1.GetSpellResponse{Spell: &spellsv1.Spell{
+	spell := &spellsv1.Spell{
 		Slug:      req.GetSlug(),
 		Name:      "Palla di fuoco",
 		Targeting: &spellsv1.Targeting{Range: proto.String("45 m")},
 		School:    &catalogv1.Reference{Slug: "evocation", Name: "Invocazione"},
-	}}, nil
+	}
+	if s.complete {
+		spell.Casting = &spellsv1.Casting{Time: proto.String("1 azione"), Ritual: proto.Bool(false)}
+		spell.Description = []string{"Primo paragrafo.", "Secondo paragrafo."}
+		spell.HigherLevel = []string{"Un dado aggiuntivo."}
+	}
+	return &spellsv1.GetSpellResponse{Spell: spell}, nil
 }
 
-func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
+func spellFixture(t *testing.T, server *spellDetailServer) Detail {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &spellDetailServer{}
 	grpcServer := grpc.NewServer()
 	spellsv1.RegisterSpellsServiceServer(grpcServer, server)
 	go grpcServer.Serve(listener)
@@ -182,6 +188,12 @@ func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return detail
+}
+
+func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
+	server := &spellDetailServer{}
+	detail := spellFixture(t, server)
 	if server.slug != "fireball" || server.language != "it" {
 		t.Fatalf("server received slug=%q language=%q", server.slug, server.language)
 	}
@@ -205,21 +217,14 @@ func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
 	}
 }
 
-func TestDetailFromEnvelopeKeepsNonMonsterResponsePartial(t *testing.T) {
-	var envelope map[string]any
-	encoded := []byte(`{"spell":{"slug":"fireball","name":"Palla di fuoco","range":"45 m"},"fullDetail":{"slug":"fireball","name":"Palla di fuoco","descriptionParagraphs":["Primo paragrafo","Secondo paragrafo"],"components":{"verbal":false,"material":true},"level":0}}`)
-	if err := json.Unmarshal(encoded, &envelope); err != nil {
-		t.Fatal(err)
-	}
-
-	detail, err := detailFromEnvelope("spells", "spell", envelope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if detail.Complete {
-		t.Fatal("non-monster response was marked complete from fullDetail")
-	}
-	if len(detail.Fields) != 3 || detail.Fields["range"] != "45 m" {
-		t.Fatalf("partial entity was not preserved: %#v", detail.Fields)
+func TestCompleteSpellPreservesCastingAndParagraphs(t *testing.T) {
+	detail := spellFixture(t, &spellDetailServer{complete: true})
+	casting, _ := detail.Fields["casting"].(map[string]any)
+	description, _ := detail.Fields["description"].([]any)
+	higher, _ := detail.Fields["higherLevel"].([]any)
+	if !detail.Complete || casting["time"] != "1 azione" || casting["ritual"] != false ||
+		len(description) != 2 || description[1] != "Secondo paragrafo." ||
+		len(higher) != 1 || higher[0] != "Un dado aggiuntivo." {
+		t.Fatalf("complete spell = %+v", detail)
 	}
 }

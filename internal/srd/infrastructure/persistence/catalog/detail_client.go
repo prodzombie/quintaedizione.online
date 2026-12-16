@@ -21,9 +21,10 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/proficiencies/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/rules/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
+	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
@@ -51,9 +52,9 @@ var detailMethods = map[string]struct {
 	"races":          {"ancestry.v1.AncestryService", "GetRace", "ancestry.v1.GetRaceRequest", "ancestry.v1.GetRaceResponse", "race"},
 	"rules":          {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 	"skills":         {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
-	"spells":         {"spells.v1.SpellsService", "GetSpell", "spells.v1.GetSpellRequest", "spells.v1.GetSpellResponse", "spell"},
-	"species":        {"ancestry.v1.AncestryService", "GetSpecies", "ancestry.v1.GetSpeciesRequest", "ancestry.v1.GetSpeciesResponse", "species"},
-	"subclasses":     {"classes.v1.ClassesService", "GetSubclass", "classes.v1.GetSubclassRequest", "classes.v1.GetSubclassResponse", "subclass"},
+
+	"species":    {"ancestry.v1.AncestryService", "GetSpecies", "ancestry.v1.GetSpeciesRequest", "ancestry.v1.GetSpeciesResponse", "species"},
+	"subclasses": {"classes.v1.ClassesService", "GetSubclass", "classes.v1.GetSubclassRequest", "classes.v1.GetSubclassResponse", "subclass"},
 }
 
 type Detail struct {
@@ -99,10 +100,52 @@ func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classS
 		}
 		return Detail{ResourceType: resourceType, Slug: resource.Slug, Name: resource.Name, Monster: resource, Complete: resource.HasCombatStats}, nil
 	}
-	method, ok := detailMethods[resourceType]
-	if !ok {
-		return Detail{}, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
+	if _, ok := detailMethods[resourceType]; ok {
+		return c.partialDetail(ctx, resourceType, slug, classSlug)
 	}
+	resource, err := c.catalogResource(metadataForCatalog(ctx, c.apiKey), resourceType, slug, classSlug)
+	if err != nil {
+		return Detail{}, err
+	}
+	if resource.GetSlug() == "" || resource.GetSlug() != slug {
+		return Detail{}, errors.New("catalog detail identity does not match request")
+	}
+	encoded, err := protojson.Marshal(resource)
+	if err != nil {
+		return Detail{}, err
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		return Detail{}, err
+	}
+	complete := resource.GetName() != "" && len(fields) > 2
+	if spell, ok := resource.(*spellsv1.Spell); ok {
+		complete = complete && len(spell.GetDescription()) > 0
+	}
+	return Detail{ResourceType: resourceType, Slug: slug, Name: resource.GetName(), Fields: fields, Complete: complete}, nil
+}
+
+type catalogResource interface {
+	proto.Message
+	GetSlug() string
+	GetName() string
+}
+
+func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, classSlug string) (catalogResource, error) {
+	if classSlug != "" && resourceType != "subclasses" {
+		return nil, errors.New("catalog detail request does not accept a class slug")
+	}
+	switch resourceType {
+	case "spells":
+		response, err := spellsv1.NewSpellsServiceClient(c.connection).GetSpell(ctx, &spellsv1.GetSpellRequest{Slug: slug})
+		return response.GetSpell(), err
+	default:
+		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
+	}
+}
+
+func (c *SearchClient) partialDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
+	method := detailMethods[resourceType]
 	requestType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName(method.request))
 	if err != nil {
 		return Detail{}, err
