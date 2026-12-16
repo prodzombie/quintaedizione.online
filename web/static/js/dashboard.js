@@ -55,6 +55,19 @@
         }
     });
 
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || !event.shiftKey || event.isComposing ||
+            event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.target === query) {
+            event.preventDefault();
+            results.querySelector('.desk-pin')?.click();
+            return;
+        }
+        if (!inspection || (inspection.trigger !== event.target && !inspection.panel.contains(event.target))) return;
+        event.preventDefault();
+        pin(inspection.hit.item, edition.value, inspection.passage);
+    });
+
     function leavePreview() {
         clearTimeout(leaveTimer);
         leaveTimer = setTimeout(() => {
@@ -132,6 +145,7 @@
         save.type = 'button';
         save.textContent = 'Fissa';
         save.className = 'desk-pin';
+        save.setAttribute('aria-keyshortcuts', 'Shift+Enter');
         save.addEventListener('click', () => pin(item, edition.value, layer.passage));
         panel.append(caption, close, title, facts, body, save, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));

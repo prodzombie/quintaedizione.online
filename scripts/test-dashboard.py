@@ -691,6 +691,26 @@ class Dashboard(unittest.TestCase):
         expect(card).to_contain_text("Il goblin effettua l'azione di Disimpegno o Nascondersi.")
         expect(self.page.get_by_role("region", name="Anteprima di Goblin guerriero")).to_have_count(0)
 
+    def test_C03_shortcut_pins_current_reference(self):
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
+        self.lookup(*({"name": name, "kind": "Voce", "href": "/srd/glossario/5.5e/" + slug}
+                      for name, slug in (("Prono", "prono"), ("Prova", "prova"), ("Vantaggio", "vantaggio"))))
+        self.query.fill("pr")
+        self.query.press("Shift+Enter")
+        expect(self.page.get_by_role("article", name="Prono")).to_be_focused()
+        self.query.focus()
+        self.query.press("ArrowDown")
+        self.page.keyboard.press("ArrowDown")
+        self.page.keyboard.press("Shift+Enter")
+        expect(self.page.get_by_role("article", name="Prova")).to_be_focused()
+        self.query.fill("va")
+        self.query.press("ArrowDown")
+        self.page.keyboard.press("Tab")
+        expect(self.page.get_by_role("button", name="Chiudi anteprima")).to_be_focused()
+        self.page.keyboard.press("Shift+Enter")
+        expect(self.page.get_by_role("article", name="Vantaggio")).to_be_focused()
+        expect(self.page.get_by_role("article")).to_have_count(3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

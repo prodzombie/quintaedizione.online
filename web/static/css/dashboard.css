@@ -218,3 +218,5 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card .desk-excerpt { display: block; font-size: 1rem; margin-top: 12px; }
 .desk-card .desk-excerpt b { font-size: .9rem; color: var(--desk-muted); margin-bottom: 4px; }
 .desk-preview .desk-pin { justify-self: start; margin: 0; }
+.desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
+@media (hover: none) { .desk-hints { display: none; } }
