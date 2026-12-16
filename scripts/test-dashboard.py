@@ -1206,6 +1206,24 @@ class Dashboard(unittest.TestCase):
         expect(self.drawer().locator("summary")).to_be_in_viewport()
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
+    def test_M03_resize_does_not_destroy_reading_offsets(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        first, second = self.pin_names("Prono", "Vantaggio")
+        for card, offset in ((first, 410), (second, 725)):
+            card.get_by_role("button", name="Espandi").click()
+            expect(card.locator("[data-passage]")).to_be_in_viewport()
+            card.locator(".desk-card-reading").evaluate("(el, y) => el.scrollTop = y", offset)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        switcher = self.page.get_by_role("group", name="Cambia scheda")
+        switcher.get_by_role("button", name="Scheda precedente").click()
+        expect(first).to_be_in_viewport(ratio=0.99)
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        expect(switcher).to_be_hidden()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Vantaggio"])
+        for card, offset in ((first, 410), (second, 725)):
+            expect(card).to_be_in_viewport(ratio=0.99)
+            self.assertEqual(card.locator(".desk-card-reading").evaluate("el => el.scrollTop"), offset)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
