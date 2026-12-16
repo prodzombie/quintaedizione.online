@@ -357,6 +357,32 @@ func TestR14HeadingOnlyRuleOpensWithChildSections(t *testing.T) {
 	}
 }
 
+func TestR15AbilityAndSkillExposeTheirRelationshipLinks(t *testing.T) {
+	cases := []struct {
+		kind, slug string
+		fields     map[string]any
+		links      []string
+	}{
+		{"ability-scores", "strength", map[string]any{"abbreviation": "FOR", "skills": []any{map[string]any{"slug": "athletics", "name": "Atletica"}}}, []string{`href="/catalog/skills/5e/athletics"`, "Atletica"}},
+		{"skills", "acrobatics", map[string]any{"abilityScore": map[string]any{"slug": "dexterity", "name": "Destrezza"}}, []string{`href="/catalog/ability-scores/5e/dexterity"`, "Destrezza"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: "Forza", Complete: true, Fields: tc.fields}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			for _, expected := range tc.links {
+				if !strings.Contains(article, expected) {
+					t.Errorf("relationship target %q missing: %s", expected, article)
+				}
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
