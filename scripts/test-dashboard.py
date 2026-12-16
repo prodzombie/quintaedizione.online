@@ -293,6 +293,22 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_have_value("palla")
         expect(self.page.locator("#landing-search-results a")).to_have_attribute("href", "/catalog/spells/5e/fireball")
 
+    def test_N13_late_fallback(self):
+        names, partial = [], []
+        self.page.route("**/dashboard/names?*", lambda route: names.append(route))
+        self.page.route("**/catalog-search?*", lambda route: partial.append(route))
+        self.home()
+        with self.page.expect_request("**/catalog-search?*"):
+            self.query.fill("palla")
+        expect(self.page.get_by_text("Risultati parziali")).to_be_visible()
+        names[0].fulfill(json={"revision": "r1", "items": [
+            {"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"}
+        ]})
+        self.ready()
+        partial[0].fulfill(json=[{"name": "Stale", "resource_type": "spells", "slug": "stale"}])
+        expect(self.page.locator("#landing-search-results a")).to_contain_text("Palla di fuoco")
+        expect(self.page.get_by_text("Risultati parziali")).to_be_hidden()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
