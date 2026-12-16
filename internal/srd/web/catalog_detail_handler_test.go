@@ -283,7 +283,7 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 func TestR12ReactionKeepsItsTriggerAndExceptionsTogether(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "fixture", Name: "Mostro", Complete: true,
 		Fields: map[string]any{"reactions": []any{map[string]any{
-			"name": "Parata",
+			"name":        "Parata",
 			"description": []any{"Quando viene colpito da un attacco, **riduce** i danni.", "Se l'attaccante è invisibile, la reazione non ha effetto."},
 		}}}}}
 	mux := http.NewServeMux()
@@ -301,6 +301,37 @@ func TestR12ReactionKeepsItsTriggerAndExceptionsTogether(t *testing.T) {
 		if !strings.Contains(entry, expected) {
 			t.Errorf("reaction trigger or exception missing from same entry: %q in %s", expected, entry)
 		}
+	}
+}
+
+func TestR13ConditionAndRuleEffectsPrecedeReferences(t *testing.T) {
+	for _, tc := range []struct {
+		kind, slug, name string
+	}{
+		{"conditions", "prone", "Prono"},
+		{"rules", "combat", "Combattimento"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true,
+				Fields: map[string]any{
+					"description": []any{"Una creatura Prona ha velocità 0.", "Gli attacchi contro di essa hanno vantaggio.", "Termina all'inizio del suo turno."},
+					"parent":      map[string]any{"slug": "movement", "name": "Movimento"},
+				}}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			ordered := []string{"Una creatura Prona ha velocità 0.", "Gli attacchi contro di essa hanno vantaggio.", "Termina all'inizio del suo turno.", "Movimento"}
+			last := -1
+			for _, part := range ordered {
+				index := strings.Index(article, part)
+				if index <= last {
+					t.Fatalf("%s content %q missing or out of order: %s", tc.kind, part, article)
+				}
+				last = index
+			}
+		})
 	}
 }
 
