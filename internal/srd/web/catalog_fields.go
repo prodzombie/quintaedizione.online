@@ -169,7 +169,12 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	switch v := value.(type) {
 	case map[string]any:
 		if choose, hasCount := v["choose"]; hasCount {
-			if options, ok := v["from"].([]any); ok {
+			from := v["from"]
+			options, ok := from.([]any)
+			if source, sourceOK := from.(map[string]any); sourceOK {
+				options, ok = source["options"].([]any)
+			}
+			if ok {
 				field.Value = "Scegli " + fmt.Sprint(choose)
 				for _, option := range options {
 					field.Items = append(field.Items, d.value("", option))

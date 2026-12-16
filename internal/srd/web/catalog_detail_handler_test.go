@@ -103,7 +103,12 @@ func TestR03ComparisonTableRendersColumnAndRowHeaders(t *testing.T) {
 
 func TestR04ChoiceShowsRequiredCountAndAlternatives(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "feats", Slug: "fixture", Name: "Talento", Complete: true,
-		Fields: map[string]any{"choice": map[string]any{"choose": 2, "from": []any{"A", "B", "C", "D"}}}}}
+		Fields: map[string]any{"choice": map[string]any{"choose": 2, "from": map[string]any{"options": []any{
+			map[string]any{"name": "Opzione A", "description": "Beneficio A"},
+			map[string]any{"name": "Opzione B", "description": "Beneficio B"},
+			map[string]any{"name": "Opzione C", "description": "Beneficio C"},
+			map[string]any{"name": "Opzione D", "description": "Beneficio D"},
+		}}}}}}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
 	response := httptest.NewRecorder()
@@ -113,8 +118,8 @@ func TestR04ChoiceShowsRequiredCountAndAlternatives(t *testing.T) {
 		t.Fatalf("choice count not rendered: %s", body)
 	}
 	last := -1
-	for _, option := range []string{"A", "B", "C", "D"} {
-		index := strings.Index(body, "<li><span>"+option+"</span></li>")
+	for _, option := range []string{"Opzione A", "Opzione B", "Opzione C", "Opzione D"} {
+		index := strings.Index(body, "<span>"+option+"</span>")
 		if index <= last {
 			t.Fatalf("choice alternatives missing or reordered: %s", body)
 		}
