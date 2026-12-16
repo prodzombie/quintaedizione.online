@@ -154,3 +154,23 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-search:focus-within kbd { visibility: hidden; }
 @media (hover: none) { .desk-page kbd { display: none; } }
 .desk-result { scroll-margin-block: 4px 58px; }
+.desk-preview {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(390px, calc(100vw - 16px));
+  max-height: 53dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--shadow-lg);
+  overflow-wrap: anywhere;
+}
+.desk .desk-preview h2 { padding: 0; font-size: 1.25rem; }
+.desk-preview small { color: var(--desk-accent); font-weight: 600; }
+.desk-preview-text { white-space: pre-line; line-height: 1.5; }
+.desk-preview > a { color: var(--desk-accent); width: fit-content; text-decoration: underline; }

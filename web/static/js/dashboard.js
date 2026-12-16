@@ -14,6 +14,59 @@
     const results = document.querySelector('#landing-search-results');
     let pending;
 
+    let inspection;
+
+    function dismiss() {
+        if (!inspection) return;
+        const { trigger, panel, controller } = inspection;
+        controller.abort();
+        trigger.removeAttribute('aria-expanded');
+        panel.remove();
+        inspection = null;
+    }
+
+    async function inspect(trigger, hit) {
+        if (inspection?.trigger === trigger) return;
+        dismiss();
+        const { item } = hit;
+        const panel = document.createElement('section');
+        panel.className = 'desk-preview';
+        panel.setAttribute('aria-label', 'Anteprima di ' + item.name);
+        trigger.setAttribute('aria-expanded', 'true');
+        const controller = new AbortController();
+        inspection = { trigger, panel, hit, controller };
+
+        const caption = document.createElement('small');
+        caption.textContent = 'Anteprima';
+        const title = document.createElement('h2');
+        title.textContent = item.name;
+        const facts = document.createElement('div');
+        facts.textContent = item.facts || item.kind;
+        const body = document.createElement('div');
+        body.className = 'desk-preview-text';
+        const open = document.createElement('a');
+        open.textContent = 'Apri pagina';
+        open.href = item.href;
+        panel.append(caption, title, facts, body, open);
+        desk.append(panel);
+
+        const box = trigger.getBoundingClientRect();
+        panel.style.left = Math.max(8, Math.min(box.right + 8, innerWidth - panel.offsetWidth - 8)) + 'px';
+        panel.style.top = Math.max(8, Math.min(box.top, innerHeight * 0.45)) + 'px';
+
+        try {
+            const params = new URLSearchParams({ ref: item.href });
+            const response = await fetch('/dashboard/preview?' + params, { signal: controller.signal });
+            if (!response.ok) throw new Error('excerpt');
+            const passage = await response.json();
+            if (controller.signal.aborted) return;
+            inspection.passage = passage;
+            body.textContent = [passage.before, passage.match, passage.after].join('');
+        } catch {
+            if (!controller.signal.aborted) body.textContent = 'Anteprima non disponibile';
+        }
+    }
+
     function showPassage(link, passage) {
         const excerpt = document.createElement('span');
         excerpt.className = 'desk-excerpt';
@@ -51,6 +104,7 @@
         }
         if (passage) showPassage(link, passage);
         hit.link = link;
+        link.addEventListener('focus', () => inspect(link, hit));
         return link;
     }
 
@@ -214,6 +268,7 @@
     }
 
     function search() {
+        dismiss();
         pending?.abort();
         const text = query.value.trim();
         results.replaceChildren();
@@ -258,6 +313,7 @@
     query.removeAttribute('minlength');
     query.value = new URLSearchParams(location.search).get('q') || '';
     query.addEventListener('input', search);
+    query.addEventListener('focus', dismiss);
     query.form.addEventListener('submit', event => {
         event.preventDefault();
         results.querySelector('a')?.click();

@@ -500,6 +500,21 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Enter")
         expect(self.page).to_have_url(self.base + path)
 
+    def test_I06_preview_facts_then_definition(self):
+        requests = []
+        self.page.route("**/dashboard/preview?*", lambda r: requests.append(r))
+        self.page.route("**/dashboard/entry?*", lambda _: self.fail("Full entry requested on focus"))
+        self.lookup({"name": "Prono", "kind": "Condizione", "facts": "Movimento limitato",
+                     "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(preview).to_contain_text("Movimento limitato")
+        self.assertEqual(len(requests), 1)
+        requests[0].fulfill(json={"before": "Una creatura prona può strisciare.", "at": "p1"})
+        expect(preview).to_contain_text("Una creatura prona può strisciare.")
+        expect(preview.get_by_role("link", name="Apri pagina")).to_have_attribute("href", "/catalog/conditions/5.5e/prone")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
