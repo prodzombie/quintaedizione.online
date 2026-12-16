@@ -49,6 +49,27 @@ func TestCatalogDetailRouteRendersAvailableFieldsWithoutFullExports(t *testing.T
 	}
 }
 
+func TestR01ReaderAnswerPrecedesExportControls(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
+		Fields: map[string]any{"description": "Il fuoco si diffonde nell'area."},
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
+	body := html.UnescapeString(response.Body.String())
+	ordered := []string{`<p class="catalog-edition">Incantesimo · 5.5e</p>`, `<h1 id="item-title" class="item-title">Palla di fuoco</h1>`, "Il fuoco si diffonde nell'area.", `data-copy-catalog="markdown"`}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(body, part)
+		if index <= last {
+			t.Fatalf("reader content %q is missing or out of order in %s", part, body)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
