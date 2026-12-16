@@ -275,3 +275,27 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-page .desk-drawer button { background: transparent; padding: 6px; border: 0; font-weight: 600; color: var(--desk-accent); }
 .desk-page .desk-stash { white-space: nowrap; }
 #desk-unsaved { padding: 8px 18px; font-size: .875rem; color: var(--desk-accent); margin: 0; background: var(--color-bg); }
+.desk-inspect { display: none; }
+@media (max-width: 720px), (hover: none) {
+  .desk-hit .desk-result { grid-row: 1 / span 2; align-content: center; }
+  .desk-page .desk-hit .desk-pin { margin: 4px 8px 0; min-height: 42px; }
+  .desk-page .desk-inspect {
+    display: block;
+    margin: 0 8px 4px;
+    min-height: 42px;
+    padding: 0 4px;
+    font-weight: 600;
+    font-size: .82rem;
+    color: var(--desk-accent);
+    background: transparent;
+    border: 0;
+  }
+  .desk-preview {
+    inset: auto 8px 8px !important;
+    width: auto;
+    max-height: 72dvh;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .desk-preview .desk-preview-close { width: 44px; height: 44px; }
+  .desk-preview .desk-pin { min-height: 42px; }
+}

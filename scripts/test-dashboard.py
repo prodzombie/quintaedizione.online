@@ -1165,6 +1165,28 @@ class Dashboard(unittest.TestCase):
         self.drawer().locator("summary").click()
         expect(self.drawer().locator("li span")).to_have_text(["Attacco · 2024"])
 
+    def touch_page(self):
+        page = self.browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        self.addCleanup(page.close)
+        page.route("https://fonts.**", lambda r: r.abort())
+        self.page, self.query = page, page.locator("#landing-search-query")
+
+    def test_M01_touch_opens_a_sheet_without_navigation(self):
+        self.touch_page()
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una condizione."}))
+        self.lookup({"name": "Prono", "kind": "Glossario", "href": "/srd/glossario/5.5e/prono"})
+        self.query.fill("pr")
+        before = self.page.url
+        trigger = self.results.get_by_role("button", name="Anteprima di Prono")
+        trigger.tap()
+        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(sheet).to_contain_text("Una condizione.")
+        bounds = sheet.bounding_box()
+        self.assertAlmostEqual(bounds["y"] + bounds["height"], 844, delta=14)
+        sheet.get_by_role("button", name="Chiudi anteprima").tap()
+        expect(sheet).to_have_count(0)
+        self.assertEqual(self.page.url, before)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

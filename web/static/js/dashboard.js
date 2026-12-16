@@ -237,7 +237,13 @@
         save.textContent = 'Fissa';
         save.setAttribute('aria-label', 'Fissa ' + item.name);
         save.addEventListener('click', () => pin(item, edition.value, hit.passage));
-        row.append(link, save);
+        const preview = document.createElement('button');
+        preview.type = 'button';
+        preview.className = 'desk-inspect';
+        preview.textContent = 'Anteprima';
+        preview.setAttribute('aria-label', 'Anteprima di ' + item.name);
+        preview.addEventListener('click', () => inspect(preview, hit));
+        row.append(link, save, preview);
         return row;
     }
 
