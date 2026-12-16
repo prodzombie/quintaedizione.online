@@ -359,6 +359,26 @@ class Dashboard(unittest.TestCase):
         expect(link).to_have_count(1)
         self.assertTrue(original.evaluate("a => a === document.activeElement"))
 
+    def test_T04_only_current_passage_can_finish(self):
+        requests = []
+        self.page.route("**/dashboard/passages?*", lambda route: requests.append(route))
+        self.lookup({"name": "Goblin", "kind": "Mostro", "href": "/catalog/monsters/5.5e/goblin"})
+        for value in ("fuga", "prono", "fuga"):
+            with self.page.expect_request("**/dashboard/passages?*"):
+                self.query.fill(value)
+        expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_visible()
+        current = {"href": "/catalog/monsters/5.5e/goblin", "match": "Fuga", "at": "p"}
+        requests[2].fulfill(json={"items": [current]})
+        expect(self.results.locator("mark")).to_have_text("Fuga")
+        requests[1].fulfill(status=503)
+        requests[0].fulfill(json={"items": [{**current, "match": "Vecchia"}]})
+        expect(self.results.locator("mark")).to_have_text("Fuga")
+        with self.page.expect_request("**/dashboard/passages?*"):
+            self.query.fill("prono")
+        self.query.fill("")
+        requests[3].fulfill(status=503)
+        expect(self.results).to_be_empty()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
