@@ -529,6 +529,28 @@ func TestR20BackgroundAndFeatLeadWithEligibilityAndBenefits(t *testing.T) {
 	}
 }
 
+func TestR21AncestryPagesUseOnlyTheirEditionData(t *testing.T) {
+	readers := map[string]CatalogDetailReader{
+		"5e":   catalogDetailStub{detail: catalog.Detail{ResourceType: "races", Slug: "dwarf", Name: "Nano", Complete: true, Fields: map[string]any{"size": "Media 2014", "speed": map[string]any{"walk": "7,5 m"}, "traits": []any{"Resilienza nanica"}}}},
+		"5.5e": catalogDetailStub{detail: catalog.Detail{ResourceType: "species", Slug: "dragonborn", Name: "Dragonide", Complete: true, Fields: map[string]any{"size": "Media 2024", "speed": map[string]any{"walk": "9 m"}, "traits": []any{"Resistenza draconica"}}}},
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(readers, "5.5e"))
+	for _, tc := range []struct{ kind, edition, slug, has, lacks string }{
+		{"races", "5e", "dwarf", "Resilienza nanica", "Resistenza draconica"},
+		{"species", "5.5e", "dragonborn", "Resistenza draconica", "Resilienza nanica"},
+	} {
+		t.Run(tc.edition, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/"+tc.edition+"/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			if !strings.Contains(article, tc.has) || strings.Contains(article, tc.lacks) {
+				t.Fatalf("edition %s borrowed ancestry traits: %s", tc.edition, article)
+			}
+		})
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
