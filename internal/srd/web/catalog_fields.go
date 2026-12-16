@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
@@ -155,6 +156,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 			continue
 		}
 		field := d.value(referenceTypes[key], values[key])
+		if d.kind == "monsters" && key == "value" && values["proficiency"] != nil && field.Value != "0" && !strings.HasPrefix(field.Value, "-") {
+			field.Value = "+" + field.Value
+		}
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)

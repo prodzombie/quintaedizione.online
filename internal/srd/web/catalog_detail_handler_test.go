@@ -246,6 +246,29 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 	}
 }
 
+func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true,
+		Fields: map[string]any{
+			"actions":       []any{map[string]any{"name": "Scimitarra", "description": "Attacca con la scimitarra."}},
+			"bonusActions":  []any{map[string]any{"name": "Fuga agile", "description": "Disimpegno o Nascondersi."}},
+			"proficiencies": []any{map[string]any{"value": 6, "proficiency": map[string]any{"name": "Furtività"}}},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Azioni", "Scimitarra", "Azioni bonus", "Fuga agile", "Furtività", "+6"}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("monster action/skill ordering %q missing or out of order: %s", part, article)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
