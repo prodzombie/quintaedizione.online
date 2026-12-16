@@ -10,9 +10,11 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"golang.org/x/text/unicode/norm"
 )
 
 const dashboardPassagePageSize = 20
@@ -42,6 +44,8 @@ type passageLocator struct {
 
 type passageSection struct {
 	href, heading, id, text string
+	folded                  string
+	foldedToByte            []int
 }
 
 type passageEdition struct {
@@ -92,7 +96,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 					if section.ID == "" || section.Text == "" {
 						continue
 					}
-					entry.sections = append(entry.sections, passageSection{href: href, heading: section.Heading, id: section.ID, text: section.Text})
+					entry.sections = append(entry.sections, newPassageSection(href, section.Heading, section.ID, section.Text))
 				}
 			}
 		}
@@ -108,7 +112,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				entry.revision += "|" + revision
 			}
 			for _, section := range sections {
-				entry.sections = append(entry.sections, passageSection{href: section.Href, heading: section.Heading, id: section.ID, text: section.Text})
+				entry.sections = append(entry.sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
 			}
 		}
 		sort.Slice(entry.sections, func(i, j int) bool {
@@ -125,17 +129,19 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		return DashboardPassagesResponse{}, fmt.Errorf("unsupported continuation token")
 	}
 	matches := make([]DashboardPassageItem, 0)
-	needle := strings.ToLower(query)
+	needle := foldPassageText(query).text
 	for _, section := range sections {
-		searchText := strings.ToLower(section.text)
+		searchText := section.folded
 		from := 0
 		for from <= len(searchText)-len(needle) {
 			indexAt := strings.Index(searchText[from:], needle)
 			if indexAt < 0 {
 				break
 			}
-			start := from + indexAt
-			end := start + len(needle)
+			foldedStart := from + indexAt
+			foldedEnd := foldedStart + len(needle)
+			start := section.foldedToByte[foldedStart]
+			end := section.foldedToByte[foldedEnd]
 			if end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
 				from = start + 1
 				continue
@@ -158,13 +164,54 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
 				At: makePassageLocator(revision, section, start, end),
 			})
-			from = end
+			from = foldedEnd
 		}
 	}
 	if len(matches) > dashboardPassagePageSize {
 		matches = matches[:dashboardPassagePageSize]
 	}
 	return DashboardPassagesResponse{Items: matches, Next: ""}, nil
+}
+
+type foldedPassageText struct {
+	text       string
+	toOriginal []int
+}
+
+func foldPassageText(value string) foldedPassageText {
+	var folded strings.Builder
+	positions := []int{0}
+	for start, r := range value {
+		end := start + utf8.RuneLen(r)
+		if unicode.Is(unicode.Mn, r) {
+			positions[len(positions)-1] = end
+			continue
+		}
+		piece := strings.ToLower(norm.NFD.String(string(r)))
+		piece = strings.Map(func(r rune) rune {
+			if unicode.Is(unicode.Mn, r) {
+				return -1
+			}
+			return r
+		}, piece)
+		folded.WriteString(piece)
+		for i := 0; i < len(piece); i++ {
+			if i == len(piece)-1 {
+				positions = append(positions, end)
+			} else {
+				positions = append(positions, start)
+			}
+		}
+		if len(piece) == 0 {
+			positions[len(positions)-1] = end
+		}
+	}
+	return foldedPassageText{text: folded.String(), toOriginal: positions}
+}
+
+func newPassageSection(href, heading, id, text string) passageSection {
+	folded := foldPassageText(text)
+	return passageSection{href: href, heading: heading, id: id, text: text, folded: folded.text, foldedToByte: folded.toOriginal}
 }
 
 func (index *DashboardPassageIndex) edition(edition string) *passageEdition {

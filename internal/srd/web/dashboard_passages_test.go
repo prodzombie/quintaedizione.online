@@ -95,6 +95,23 @@ func TestP03NestedCoperturaPassageKeepsItsOwningRulePage(t *testing.T) {
 	}
 }
 
+func TestP04FoldedQueryReturnsOriginalAccentedCharacters(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "focus", Name: "Concentrazione", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Definizione", Text: "Il bersaglio subisce metà dei danni."}}}}}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("meta dei danni"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	var payload struct {
+		Items []DashboardPassageItem `json:"items"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Items) != 1 || payload.Items[0].Match != "metà dei danni" || !strings.Contains(payload.Items[0].Before+payload.Items[0].Match+payload.Items[0].After, "metà dei danni") {
+		t.Fatalf("folded match did not preserve original text: %#v", payload.Items)
+	}
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)
