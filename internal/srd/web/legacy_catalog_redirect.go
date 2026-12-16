@@ -58,7 +58,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			return
 		}
 		detail, err := detailReader.GetDetail(r.Context(), "monsters", match.Slug, "")
-		if err != nil || !detail.Complete || detail.Monster == nil {
+		if err != nil || !detail.Complete || detail.Slug != match.Slug || detail.ResourceType != match.ResourceType {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}

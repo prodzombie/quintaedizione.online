@@ -49,12 +49,6 @@ func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defau
 }
 
 func catalogDetailPageData(detail catalog.Detail, edition string) models.CatalogDetailData {
-	if detail.Monster != nil {
-		var resourceFields map[string]any
-		if err := json.Unmarshal(detail.Monster.RawJSON, &resourceFields); err == nil {
-			detail.Fields = resourceFields
-		}
-	}
 	name := detail.Name
 	if name == "" {
 		name = detail.Slug
@@ -95,14 +89,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
-		if detail.Monster != nil && len(detail.Monster.RawJSON) > 0 {
-			var encodedResource any
-			if err := json.Unmarshal(detail.Monster.RawJSON, &encodedResource); err == nil {
-				if encoded, err := json.MarshalIndent(encodedResource, "", "  "); err == nil {
-					data.JSON = string(encoded)
-				}
-			}
-		} else if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
+		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
 			data.JSON = string(encoded)
 		}
 	}

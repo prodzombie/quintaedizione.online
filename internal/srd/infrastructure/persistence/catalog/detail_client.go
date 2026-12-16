@@ -28,19 +28,18 @@ import (
 )
 
 type Detail struct {
-	ResourceType string           `json:"resource_type"`
-	Slug         string           `json:"slug"`
-	Name         string           `json:"name"`
-	Fields       map[string]any   `json:"fields"`
-	Monster      *MonsterResource `json:"monster,omitempty"`
-	Complete     bool             `json:"complete"`
+	ResourceType string         `json:"resource_type"`
+	Slug         string         `json:"slug"`
+	Name         string         `json:"name"`
+	Fields       map[string]any `json:"fields"`
+
+	Complete bool `json:"complete"`
 }
 
 type MonsterResource struct {
-	Slug string `json:"slug"`
-	Name string `json:"name"`
-	Size string `json:"size"`
-
+	Slug                  string              `json:"slug"`
+	Name                  string              `json:"name"`
+	Size                  string              `json:"size"`
 	Type                  string              `json:"type"`
 	ChallengeRating       float64             `json:"challengeRating"`
 	XP                    int64               `json:"xp"`
@@ -52,7 +51,6 @@ type MonsterResource struct {
 	DamageVulnerabilities []string            `json:"damageVulnerabilities"`
 	DamageImmunities      []string            `json:"damageImmunities"`
 	HasCombatStats        bool                `json:"-"`
-	RawJSON               json.RawMessage     `json:"-"`
 }
 
 type MonsterArmorClass struct {
@@ -63,13 +61,6 @@ type MonsterArmorClass struct {
 type MonsterSpeed = monstersv1.MonsterSpeed
 
 func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
-	if resourceType == "monsters" {
-		resource, err := c.GetMonster(ctx, slug)
-		if err != nil {
-			return Detail{}, err
-		}
-		return Detail{ResourceType: resourceType, Slug: resource.Slug, Name: resource.Name, Monster: resource, Complete: resource.HasCombatStats}, nil
-	}
 	resource, err := c.catalogResource(metadataForCatalog(ctx, c.apiKey), resourceType, slug, classSlug)
 	if err != nil {
 		return Detail{}, err
@@ -86,8 +77,15 @@ func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classS
 		return Detail{}, err
 	}
 	complete := resource.GetName() != "" && len(fields) > 2
-	if spell, ok := resource.(*spellsv1.Spell); ok {
-		complete = complete && len(spell.GetDescription()) > 0
+	switch entry := resource.(type) {
+	case *spellsv1.Spell:
+		complete = complete && len(entry.GetDescription()) > 0
+	case *monstersv1.Monster:
+		complete = complete && hasCombatStats(entry)
+		if complete {
+			// ProtoJSON omits default scalars, but a challenge rating of zero is meaningful.
+			fields["challengeRating"] = entry.GetChallengeRating()
+		}
 	}
 	return Detail{ResourceType: resourceType, Slug: slug, Name: resource.GetName(), Fields: fields, Complete: complete}, nil
 }
@@ -103,6 +101,8 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 		return nil, errors.New("catalog detail request does not accept a class slug")
 	}
 	switch resourceType {
+	case "monsters":
+		return c.monster(ctx, slug)
 	case "spells":
 		response, err := spellsv1.NewSpellsServiceClient(c.connection).GetSpell(ctx, &spellsv1.GetSpellRequest{Slug: slug})
 		return response.GetSpell(), err
@@ -165,19 +165,23 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	}
 }
 
-func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterResource, error) {
-	response, err := monstersv1.NewMonstersServiceClient(c.connection).GetMonster(
-		metadataForCatalog(ctx, c.apiKey),
-		&monstersv1.GetMonsterRequest{Slug: slug},
-	)
+func (c *SearchClient) monster(ctx context.Context, slug string) (*monstersv1.Monster, error) {
+	response, err := monstersv1.NewMonstersServiceClient(c.connection).GetMonster(ctx, &monstersv1.GetMonsterRequest{Slug: slug})
 	if err != nil {
 		return nil, err
 	}
-	if response.GetMonster() == nil {
-		return nil, errors.New("catalog monster response is empty")
+	if response.GetMonster() == nil || response.GetMonster().GetSlug() != slug {
+		return nil, errors.New("catalog monster identity does not match request")
 	}
-	resource := response.GetMonster()
-	encoded, err := protojson.Marshal(resource)
+	return response.GetMonster(), nil
+}
+
+func hasCombatStats(resource *monstersv1.Monster) bool {
+	return resource.GetType() != "" && resource.GetHitPoints().GetValue() > 0
+}
+
+func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterResource, error) {
+	resource, err := c.monster(metadataForCatalog(ctx, c.apiKey), slug)
 	if err != nil {
 		return nil, err
 	}
@@ -195,8 +199,7 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 		DamageResistances:     resource.GetDamageResistances(),
 		DamageVulnerabilities: resource.GetDamageVulnerabilities(),
 		DamageImmunities:      resource.GetDamageImmunities(),
-		HasCombatStats:        resource.GetType() != "" && hp.GetValue() > 0,
-		RawJSON:               encoded,
+		HasCombatStats:        hasCombatStats(resource),
 	}, nil
 }
 

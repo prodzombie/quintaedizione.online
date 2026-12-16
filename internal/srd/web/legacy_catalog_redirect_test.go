@@ -33,8 +33,8 @@ func TestLegacyCatalogKeepsPartialResourcesEmbeddedAndRedirectsCompleteMonster(t
 		"Specter":        {{ResourceType: "monsters", Slug: "specter-api", Name: "Specter"}},
 	}}
 	details := legacyCatalogDetailReader{
-		"ghoul-api":   {ResourceType: "monsters", Slug: "ghoul-api", Name: "Ghoul", Complete: true, Monster: &catalog.MonsterResource{Slug: "ghoul-api", Name: "Ghoul", HasCombatStats: true}},
-		"specter-api": {ResourceType: "monsters", Slug: "specter-api", Name: "Specter", Complete: false, Monster: &catalog.MonsterResource{Slug: "specter-api", Name: "Specter"}},
+		"ghoul-api":   {ResourceType: "monsters", Slug: "ghoul-api", Name: "Ghoul", Complete: true},
+		"specter-api": {ResourceType: "monsters", Slug: "specter-api", Name: "Specter", Complete: false},
 	}
 	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("legacy detail")) })
 	lookup := func(_ context.Context, _ string, _ string, slug string) (string, error) {

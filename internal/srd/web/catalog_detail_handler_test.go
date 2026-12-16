@@ -50,12 +50,13 @@ func TestCatalogDetailRouteRendersAvailableFieldsWithoutFullExports(t *testing.T
 }
 
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
-	resource := &catalog.MonsterResource{
-		Slug: "ghoul", Name: "Ghoul", Type: "undead", Size: "Media", ChallengeRating: 1,
-		XP: 200, HitPoints: 22, DamageResistances: []string{"necrotic"}, HasCombatStats: true,
-		RawJSON: json.RawMessage(`{"slug":"ghoul","name":"Ghoul","type":"undead","size":"Media","challengeRating":1,"xp":"200","hitPoints":22,"damageResistances":["necrotic"]}`),
-	}
-	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Monster: resource, Complete: true}}
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
+		Fields: map[string]any{
+			"slug": "ghoul", "name": "Ghoul", "type": "undead", "size": "Media", "challengeRating": 1,
+			"xp": "200", "hitPoints": map[string]any{"value": 22}, "damageResistances": []any{"necrotic"},
+		},
+	}}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
 	response := httptest.NewRecorder()
