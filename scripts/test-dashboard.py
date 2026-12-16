@@ -1284,6 +1284,17 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Escape")
         expect(card.locator("mark")).to_be_in_viewport()
 
+    def test_X04_ordinary_routes_never_request_the_dashboard(self):
+        requests = []
+        self.page.on("request", lambda r: requests.append(r.url) if "/dashboard/" in r.url or
+                     "/static/js/dashboard" in r.url else None)
+        for path in ("/srd/glossario", "/srd/glossario/5.5e/concentrazione", "/combattimenti",
+                     "/mappe", "/generatori"):
+            response = self.page.goto(self.base + path, wait_until="domcontentloaded", timeout=15000)
+            self.assertTrue(response.ok, (path, response.status))
+            expect(self.page.locator(".desk")).to_have_count(0)
+        self.assertEqual(requests, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
