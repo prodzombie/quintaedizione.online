@@ -750,6 +750,24 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(card.inner_text().count("Fuga agile"), 1)
         self.assertEqual(self.page.url, before)
 
+    def test_C06_expand_rule_owned_by_a_page(self):
+        ref = "/srd/regole/5.5e/combattimento"
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
+            {"href": ref, "match": "i gradi non sono cumulativi", "heading": "Copertura", "at": "copertura"},
+        ]}))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body=self.entry_html("Copertura")))
+        self.lookup({"name": "Combattimento", "kind": "Regola", "href": ref})
+        self.query.fill("i gradi non sono cumulativi")
+        self.results.get_by_role("button", name="Fissa Combattimento").click()
+        card = self.page.get_by_role("article", name="Combattimento")
+        with self.page.expect_request("**/dashboard/entry?*") as request:
+            card.get_by_role("button", name="Espandi").click()
+        self.assertIn("ref=%2Fsrd%2Fregole%2F5.5e%2Fcombattimento", request.value.url)
+        self.assertIn("at=copertura", request.value.url)
+        expect(card.locator("[data-passage]")).to_have_text("Copertura")
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
