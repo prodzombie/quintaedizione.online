@@ -45,7 +45,7 @@ type passageLocator struct {
 type passageSection struct {
 	href, heading, id, text string
 	folded                  string
-	foldedToByte            []int
+	foldedToByte            []uint32
 }
 
 type passageEdition struct {
@@ -71,7 +71,11 @@ func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded ...Em
 
 func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, after string) (DashboardPassagesResponse, error) {
 	query = strings.TrimSpace(query)
-	if utf8.RuneCountInString(query) < 3 {
+	if !utf8.ValidString(query) || utf8.RuneCountInString(query) < 3 {
+		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
+	}
+	needle := foldPassageText(query).text
+	if needle == "" {
 		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
 	}
 	if index.snapshots == nil && index.embedded == nil {
@@ -80,13 +84,15 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	entry := index.edition(edition)
 	entry.mu.Lock()
 	if entry.revision == "" {
+		revision := ""
+		var sections []passageSection
 		if index.snapshots != nil {
 			snapshot, err := index.snapshots.Read(ctx, edition)
 			if err != nil {
 				entry.mu.Unlock()
 				return DashboardPassagesResponse{}, err
 			}
-			entry.revision = snapshot.Revision
+			revision = snapshot.Revision
 			for _, document := range snapshot.Items {
 				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
 				if href == "" {
@@ -96,31 +102,37 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 					if section.ID == "" || section.Text == "" {
 						continue
 					}
-					entry.sections = append(entry.sections, newPassageSection(href, section.Heading, section.ID, section.Text))
+					sections = append(sections, newPassageSection(href, section.Heading, section.ID, section.Text))
 				}
 			}
 		}
 		if index.embedded != nil {
-			sections, revision, err := index.embedded.ListDashboardPassages(ctx, edition)
+			embeddedSections, embeddedRevision, err := index.embedded.ListDashboardPassages(ctx, edition)
 			if err != nil {
 				entry.mu.Unlock()
 				return DashboardPassagesResponse{}, err
 			}
-			if entry.revision == "" {
-				entry.revision = revision
+			if revision == "" {
+				revision = embeddedRevision
 			} else {
-				entry.revision += "|" + revision
+				revision += "|" + embeddedRevision
 			}
-			for _, section := range sections {
-				entry.sections = append(entry.sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
+			for _, section := range embeddedSections {
+				sections = append(sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
 			}
 		}
-		sort.Slice(entry.sections, func(i, j int) bool {
-			if entry.sections[i].href != entry.sections[j].href {
-				return entry.sections[i].href < entry.sections[j].href
+		if revision == "" {
+			entry.mu.Unlock()
+			return DashboardPassagesResponse{}, fmt.Errorf("catalog passage revision is missing")
+		}
+		sort.Slice(sections, func(i, j int) bool {
+			if sections[i].href != sections[j].href {
+				return sections[i].href < sections[j].href
 			}
-			return entry.sections[i].id < entry.sections[j].id
+			return sections[i].id < sections[j].id
 		})
+		entry.sections = sections
+		entry.revision = revision
 	}
 	sections := entry.sections
 	revision := entry.revision
@@ -128,8 +140,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if after != "" {
 		return DashboardPassagesResponse{}, fmt.Errorf("unsupported continuation token")
 	}
-	matches := make([]DashboardPassageItem, 0)
-	needle := foldPassageText(query).text
+		matches := make([]DashboardPassageItem, 0)
 	for _, section := range sections {
 		searchText := section.folded
 		from := 0
@@ -140,9 +151,9 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			}
 			foldedStart := from + indexAt
 			foldedEnd := foldedStart + len(needle)
-			start := section.foldedToByte[foldedStart]
-			end := section.foldedToByte[foldedEnd]
-			if end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
+			start := int(section.foldedToByte[foldedStart])
+			end := int(section.foldedToByte[foldedEnd])
+					if start >= len(section.text) || end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
 				from = start + 1
 				continue
 			}
@@ -174,36 +185,41 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 }
 
 type foldedPassageText struct {
-	text       string
-	toOriginal []int
+	text      string
+	toOriginal []uint32
 }
 
 func foldPassageText(value string) foldedPassageText {
 	var folded strings.Builder
-	positions := []int{0}
+	positions := []uint32{0}
 	for start, r := range value {
 		end := start + utf8.RuneLen(r)
 		if unicode.Is(unicode.Mn, r) {
-			positions[len(positions)-1] = end
+			positions[len(positions)-1] = uint32(end)
 			continue
 		}
-		piece := strings.ToLower(norm.NFD.String(string(r)))
-		piece = strings.Map(func(r rune) rune {
+		piece := ""
+		if r < utf8.RuneSelf {
+			piece = string(unicode.ToLower(r))
+		} else {
+			piece = strings.ToLower(norm.NFD.String(string(r)))
+			piece = strings.Map(func(r rune) rune {
 			if unicode.Is(unicode.Mn, r) {
 				return -1
 			}
 			return r
-		}, piece)
+			}, piece)
+		}
 		folded.WriteString(piece)
 		for i := 0; i < len(piece); i++ {
 			if i == len(piece)-1 {
-				positions = append(positions, end)
+				positions = append(positions, uint32(end))
 			} else {
-				positions = append(positions, start)
+				positions = append(positions, uint32(start))
 			}
 		}
 		if len(piece) == 0 {
-			positions[len(positions)-1] = end
+			positions[len(positions)-1] = uint32(end)
 		}
 	}
 	return foldedPassageText{text: folded.String(), toOriginal: positions}

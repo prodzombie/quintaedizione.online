@@ -129,6 +129,19 @@ func TestP05PassagePunctuationIsLiteral(t *testing.T) {
 	}
 }
 
+func TestP06ShortTrimmedQuerySkipsSnapshotReads(t *testing.T) {
+	reader := &countingNamesReader{}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
+	for _, query := range []string{"  éa  ", "́̀̂"} {
+		request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape(query), nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"items":[]`) || reader.calls != 0 {
+			t.Fatalf("query %q status=%d reads=%d body=%s", query, response.Code, reader.calls, response.Body)
+		}
+	}
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)
