@@ -588,6 +588,28 @@ class Dashboard(unittest.TestCase):
         expect(parent).to_have_count(0)
         expect(self.results.get_by_role("link")).to_be_focused()
 
+    def test_I11_aborted_excerpt_never_replaces_next_hit(self):
+        held = []
+
+        def excerpt(route):
+            if "prone" in route.request.url:
+                held.append(route)
+            else:
+                route.fulfill(json={"before": "Secondo testo", "at": "p2"})
+
+        self.page.route("**/dashboard/preview?*", excerpt)
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"},
+                    {"name": "Prontezza", "kind": "Talento", "href": "/catalog/feats/5.5e/alert"})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        self.page.keyboard.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prontezza")
+        expect(preview).to_contain_text("Secondo testo")
+        held[0].fulfill(json={"before": "Primo testo", "at": "p1"})
+        self.page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        expect(self.page.get_by_text("Primo testo")).to_have_count(0)
+        expect(preview).to_contain_text("Secondo testo")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
