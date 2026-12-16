@@ -449,6 +449,14 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.type("danno/")
         expect(self.query).to_have_value("danno/")
 
+    def test_I02_enter_opens_first_result(self):
+        path = "/catalog/spells/5.5e/fireball"
+        self.page.route(self.base + path, lambda route: route.fulfill(body="Palla di fuoco"))
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "alias": "Fireball", "href": path})
+        self.query.fill("fireball")
+        self.query.press("Enter")
+        expect(self.page).to_have_url(self.base + path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
