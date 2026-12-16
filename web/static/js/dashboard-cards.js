@@ -53,11 +53,16 @@ function dashboardCards(desk, dismiss, showPassage) {
         (neighbor || document.querySelector('#landing-search-query')).focus();
     }
 
+    function focusPin(card) {
+        card.focus({ preventScroll: true });
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
+
     function pin(item, edition, passage) {
         dismiss();
         const existing = pins.get(item.href);
         if (existing) {
-            existing.card.focus();
+            focusPin(existing.card);
             return;
         }
         const card = template.content.firstElementChild.cloneNode(true);
@@ -86,7 +91,7 @@ function dashboardCards(desk, dismiss, showPassage) {
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         pins.set(item.href, state);
         row.append(card);
-        card.focus();
+        focusPin(card);
     }
 
     return pin;

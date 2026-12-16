@@ -877,6 +877,21 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(self.query.bounding_box(), header)
         self.assertEqual(self.page.evaluate("document.scrollingElement.scrollTop"), 0)
 
+    def test_C13_third_pin_scrolls_only_the_row(self):
+        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
+        row = self.page.locator(".desk-cards")
+        expect(third).to_be_focused()
+        expect(third).to_be_in_viewport(ratio=0.99)
+        self.assertGreater(row.evaluate("el => el.scrollLeft"), 0)
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth && scrollX === 0"))
+        self.assertAlmostEqual(first.bounding_box()["width"], second.bounding_box()["width"], delta=1)
+        self.assertGreater(second.bounding_box()["width"], 420)
+        self.query.fill("pr")
+        self.query.press("Shift+Enter")
+        expect(first).to_be_focused()
+        expect(first).to_be_in_viewport(ratio=0.99)
+        self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
