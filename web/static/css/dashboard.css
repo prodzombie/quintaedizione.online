@@ -274,3 +274,4 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-drawer li span { flex: 1; overflow-wrap: anywhere; }
 .desk-page .desk-drawer button { background: transparent; padding: 6px; border: 0; font-weight: 600; color: var(--desk-accent); }
 .desk-page .desk-stash { white-space: nowrap; }
+#desk-unsaved { padding: 8px 18px; font-size: .875rem; color: var(--desk-accent); margin: 0; background: var(--color-bg); }

@@ -11,6 +11,10 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     const workspaceKey = 'desk.workspace';
     let restoring = false;
 
+    function storageWarning() {
+        desk.querySelector('#desk-unsaved').hidden = false;
+    }
+
     function savedReference({ item, edition, passage }) {
         return { href: item.href, title: item.name, edition, at: passage?.at };
     }
@@ -24,14 +28,17 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         };
         try {
             localStorage.setItem(workspaceKey, JSON.stringify(workspace));
-        } catch { /* usable until the tab closes */ }
+        } catch { storageWarning(); }
     }
 
     function restoreWorkspace() {
         let saved;
         try {
             saved = JSON.parse(localStorage.getItem(workspaceKey));
-        } catch { return; }
+        } catch {
+            storageWarning();
+            return;
+        }
         if (saved?.version !== 1 || !Array.isArray(saved.row) || !Array.isArray(saved.drawer)) return;
         restoring = true;
         function read(record) {

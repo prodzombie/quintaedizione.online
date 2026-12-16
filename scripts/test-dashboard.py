@@ -1141,6 +1141,16 @@ class Dashboard(unittest.TestCase):
             "version": 1, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
                                     "title": "Goblin guerriero", "at": "bonus/1"}], "drawer": []})
 
+    def test_W11_storage_blocked_does_not_prevent_pinning(self):
+        self.page.add_init_script("""Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+        });""")
+        card, = self.pin_names("Prono")
+        expect(card).to_be_focused()
+        expect(self.page.get_by_text("Le modifiche non verranno salvate", exact=False)).to_be_visible()
+        card.get_by_role("button", name="Metti da parte").click()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
