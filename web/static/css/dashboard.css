@@ -220,3 +220,17 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-preview .desk-pin { justify-self: start; margin: 0; }
 .desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
 @media (hover: none) { .desk-hints { display: none; } }
+.desk-cards { align-items: flex-start; }
+.desk-card { max-height: 100%; }
+.desk-page .desk-card-actions button {
+  font-size: .875rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  color: var(--color-text);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+}
+.desk-card-entry { padding: 16px 18px; }
+.desk-card-entry :is(p, ul, ol) { margin: 0 0 .85em; }
+.desk-card-entry [data-passage] { box-shadow: inset 3px 0 var(--desk-accent); padding-left: 12px; }

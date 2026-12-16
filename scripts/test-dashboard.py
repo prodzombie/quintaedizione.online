@@ -728,6 +728,28 @@ class Dashboard(unittest.TestCase):
         spell.click()
         expect(cards.first).to_be_focused()
 
+    def entry_html(self, passage="Fuga agile"):
+        return ("<h3>Caratteristiche</h3>" + "<p>Una caratteristica</p>" * 80
+                + f"<p data-passage>{passage}</p>" + "<p>Dettaglio completo</p>" * 80)
+
+    def test_C05_expand_at_action_without_duplicate_or_navigation(self):
+        requests = []
+        self.page.route("**/dashboard/entry?*", lambda r: requests.append(r))
+        card = self.goblin_passage()
+        before = self.page.url
+        self.assertEqual(len(requests), 0)
+        with self.page.expect_request("**/dashboard/entry?*"):
+            card.get_by_role("button", name="Espandi").click()
+        expect(card).to_contain_text("CA 15 · PF 10 · GS 1/4")
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        self.assertIn("at=bonus%2F1", requests[0].request.url)
+        requests[0].fulfill(content_type="text/html", body=self.entry_html())
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        expect(card).to_contain_text("Caratteristiche")
+        expect(card).to_contain_text("Dettaglio completo")
+        self.assertEqual(card.inner_text().count("Fuga agile"), 1)
+        self.assertEqual(self.page.url, before)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
