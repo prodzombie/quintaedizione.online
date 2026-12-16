@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 	domainsearch "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/search"
@@ -15,11 +16,15 @@ import (
 )
 
 type DashboardNameItem struct {
-	Href  string `json:"href"`
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	Alias string `json:"alias,omitempty"`
-	Facts string `json:"facts"`
+	Href         string `json:"href"`
+	Name         string `json:"name"`
+	Kind         string `json:"kind"`
+	Alias        string `json:"alias,omitempty"`
+	Facts        string `json:"facts"`
+	ResourceType string `json:"-"`
+	Slug         string `json:"-"`
+	ClassSlug    string `json:"-"`
+	Embedded     bool   `json:"-"`
 }
 
 type DashboardNamesResponse struct {
@@ -31,6 +36,113 @@ type EmbeddedNameReader interface {
 	ListDashboardNames(context.Context, string) ([]DashboardNameItem, string, error)
 }
 
+type dashboardEditionProjection struct {
+	mu    sync.Mutex
+	ready *DashboardNamesResponse
+}
+
+type DashboardNameIndex struct {
+	mu          sync.Mutex
+	projections map[string]*dashboardEditionProjection
+	snapshots   *catalog.SearchSnapshots
+	embedded    EmbeddedNameReader
+}
+
+func NewDashboardNameIndex(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader) *DashboardNameIndex {
+	return &DashboardNameIndex{projections: make(map[string]*dashboardEditionProjection), snapshots: snapshots, embedded: embedded}
+}
+
+func (index *DashboardNameIndex) Read(ctx context.Context, edition string) (DashboardNamesResponse, error) {
+	index.mu.Lock()
+	projection := index.projections[edition]
+	if projection == nil {
+		projection = &dashboardEditionProjection{}
+		index.projections[edition] = projection
+	}
+	index.mu.Unlock()
+	projection.mu.Lock()
+	defer projection.mu.Unlock()
+	if projection.ready != nil {
+		return cloneDashboardNames(*projection.ready), nil
+	}
+	response, err := index.build(ctx, edition)
+	if err != nil {
+		return DashboardNamesResponse{}, err
+	}
+	projection.ready = &response
+	return cloneDashboardNames(response), nil
+}
+
+func cloneDashboardNames(response DashboardNamesResponse) DashboardNamesResponse {
+	response.Items = append([]DashboardNameItem(nil), response.Items...)
+	return response
+}
+
+func (index *DashboardNameIndex) build(ctx context.Context, edition string) (DashboardNamesResponse, error) {
+	response := DashboardNamesResponse{Items: make([]DashboardNameItem, 0)}
+	catalogDocuments := make(map[string]catalog.SearchDocument)
+	if index.snapshots != nil {
+		snapshot, err := index.snapshots.Read(ctx, edition)
+		if err != nil {
+			return DashboardNamesResponse{}, err
+		}
+		response.Revision = snapshot.Revision
+		response.Items = make([]DashboardNameItem, 0, len(snapshot.Items))
+		for _, document := range snapshot.Items {
+			catalogDocuments[catalogDocumentKey(document.ResourceType, document.Slug, document.ClassSlug)] = document
+			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
+			kind := catalogResourceLabels[document.ResourceType]
+			if href == "" || kind == "" || strings.TrimSpace(document.Name) == "" {
+				continue
+			}
+			response.Items = append(response.Items, DashboardNameItem{
+				Href: href, Name: document.Name, Kind: kind, Alias: document.EnglishName, Facts: dashboardFacts(document), ResourceType: document.ResourceType, Slug: document.Slug, ClassSlug: document.ClassSlug,
+			})
+		}
+	}
+	if index.embedded != nil {
+		embeddedItems, embeddedRevision, err := index.embedded.ListDashboardNames(ctx, edition)
+		if err != nil {
+			return DashboardNamesResponse{}, err
+		}
+		for i := range embeddedItems {
+			embeddedItems[i].Embedded = true
+		}
+		response.Items = append(response.Items, embeddedItems...)
+		if response.Revision == "" {
+			response.Revision = embeddedRevision
+		} else {
+			response.Revision = fmt.Sprintf("%s|%s", response.Revision, embeddedRevision)
+		}
+	}
+	for i := range response.Items {
+		item := &response.Items[i]
+		if !item.Embedded {
+			continue
+		}
+		if document, ok := catalogDocuments[catalogDocumentKey(item.ResourceType, item.Slug, item.ClassSlug)]; ok && normalizeCatalogName(document.Name) == normalizeCatalogName(item.Name) {
+			item.Href = catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
+			item.Kind = catalogResourceLabels[document.ResourceType]
+		}
+	}
+	seen := make(map[string]struct{}, len(response.Items))
+	unique := response.Items[:0]
+	for _, item := range response.Items {
+		if _, ok := seen[item.Href]; ok {
+			continue
+		}
+		seen[item.Href] = struct{}{}
+		unique = append(unique, item)
+	}
+	response.Items = unique
+	sort.Slice(response.Items, func(i, j int) bool { return response.Items[i].Href < response.Items[j].Href })
+	return response, nil
+}
+
+func catalogDocumentKey(resourceType, slug, classSlug string) string {
+	return resourceType + "/" + slug + "/" + classSlug
+}
+
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) {
 	mux.Handle("GET /dashboard/names", DashboardNamesHandler(snapshots, embedded, defaultEdition))
 }
@@ -40,11 +152,16 @@ type EmbeddedSearchIndex interface {
 }
 
 type IndexedEmbeddedNames struct {
-	index EmbeddedSearchIndex
+	index           EmbeddedSearchIndex
+	monsterResolver MonsterSlugResolver
 }
 
-func NewIndexedEmbeddedNames(index EmbeddedSearchIndex) *IndexedEmbeddedNames {
-	return &IndexedEmbeddedNames{index: index}
+func NewIndexedEmbeddedNames(index EmbeddedSearchIndex, resolvers ...MonsterSlugResolver) *IndexedEmbeddedNames {
+	reader := &IndexedEmbeddedNames{index: index}
+	if len(resolvers) > 0 {
+		reader.monsterResolver = resolvers[0]
+	}
+	return reader
 }
 
 func (reader *IndexedEmbeddedNames) ListDashboardNames(ctx context.Context, edition string) ([]DashboardNameItem, string, error) {
@@ -68,10 +185,48 @@ func (reader *IndexedEmbeddedNames) ListDashboardNames(ctx context.Context, edit
 			if href == "" {
 				continue
 			}
-			result = append(result, DashboardNameItem{Href: href, Name: item.Title, Kind: embeddedKindLabel(collection.String())})
+			resourceType := embeddedResourceType(collection.String(), edition)
+			if collection == collections.Mostri && reader.monsterResolver != nil {
+				if canonical, found, err := reader.monsterResolver.CanonicalSlug(ctx, edition, slug); err == nil && found && canonical != "" {
+					slug = canonical
+					resourceType = "monsters"
+					href = catalogHref(edition, resourceType, slug, "")
+				}
+			}
+			result = append(result, DashboardNameItem{Href: href, Name: item.Title, Kind: embeddedKindLabel(collection.String()), ResourceType: resourceType, Slug: slug})
 		}
 	}
 	return result, "embedded-" + edition, nil
+}
+
+func embeddedResourceType(collection string, edition string) string {
+	switch collection {
+	case "incantesimi":
+		return "spells"
+	case "mostri":
+		return "monsters"
+	case "classi":
+		return "classes"
+	case "backgrounds":
+		return "backgrounds"
+	case "talenti":
+		return "feats"
+	case "equipaggiamenti":
+		return "equipment"
+	case "oggetti_magici":
+		return "magic-items"
+	case "specie":
+		if edition == "5e" {
+			return "races"
+		}
+		return "species"
+	case "glossario":
+		return "conditions"
+	case "regole":
+		return "rules"
+	default:
+		return ""
+	}
 }
 
 func embeddedKindLabel(collection string) string {
@@ -104,6 +259,7 @@ func embeddedKindLabel(collection string) string {
 }
 
 func DashboardNamesHandler(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) http.Handler {
+	index := NewDashboardNameIndex(snapshots, embedded)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {
@@ -113,36 +269,11 @@ func DashboardNamesHandler(snapshots *catalog.SearchSnapshots, embedded Embedded
 			http.Error(w, "catalog edition unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		if snapshots == nil {
-			http.Error(w, "catalog names unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		snapshot, err := snapshots.Read(r.Context(), edition)
+		response, err := index.Read(r.Context(), edition)
 		if err != nil {
 			http.Error(w, "catalog names unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		response := DashboardNamesResponse{Revision: snapshot.Revision, Items: make([]DashboardNameItem, 0, len(snapshot.Items))}
-		for _, document := range snapshot.Items {
-			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-			kind := catalogResourceLabels[document.ResourceType]
-			if href == "" || kind == "" || strings.TrimSpace(document.Name) == "" {
-				continue
-			}
-			response.Items = append(response.Items, DashboardNameItem{
-				Href: href, Name: document.Name, Kind: kind, Alias: document.EnglishName, Facts: dashboardFacts(document),
-			})
-		}
-		if embedded != nil {
-			embeddedItems, embeddedRevision, err := embedded.ListDashboardNames(r.Context(), edition)
-			if err != nil {
-				http.Error(w, "embedded names unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			response.Items = append(response.Items, embeddedItems...)
-			response.Revision = fmt.Sprintf("%s|%s", response.Revision, embeddedRevision)
-		}
-		sort.Slice(response.Items, func(i, j int) bool { return response.Items[i].Href < response.Items[j].Href })
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(response)
 	})

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
+	domainsearch "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	persistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
@@ -26,6 +27,28 @@ func (r namesSnapshotReader) ListSearchDocuments(context.Context) ([]catalog.Sea
 	return r.items, "catalog-r7", nil
 }
 
+type countingNamesReader struct {
+	calls int
+}
+
+type embeddedItemsIndex map[string][]domainsearch.SearchableItem
+
+func (i embeddedItemsIndex) ListSearchableItems(_ context.Context, collection string) ([]domainsearch.SearchableItem, error) {
+	return i[collection], nil
+}
+
+type monsterAliasFixture map[string]string
+
+func (r monsterAliasFixture) CanonicalSlug(_ context.Context, edition, slug string) (string, bool, error) {
+	canonical, ok := r[edition+"/"+slug]
+	return canonical, ok, nil
+}
+
+func (r *countingNamesReader) ListSearchDocuments(context.Context) ([]catalog.SearchDocument, string, error) {
+	r.calls++
+	return nil, "snapshot", nil
+}
+
 type embeddedNamesFixture struct{}
 
 func (embeddedNamesFixture) ListDashboardNames(_ context.Context, edition string) ([]DashboardNameItem, string, error) {
@@ -33,6 +56,15 @@ func (embeddedNamesFixture) ListDashboardNames(_ context.Context, edition string
 		return nil, "embedded-r7", nil
 	}
 	return []DashboardNameItem{{Href: "/srd/glossario/5.5e/concentrazione", Name: "Concentrazione", Kind: "Glossario"}}, "embedded-r7", nil
+}
+
+type countedEmbeddedNames struct {
+	calls map[string]int
+}
+
+func (r *countedEmbeddedNames) ListDashboardNames(_ context.Context, edition string) ([]DashboardNameItem, string, error) {
+	r.calls[edition]++
+	return []DashboardNameItem{{Href: embeddedHref("glossario", edition, "term"), Name: "Termine", Kind: "Glossario", Embedded: true}}, "embedded-" + edition, nil
 }
 
 func TestS09DashboardNamesReturnsOneEditionCompactNames(t *testing.T) {
@@ -103,6 +135,62 @@ func TestS09ChallengeRatingKeepsSimpleNumbersAndFractions(t *testing.T) {
 		if got := challengeRating(value); got != want {
 			t.Errorf("challengeRating(%v) = %q, want %q", value, got, want)
 		}
+	}
+}
+
+func TestS10BrowseAndToolPagesDoNotReadDashboardLists(t *testing.T) {
+	reader := &countingNamesReader{}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	mux := http.NewServeMux()
+	RegisterDashboardRoutes(mux, snapshots, nil, "5.5e")
+	mux.HandleFunc("GET /srd/glossario", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /generatori/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	for _, path := range []string{"/srd/glossario", "/generatori/"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusNoContent {
+			t.Errorf("GET %s status = %d", path, response.Code)
+		}
+	}
+	if reader.calls != 0 {
+		t.Fatalf("browse/tool pages triggered %d dashboard list reads", reader.calls)
+	}
+}
+
+func TestS10DashboardNamesRemainAvailableWithoutCatalogEndpoints(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterDashboardRoutes(mux, nil, embeddedNamesFixture{}, "5.5e")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/names", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"revision":"embedded-r7"`) || !strings.Contains(response.Body.String(), "Concentrazione") {
+		t.Fatalf("embedded fallback status=%d body=%s", response.Code, response.Body)
+	}
+}
+
+func TestS03DashboardProjectionIsReadOncePerEdition(t *testing.T) {
+	first := &countingNamesReader{}
+	second := &countingNamesReader{}
+	reads := &countedEmbeddedNames{calls: make(map[string]int)}
+	index := NewDashboardNameIndex(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5e": first, "5.5e": second}), reads)
+	for _, edition := range []string{"5.5e", "5.5e", "5e"} {
+		if _, err := index.Read(t.Context(), edition); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if first.calls != 1 || second.calls != 1 || reads.calls["5e"] != 1 || reads.calls["5.5e"] != 1 {
+		t.Fatalf("API reads 5e=%d 5.5e=%d embedded reads=%v", first.calls, second.calls, reads.calls)
+	}
+}
+
+func TestS07EmbeddedMonsterAliasUsesVerifiedCatalogIdentity(t *testing.T) {
+	index := embeddedItemsIndex{"mostri": {{ID: "5.5e/lupo-mannaro", Title: "Lupo mannaro"}}}
+	reader := NewIndexedEmbeddedNames(index, monsterAliasFixture{"5.5e/lupo-mannaro": "werewolf-human"})
+	items, _, err := reader.ListDashboardNames(t.Context(), "5.5e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Href != "/catalog/monsters/5.5e/werewolf-human" || items[0].Slug != "werewolf-human" {
+		t.Fatalf("verified alias item = %#v", items)
 	}
 }
 

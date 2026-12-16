@@ -160,6 +160,15 @@ func main() {
 	// ── Router setup ───────────────────────────────────────────
 
 	mux := http.NewServeMux()
+	searchDocumentReaders := make(map[string]catalogPersistence.SearchDocumentReader, len(catalogClients))
+	for edition, client := range catalogClients {
+		searchDocumentReaders[edition] = client
+	}
+	var dashboardSnapshots *catalogPersistence.SearchSnapshots
+	if len(searchDocumentReaders) > 0 {
+		dashboardSnapshots = catalogPersistence.NewSearchSnapshots(searchDocumentReaders)
+	}
+	web.RegisterDashboardRoutes(mux, dashboardSnapshots, web.NewIndexedEmbeddedNames(searchService, monsterReader), defaultSourceShort)
 
 	// Landing page
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
