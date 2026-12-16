@@ -112,6 +112,23 @@ func TestP04FoldedQueryReturnsOriginalAccentedCharacters(t *testing.T) {
 	}
 }
 
+func TestP05PassagePunctuationIsLiteral(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "spells", Slug: "fixture", Name: "Fixture", Sections: []catalog.SearchSection{{ID: "description", Heading: "Descrizione", Text: "axb then a.b"}}}}}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("a.b"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	var payload struct {
+		Items []DashboardPassageItem `json:"items"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Items) != 1 || payload.Items[0].Match != "a.b" {
+		t.Fatalf("literal punctuation matches = %#v", payload.Items)
+	}
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)
