@@ -5,6 +5,7 @@ import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/col
 import pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 
 templ dashboardAssets() {
+	<script src={ pkgweb.ScriptAssetPath("js/dashboard-cards.js") } defer></script>
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard.js") } defer></script>
 }
 
@@ -55,6 +56,23 @@ templ LandingPage() {
 			</aside>
 			<section class="desk-table" aria-labelledby="desk-title">
 				<h1 id="desk-title">Schede fissate</h1>
+				<div class="desk-cards"></div>
+				<template id="desk-card-template">
+					<article class="desk-card" tabindex="-1">
+						<div class="desk-card-head">
+							<h2></h2>
+							<small></small>
+						</div>
+						<div class="desk-card-reading">
+							<div class="desk-card-compact">
+								<div class="desk-card-facts"></div>
+							</div>
+						</div>
+						<div class="desk-card-actions">
+							<a>Apri pagina</a>
+						</div>
+					</article>
+				</template>
 				<div class="desk-empty">
 					<svg width="96" height="82" viewBox="0 0 96 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 						<g transform="rotate(-13 39 42)">

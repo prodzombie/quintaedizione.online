@@ -1,0 +1,20 @@
+// Pins are independent of the current search. A card holds only its own reference.
+function dashboardCards(desk, dismiss) {
+    'use strict';
+    const row = desk.querySelector('.desk-cards');
+    const template = desk.querySelector('#desk-card-template');
+
+    function pin(item, edition) {
+        dismiss();
+        const card = template.content.firstElementChild.cloneNode(true);
+        card.setAttribute('aria-label', item.name);
+        card.querySelector('h2').textContent = item.name;
+        card.querySelector('small').textContent = item.kind + ' · ' + (edition === '5e' ? '2014' : '2024');
+        card.querySelector('.desk-card-facts').textContent = item.facts || '';
+        card.querySelector('.desk-card-actions a').href = item.href;
+        row.append(card);
+        card.focus();
+    }
+
+    return pin;
+}

@@ -650,6 +650,22 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(events, [["keydown", False], ["click", False], ["submit", False]])
         expect(self.query).to_have_value("pr")
 
+    def test_C01_pin_directly_from_results(self):
+        path = "/catalog/spells/5.5e/fireball"
+        facts = "3° livello · 45 metri · azione"
+        self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": path, "facts": facts})
+        self.query.fill("pa")
+        before = self.page.url
+        self.results.get_by_role("button", name="Fissa Palla di fuoco", exact=True).click()
+        card = self.page.get_by_role("article", name="Palla di fuoco")
+        expect(card).to_have_count(1)
+        expect(card).to_be_focused()
+        expect(card).to_contain_text("Incantesimo · 2024")
+        expect(card).to_contain_text(facts)
+        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
+        expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_hidden()
+        self.assertEqual(self.page.url, before)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
