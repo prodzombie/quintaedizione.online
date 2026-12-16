@@ -122,3 +122,5 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-page .theme-switcher-option:focus-within { outline: 2px solid var(--desk-accent); }
 #desk-count { float: right; color: var(--desk-muted); font-weight: 400; font-size: .8rem; }
 #desk-partial { font-size: .85rem; padding: 10px 16px; color: var(--desk-muted); }
+#desk-offline { padding: 10px 16px; font-size: .9rem; }
+#desk-offline button { border: 0; background: none; color: var(--desk-accent); text-decoration: underline; }

@@ -147,6 +147,24 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_text("Risultati parziali")).to_be_visible()
         self.assertEqual(lookups, [self.base + "/catalog-search?q=pal&edition=5e"])
 
+    def test_H08_retry_preserves_query(self):
+        calls = []
+
+        def initial(route):
+            calls.append(route.request.url)
+            if len(calls) == 1:
+                route.fulfill(status=503)
+            else:
+                route.fulfill(json={"revision": "next", "items": []})
+
+        self.page.route("**/dashboard/names?*", initial)
+        self.home()
+        self.query.fill("pa")
+        self.page.get_by_role("button", name="Riprova").click()
+        self.ready()
+        expect(self.query).to_have_value("pa")
+        self.assertEqual(len(calls), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

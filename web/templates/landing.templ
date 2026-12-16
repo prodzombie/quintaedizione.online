@@ -28,6 +28,9 @@ templ LandingPage() {
 	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", dashboardAssets()) {
 		<div class="desk">
 			<aside class="desk-rail" aria-label="Consultazione">
+				<div id="desk-offline" role="status" hidden>
+					Indice non disponibile <button type="button">Riprova</button>
+				</div>
 				<div id="desk-partial" hidden>Risultati parziali</div>
 				<div id="landing-search-results" aria-live="polite"></div>
 				<nav id="desk-index" aria-label="Tutto il compendio">

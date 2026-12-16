@@ -6,6 +6,7 @@
     const edition = document.querySelector('#landing-search-edition');
     const query = document.querySelector('#landing-search-query');
     const partial = document.querySelector('#desk-partial');
+    const offline = document.querySelector('#desk-offline');
     const count = document.querySelector('#desk-count');
     let names = [];
     let listRequest;
@@ -20,6 +21,7 @@
         listRequest?.abort();
         const request = listRequest = new AbortController();
         names = [];
+        offline.hidden = true;
         desk.dataset.ready = 'false';
         count.textContent = 'Caricamento…';
         showFallback();
@@ -35,7 +37,8 @@
             showFallback();
         } catch {
             if (request.signal.aborted) return;
-            count.textContent = 'Indice non disponibile';
+            count.textContent = '';
+            offline.hidden = false;
         }
     }
 
@@ -50,6 +53,7 @@
         try { localStorage.setItem('desk.edition', edition.value); } catch { /* session only */ }
     }
 
+    offline.querySelector('button').addEventListener('click', loadNames);
     selectEdition();
     saveEdition();
     edition.addEventListener('change', saveEdition);
