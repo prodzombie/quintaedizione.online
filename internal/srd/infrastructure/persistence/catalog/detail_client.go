@@ -154,6 +154,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "equipment":
 		response, err := equipmentv1.NewEquipmentServiceClient(c.connection).GetEquipment(ctx, &equipmentv1.GetEquipmentRequest{Slug: slug})
 		return response.GetEquipment(), err
+	case "equipment-categories":
+		response, err := equipmentv1.NewEquipmentServiceClient(c.connection).GetEquipmentCategory(ctx, &equipmentv1.GetEquipmentCategoryRequest{Slug: slug})
+		return response.GetCategory(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}

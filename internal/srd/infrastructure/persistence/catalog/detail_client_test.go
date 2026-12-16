@@ -245,6 +245,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"races", "/ancestry.v1.AncestryService/GetRace", "race", `{"slug":"dwarf","name":"Nano","speed":25,"characteristics":{"size":"Media"}}`},
 		{"species", "/ancestry.v1.AncestryService/GetSpecies", "species", `{"slug":"dragonborn","name":"Dragonide","speed":30,"traits":[{"slug":"darkvision","name":"Scurovisione"}]}`},
 		{"equipment", "/equipment.v1.EquipmentService/GetEquipment", "equipment", `{"slug":"club","name":"Randello","weight":2,"cost":{"quantity":"1","unit":"ma"}}`},
+		{"equipment-categories", "/equipment.v1.EquipmentService/GetEquipmentCategory", "category", `{"slug":"adventuring-gear","name":"Equipaggiamento","equipment":[{"kind":"equipment","reference":{"slug":"rope","name":"Corda"}}]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any
