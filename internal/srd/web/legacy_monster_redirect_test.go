@@ -41,3 +41,17 @@ func TestLegacyMonsterDetailRedirectsOnlyVerifiedIdentities(t *testing.T) {
 		}
 	}
 }
+
+func TestS07VerifiedMonsterAliasSharesTheCurrentCatalogHref(t *testing.T) {
+	const edition, legacySlug, canonicalSlug = "5.5e", "lupo-mannaro", "werewolf-human"
+	resolver := testMonsterSlugResolver{edition + "/" + legacySlug: canonicalSlug}
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/mostri/{source}/{slug}", LegacyMonsterDetailHandler(resolver, nil))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/srd/mostri/"+edition+"/"+legacySlug, nil))
+	aliasHref := response.Header().Get("Location")
+	currentHref := catalogHref(edition, "monsters", canonicalSlug, "")
+	if response.Code != http.StatusMovedPermanently || aliasHref != currentHref {
+		t.Fatalf("verified alias resolved to %q, current identity is %q", aliasHref, currentHref)
+	}
+}

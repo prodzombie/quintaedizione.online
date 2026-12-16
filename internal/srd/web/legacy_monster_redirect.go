@@ -17,11 +17,16 @@ func LegacyMonsterDetailHandler(resolver MonsterSlugResolver, fallback http.Hand
 			legacyID := r.PathValue("slug")
 			canonicalSlug, found, err := resolver.CanonicalSlug(r.Context(), source, legacyID)
 			if err == nil && found {
-				location := "/catalog/monsters/" + url.PathEscape(source) + "/" + url.PathEscape(canonicalSlug)
-				if r.URL.RawQuery != "" {
-					location += "?" + r.URL.RawQuery
+				location := catalogHref(source, "monsters", canonicalSlug, "")
+				parsed, err := url.Parse(location)
+				if err != nil || parsed.Path == "" {
+					serveLegacyCatalogFallback(w, r, fallback)
+					return
 				}
-				http.Redirect(w, r, location, http.StatusMovedPermanently)
+				if r.URL.RawQuery != "" {
+					parsed.RawQuery = r.URL.RawQuery
+				}
+				http.Redirect(w, r, parsed.String(), http.StatusMovedPermanently)
 				return
 			}
 		}
