@@ -9,6 +9,14 @@ func TestS05EmbeddedGlossaryHrefUsesExistingDestination(t *testing.T) {
 	}
 }
 
+func TestS08UnverifiedSameTitleNamesKeepSeparateHrefs(t *testing.T) {
+	first := catalogHref("5.5e", "spells", "unresolved-one", "")
+	second := catalogHref("5.5e", "spells", "unresolved-two", "")
+	if first == "" || second == "" || first == second {
+		t.Fatalf("unverified references collapsed: %q and %q", first, second)
+	}
+}
+
 func TestS04SubclassHrefKeepsItsParentClass(t *testing.T) {
 	href := catalogHref("5.5e", "subclasses", "path-of-the-berserker", "barbarian")
 	if href != "/catalog/subclasses/5.5e/path-of-the-berserker?class_slug=barbarian" {
