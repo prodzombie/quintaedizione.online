@@ -146,6 +146,8 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#landing-search-results a")).to_be_visible()
         expect(self.page.get_by_text("Risultati parziali")).to_be_visible()
         self.assertEqual(lookups, [self.base + "/catalog-search?q=pal&edition=5e"])
+        held[0].fulfill(json={"revision": "current", "items": []})
+        self.ready()
 
     def test_H08_retry_preserves_query(self):
         calls = []
