@@ -102,7 +102,8 @@ func renderCatalogProse(source string) string {
 		return ast.GoToNext
 	})
 	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML})
-	return string(markdown.Render(root, renderer))
+	rendered := string(markdown.Render(root, renderer))
+	return strings.ReplaceAll(rendered, "<th>", `<th scope="col">`)
 }
 
 func readableDescriptionParagraphs(value any) []string {

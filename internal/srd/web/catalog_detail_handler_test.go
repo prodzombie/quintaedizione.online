@@ -92,6 +92,15 @@ func TestR02SuppliedMarkdownRendersAsSafeReadableProse(t *testing.T) {
 	}
 }
 
+func TestR03ComparisonTableRendersColumnAndRowHeaders(t *testing.T) {
+	got := renderCatalogProse("| Livello | Beneficio |\n| --- | --- |\n| 1 | Ira |")
+	for _, expected := range []string{`<th scope="col">Livello</th>`, `<th scope="col">Beneficio</th>`, `<td>1</td>`, `<td>Ira</td>`} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("table output missing %q in %s", expected, got)
+		}
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
