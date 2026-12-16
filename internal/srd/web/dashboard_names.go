@@ -145,6 +145,7 @@ func catalogDocumentKey(resourceType, slug, classSlug string) string {
 
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) {
 	mux.Handle("GET /dashboard/names", DashboardNamesHandler(snapshots, embedded, defaultEdition))
+	mux.Handle("GET /dashboard/passages", DashboardPassagesHandler(snapshots, defaultEdition))
 }
 
 type EmbeddedSearchIndex interface {
