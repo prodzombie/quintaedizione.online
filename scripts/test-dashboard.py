@@ -262,6 +262,15 @@ class Dashboard(unittest.TestCase):
             row = self.results.locator(f'a[href="/catalog/{key}/5.5e/shield"]')
             expect(row).to_contain_text(kind + " · 2024")
 
+    def test_N11_reach_names_beyond_twenty(self):
+        self.lookup(*({"name": f"Prova {i:03}", "kind": "Regola", "href": f"/srd/regole/5.5e/{i}"}
+                      for i in range(120)))
+        self.query.fill("p")
+        expect(self.results.get_by_role("link")).to_have_count(20)
+        self.results.get_by_role("button", name="Altri risultati").click()
+        expect(self.results.get_by_role("link")).to_have_count(40)
+        expect(self.results.get_by_role("link", name="Prova 020")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

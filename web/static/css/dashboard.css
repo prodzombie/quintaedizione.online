@@ -140,3 +140,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 }
 .desk-facts { font-size: .875rem; line-height: 1.4; margin-top: 4px; color: var(--color-text); }
 .desk-result small { color: var(--desk-muted); font-size: .79rem; }
+.desk-more {
+  width: 100%; padding: 12px; background: var(--color-bg);
+  border: none; font-size: .875rem; font-weight: 600; color: var(--desk-accent);
+}
+.desk-more:hover { background: var(--color-hover); }

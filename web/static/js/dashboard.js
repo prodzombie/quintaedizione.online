@@ -114,6 +114,28 @@
             a.item.href.localeCompare(b.item.href));
     }
 
+    function renderNames(matches) {
+        let start = 0;
+        function more() {
+            const rows = matches.slice(start, start + 20).map(resultLink);
+            results.append(...rows);
+            if (start > 0) rows[0].focus();
+            start += rows.length;
+            if (start < matches.length) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'desk-more';
+                button.textContent = 'Altri risultati';
+                button.addEventListener('click', () => {
+                    button.remove();
+                    more();
+                });
+                results.append(button);
+            }
+        }
+        more();
+    }
+
     function search() {
         pending?.abort();
         const text = query.value.trim();
@@ -126,7 +148,7 @@
             if (!partial.hidden) fallback(text);
             return;
         }
-        results.replaceChildren(...matchNames(text).map(resultLink));
+        renderNames(matchNames(text));
     }
 
     query.removeAttribute('minlength');
