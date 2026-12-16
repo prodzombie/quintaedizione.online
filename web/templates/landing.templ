@@ -75,6 +75,7 @@ templ LandingPage() {
 						</div>
 						<div class="desk-card-actions">
 							<button class="desk-expand" type="button">Espandi</button>
+							<button class="desk-stash" type="button">Metti da parte</button>
 							<a>Apri pagina</a>
 						</div>
 					</article>
@@ -97,6 +98,13 @@ templ LandingPage() {
 						<span><kbd>⇧ Invio</kbd> Fissa</span>
 					</div>
 				</div>
+				<details class="desk-drawer">
+					<summary>
+						<span class="desk-drawer-count">Cassetto (0)</span>
+						<span class="desk-drawer-items"></span>
+					</summary>
+					<ul aria-label="Schede messe da parte"></ul>
+				</details>
 			</section>
 		</div>
 	}

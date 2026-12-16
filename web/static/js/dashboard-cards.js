@@ -5,6 +5,33 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     const pins = new Map();
     const template = desk.querySelector('#desk-card-template');
 
+    const drawer = desk.querySelector('.desk-drawer');
+    const storage = new Map();
+
+    function describeDrawer() {
+        drawer.querySelector('.desk-drawer-count').textContent = 'Cassetto (' + storage.size + ')';
+        drawer.querySelector('.desk-drawer-items').textContent = Array.from(storage.values(),
+            record => record.item.name + ' · ' + (record.edition === '5e' ? '2014' : '2024')).join('    /    ');
+    }
+
+    function putAway(record) {
+        const { item, edition } = record;
+        storage.set(item.href, record);
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = item.name + ' · ' + (edition === '5e' ? '2014' : '2024');
+        li.append(label);
+        drawer.querySelector('ul').append(li);
+        describeDrawer();
+    }
+
+    function stash(state) {
+        const { item, edition, passage, toggle, reading } = state;
+        const offset = toggle.getAttribute('aria-expanded') === 'true' ? reading.scrollTop : state.offset;
+        putAway({ item, edition, passage, offset });
+        removePin(state);
+    }
+
     async function expand(state) {
         const { item, passage, toggle, reading } = state;
         const params = new URLSearchParams({ ref: item.href });
@@ -67,6 +94,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
         state.request?.abort();
+        state.html = undefined;
         card.remove();
         pins.delete(item.href);
         updateOrder();
@@ -108,6 +136,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             toggle.textContent = 'Espandi';
             toggle.setAttribute('aria-expanded', 'false');
         });
+        card.querySelector('.desk-stash').addEventListener('click', () => stash(state));
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         card.querySelector('.desk-left').addEventListener('click', () => move(card, true));
         card.querySelector('.desk-right').addEventListener('click', () => move(card, false));

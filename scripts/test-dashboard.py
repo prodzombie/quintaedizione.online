@@ -933,6 +933,31 @@ class Dashboard(unittest.TestCase):
         expect(link).to_be_focused()
         self.assertEqual(body.evaluate("el => el.scrollTop"), top)
 
+    def drawer(self):
+        return self.page.locator(".desk-drawer")
+
+    def test_W01_stash_drops_the_entry_and_opens_without_detail_fetches(self):
+        requests = []
+
+        def entry(route):
+            requests.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Espandi").click()
+        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        card.get_by_role("button", name="Metti da parte").click()
+        expect(card).to_have_count(0)
+        expect(self.page.get_by_text("Dettaglio completo")).to_have_count(0)
+        drawer = self.drawer()
+        expect(drawer.locator("summary")).to_contain_text("Cassetto (1)")
+        drawer.locator("summary").click()
+        item = drawer.get_by_role("listitem")
+        expect(item).to_contain_text("Goblin guerriero")
+        expect(item).to_contain_text("2024")
+        self.assertEqual(len(requests), 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
