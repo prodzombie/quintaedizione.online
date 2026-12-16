@@ -53,12 +53,22 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 			@extraHeadHTML
 		}
 	</head>
-	<body class="flex flex-col min-h-screen">
+	<body class={ "flex flex-col min-h-screen", templ.KV("desk-page", activeNav == "dashboard") }>
 		<a href="#page-root" class="skip-to-content">Vai al contenuto principale</a>
 
 		<header class="site-nav">
 			<div class="site-nav-container">
-				<a href="/" class="site-nav-brand">quintaedizione.online</a>
+				<a href="/" class="site-nav-brand">
+					if activeNav == "dashboard" {
+						<svg width="28" height="30" viewBox="0 0 28 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+							<path d="M14 1 27 8v14l-13 7-13-7V8zM14 1v6L6 20l8 9 8-9-8-13L1 8l5 12h16l5-12-13-1M1 22l5-2m16 0 5 2"></path>
+						</svg>
+					}
+					quintaedizione.online
+				</a>
+				if activeNav == "dashboard" {
+					@dashboardSearch()
+				}
 				<nav class="site-nav-links" id="nav-menu" aria-label="Navigazione principale">
 					if activeNav == "giocare" {
 						<a href="/giocare" class="site-nav-link active" aria-current="page">Giocare</a>
@@ -94,7 +104,9 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 			</div>
 		</header>
 
-		@sitePatreonBanner()
+		if activeNav != "dashboard" {
+			@sitePatreonBanner()
+		}
 
 		<main class="flex-1">
 			<div id="page-root" class="container mx-auto max-w-4xl py-8">
@@ -107,7 +119,14 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 			</div>
 		</main>
 
-		@siteFooter()
+		if activeNav == "dashboard" {
+			<details class="desk-credits">
+				<summary>Supporto, crediti e licenze</summary>
+				@siteFooter()
+			</details>
+		} else {
+			@siteFooter()
+		}
 	</body>
 	</html>
 }

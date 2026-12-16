@@ -1,0 +1,76 @@
+"""Exercise the homepage with Playwright. Set BASE_URL for a running catalog stack."""
+
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from urllib.request import urlopen
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class Dashboard(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.getenv("BASE_URL", "").rstrip("/") or cls.local_site()
+        browsers = Path(sys.prefix) / "browsers"
+        if browsers.exists():
+            os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(browsers))
+        driver = sync_playwright().start()
+        cls.addClassCleanup(driver.stop)
+        cls.browser = driver.chromium.launch()
+        cls.addClassCleanup(cls.browser.close)
+
+    @classmethod
+    def local_site(cls):
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        binary = Path(directory.name) / "site"
+        subprocess.run(["go", "build", "-o", binary, "./cmd/app"], check=True)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            host, port = sock.getsockname()
+        url = f"http://{host}:{port}"
+        proc = subprocess.Popen(
+            [binary], env={**os.environ, "HOST": host, "PORT": str(port)},
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        cls.addClassCleanup(proc.wait, timeout=20)
+        cls.addClassCleanup(proc.terminate)
+        for _ in range(150):
+            if proc.poll() is not None:
+                raise RuntimeError(f"Local server exited with {proc.returncode}")
+            try:
+                with urlopen(url + "/health", timeout=1):
+                    return url
+            except OSError:
+                time.sleep(0.1)
+        raise TimeoutError("Local server did not start")
+
+    def setUp(self):
+        self.page = self.browser.new_page(viewport={"width": 1366, "height": 768})
+        self.addCleanup(self.page.close)
+        self.page.set_default_timeout(3000)
+        self.page.route("https://fonts.**", lambda route: route.abort())
+        self.query = self.page.locator("#landing-search-query")
+
+    def home(self, suffix=""):
+        self.page.goto(self.base + "/" + suffix, wait_until="domcontentloaded")
+
+    def test_H01_compact_workspace(self):
+        self.home()
+        expect(self.query).to_be_in_viewport()
+        index = self.page.get_by_role("navigation", name="Tutto il compendio")
+        expect(index).to_be_visible()
+        self.assertLessEqual(index.bounding_box()["width"], 1366 / 4)
+        expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_in_viewport()
+        self.page.mouse.wheel(0, 1000)
+        expect(self.query).to_be_in_viewport()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

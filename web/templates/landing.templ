@@ -2,130 +2,63 @@ package templates
 
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 
+templ dashboardSearch() {
+	<form id="catalog-search-form" class="desk-search" action="/cerca" method="get" role="search">
+		<label class="sr-only" for="landing-search-query">Cerca nel compendio</label>
+		<button type="submit" aria-label="Cerca">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+				<circle cx="10.5" cy="10.5" r="6.8"></circle><path d="m16 16 5 5"></path>
+			</svg>
+		</button>
+		<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca incantesimi, mostri, regole…" autocomplete="off" minlength="3" aria-controls="landing-search-results"/>
+		<select id="landing-search-edition" data-catalog-edition aria-label="Edizione">
+			<option value="5.5e" selected>2024</option>
+			<option value="5e">2014</option>
+		</select>
+	</form>
+}
+
 templ LandingPage() {
-	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "", nil) {
-		<div class="landing-page">
-			<header class="landing-intro">
-				<p class="landing-eyebrow">D&amp;D 5e &middot; Italiano &middot; Open source</p>
-				<h1>Trova quello che serve al tavolo.</h1>
-				<p>Consulta il compendio, prepara una sessione o cerca una risorsa.</p>
-
-				<form id="catalog-search-form" class="landing-search" action="/cerca" method="get" role="search">
-					<label class="sr-only" for="landing-search-query">Cerca nel sito</label>
-					<div class="landing-search-field">
-						<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<circle cx="11" cy="11" r="8"></circle>
-							<path d="m21 21-4.35-4.35"></path>
-						</svg>
-						<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca regole, incantesimi, mostri..." autocomplete="off" minlength="3" aria-controls="landing-search-results" aria-autocomplete="list"/>
-					</div>
-					<label class="sr-only" for="landing-search-edition">Edizione</label>
-					<select id="landing-search-edition" data-catalog-edition aria-label="Edizione">
-						<option value="5.5e" selected>5.5e (2024)</option>
-						<option value="5e">5e (2014)</option>
-					</select>
-					<button type="submit">Cerca</button>
-					<div id="landing-search-results" class="search-dropdown" role="listbox" aria-live="polite"></div>
-				</form>
-			</header>
-
-			<section class="landing-pathways" aria-labelledby="landing-pathways-title">
-				<div class="landing-section-heading">
-					<p class="landing-kicker">Scegli un percorso</p>
-					<h2 id="landing-pathways-title">Cosa vuoi fare?</h2>
-				</div>
-
-				<div class="landing-pathway-grid">
-					<article id="giocare" class="landing-pathway landing-pathway-play">
-						<header>
-							<div>
-								<p class="landing-kicker">Al tavolo</p>
-								<h3><a href="/giocare">Giocare</a></h3>
-							</div>
-						</header>
-						<nav aria-label="Attività per giocare">
-							<a href="/srd/area/personaggi" class="landing-task landing-task-featured">
-								<span>
-									<strong>Crea un personaggio</strong>
-									<small>Classi, specie, background e talenti.</small>
-								</span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/srd/incantesimi" class="landing-task">
-								<span><strong>Usa la magia</strong><small>Trova un incantesimo e le sue regole.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/srd/regole" class="landing-task">
-								<span><strong>Consulta le regole</strong><small>Risolvi rapidamente un dubbio di gioco.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/srd/equipaggiamenti" class="landing-task">
-								<span><strong>Scegli l'equipaggiamento</strong><small>Oggetti, servizi e ricompense.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-						</nav>
-					</article>
-
-					<article id="preparare" class="landing-pathway landing-pathway-prepare">
-						<header>
-							<div>
-								<p class="landing-kicker">Dietro lo schermo</p>
-								<h3><a href="/preparare">Preparare</a></h3>
-							</div>
-						</header>
-						<nav aria-label="Attività per preparare una sessione">
-							<a href="/combattimenti" class="landing-task landing-task-featured">
-								<span>
-									<strong>Prepara un incontro</strong>
-									<small>Componi il gruppo e calcola la difficoltà.</small>
-								</span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/srd/mostri" class="landing-task">
-								<span><strong>Trova un mostro</strong><small>Esplora il bestiario per grado di sfida.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/mappe" class="landing-task">
-								<span><strong>Trova una mappa</strong><small>Dungeon, città e luoghi pronti da usare.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-							<a href="/generatori" class="landing-task">
-								<span><strong>Genera uno spunto</strong><small>PNG, luoghi, eventi e tabelle casuali.</small></span>
-								<span aria-hidden="true">&rarr;</span>
-							</a>
-						</nav>
-					</article>
-				</div>
-			</section>
-
-			<section class="landing-directory" aria-labelledby="landing-directory-title">
-				<div class="landing-section-heading landing-directory-heading">
-					<div>
-						<p class="landing-kicker">Indice completo</p>
-						<h2 id="landing-directory-title">Tutto il compendio</h2>
-					</div>
-					<p>Per quando sai già dove cercare.</p>
-				</div>
-
-				<div class="landing-directory-grid">
+	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", nil) {
+		<div class="desk">
+			<aside class="desk-rail" aria-label="Consultazione">
+				<div id="landing-search-results" aria-live="polite"></div>
+				<nav id="desk-index" aria-label="Tutto il compendio">
+					<h2>Indice</h2>
 					for _, group := range collections.GetGroups() {
-						<section class="landing-directory-group" aria-labelledby={ "directory-" + group.Slug }>
-							<h3 id={ "directory-" + group.Slug }>{ group.Label }</h3>
-							<ul role="list">
-								for _, collection := range group.Collections {
-									<li>
-										<a href={ templ.URL("/srd/" + collection.String()) }>
-											<span class="landing-directory-icon">@CollectionIcon(collection.String())</span>
-											<span>
-												<strong>{ collections.Registry[collection].Title }</strong>
-												<small>{ collections.Registry[collection].Description }</small>
-											</span>
-										</a>
-									</li>
-								}
-							</ul>
+						<section>
+							<h3>{ group.Label }</h3>
+							for _, collection := range group.Collections {
+								<a href={ templ.URL("/srd/" + collection.String()) }>
+									@CollectionIcon(collection.String())
+									{ collections.Registry[collection].Title }
+								</a>
+							}
 						</section>
 					}
+					<section>
+						<h3>Al tavolo</h3>
+						<a href="/srd/area/personaggi">Crea un personaggio</a>
+						<a href="/combattimenti">Prepara un incontro</a>
+						<a href="/mappe">Mappe</a>
+						<a href="/generatori">Generatori</a>
+					</section>
+				</nav>
+			</aside>
+			<section class="desk-table" aria-labelledby="desk-title">
+				<h1 id="desk-title">Schede fissate</h1>
+				<div class="desk-empty">
+					<svg width="96" height="82" viewBox="0 0 96 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+						<g transform="rotate(-13 39 42)">
+							<rect x="15" y="12" width="46" height="60" rx="5" fill="var(--color-bg)"></rect>
+							<path d="M24 25h23m-23 8h19m-19 8h18"></path>
+						</g>
+						<g transform="rotate(8 57 42)" stroke="var(--desk-accent)">
+							<rect x="34" y="10" width="46" height="60" rx="5" fill="var(--color-bg)"></rect>
+							<path d="m61 24 10 10-4 1-7 7-1 6-12-12 6-1 7-7zM53 42l-7 7M44 58h26"></path>
+						</g>
+					</svg>
+					<p>Cerca una voce e fissala qui</p>
 				</div>
 			</section>
 		</div>
