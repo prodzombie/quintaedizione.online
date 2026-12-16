@@ -153,3 +153,4 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-search kbd { margin: 0 12px 0 4px; }
 .desk-search:focus-within kbd { visibility: hidden; }
 @media (hover: none) { .desk-page kbd { display: none; } }
+.desk-result { scroll-margin-block: 4px 58px; }

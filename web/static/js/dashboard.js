@@ -239,6 +239,22 @@
         query.select();
     });
 
+    function navigate(event) {
+        if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const links = Array.from(results.querySelectorAll('a'));
+        const current = links.indexOf(event.target);
+        if (!links.length || (current < 0 && event.target !== query)) return;
+        const next = current + (event.key === 'ArrowDown' ? 1 : -1);
+        if (next < -1) return;
+        event.preventDefault();
+        const target = next === -1 ? query : links[Math.min(next, links.length - 1)];
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+
+    query.addEventListener('keydown', navigate);
+    results.addEventListener('keydown', navigate);
     query.removeAttribute('minlength');
     query.value = new URLSearchParams(location.search).get('q') || '';
     query.addEventListener('input', search);

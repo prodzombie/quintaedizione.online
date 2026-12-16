@@ -470,6 +470,20 @@ class Dashboard(unittest.TestCase):
         requests[0].fulfill(json={"items": []})
         expect(self.results.get_by_role("status")).to_have_text("Nessun risultato")
 
+    def test_I04_arrow_keys_navigate_results(self):
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+                      for i in range(20)))
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        links = self.results.get_by_role("link")
+        expect(links.first).to_be_focused()
+        self.page.keyboard.press("ArrowUp")
+        expect(self.query).to_be_focused()
+        for _ in range(18):
+            self.page.keyboard.press("ArrowDown")
+        expect(links.nth(17)).to_be_focused()
+        expect(links.nth(17)).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
