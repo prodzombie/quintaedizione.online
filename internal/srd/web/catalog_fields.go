@@ -118,6 +118,16 @@ type catalogPage struct {
 	edition, kind, slug string
 }
 
+func catalogHref(edition, kind, slug, classSlug string) string {
+	if kind == "subclasses" {
+		if classSlug == "" {
+			return ""
+		}
+		return (catalogPage{edition: edition, kind: "classes", slug: classSlug}).referenceURL(kind, slug)
+	}
+	return (catalogPage{edition: edition}).referenceURL(kind, slug)
+}
+
 func (d catalogPage) referenceURL(kind, slug string) string {
 	if catalogResourceLabels[kind] == "" || slug == "" || slug == "." || slug == ".." {
 		return ""
