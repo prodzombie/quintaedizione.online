@@ -25,6 +25,44 @@ that terminate TLS. The app sends configured keys as `x-api-key` metadata and
 always sends `accept-language: it` for localized catalog calls. `docker compose`
 passes these values through to the app container.
 
+## Produzione su Dokploy
+
+Creare un servizio **Docker Compose** dal repository del sito con percorso
+`docker-compose.dokploy.yml`. Lasciare attiva l'applicazione Dockerfile
+esistente fino alla verifica del nuovo servizio. Il Compose locale rimane
+disponibile per lo sviluppo con `docker-compose.yml`.
+
+Impostare queste variabili nella sezione [Environment di Dokploy](https://docs.dokploy.com/docs/core/docker-compose).
+
+| Variabile | Valore |
+| --- | --- |
+| `DOCKER_USERNAME` | Namespace Docker Hub che ospita le due immagini |
+| `API_SHA` | SHA completo della build pubblicata di `quintaedizione-api` |
+| `SITE_SHA` | SHA completo della build pubblicata di `quintaedizione-viewer` |
+| `CATALOG_API_5E_API_KEY` | Chiave casuale per la 5e |
+| `CATALOG_API_55E_API_KEY` | Chiave casuale distinta per la 5.5e |
+
+1. Verificare che entrambe le immagini siano pubblicate. Per immagini private
+   configurare anche il registro in Dokploy. Generare le due chiavi con
+   `openssl rand -hex 32` e conservarle nelle variabili del servizio.
+2. Eseguire il deploy. `import-srd` carica i dati italiani e inglesi su MongoDB
+   ed esce con codice 0. Entrambe le API devono essere sane prima che parta
+   il sito. Il primo accesso alla ricerca costruisce l'indice della lingua.
+3. Collegare un dominio temporaneo al solo servizio `app`, porta interna
+   `8000`, nella sezione [Domains](https://docs.dokploy.com/docs/core/docker-compose/domains).
+   Verificare `/health`, cercare “fuoco” in entrambe le edizioni, aprire Palla
+   di fuoco, copiare JSON e Markdown e aggiungere un mostro a un incontro.
+4. Spostare il dominio pubblico dal vecchio servizio ad `app:8000` e ripetere
+   le verifiche. Per annullare il primo passaggio, riassegnare il dominio
+   all'applicazione precedente.
+
+Prima degli aggiornamenti salvare la coppia di SHA e un backup del volume
+`mongo_data`. Aggiornare le revisioni in Dokploy ed eseguire il deploy.
+Al cambio di `API_SHA` l'importatore e le due API usano la stessa nuova
+immagine. Verificare che anche `app` sia ripartita per ricaricare il catalogo
+dei combattimenti. Per il ripristino, fermare i servizi, recuperare il volume
+dal backup se i dati sono cambiati e ridistribuire con gli SHA precedenti.
+
 ## Comandi
 
 | Comando              | Descrizione                        |

@@ -1,0 +1,89 @@
+x-database: &database
+  MONGODB_URI: mongodb://mongo:27017
+  MONGODB_DATABASE: quintaedizione
+
+x-api-image: &api-image "${DOCKER_USERNAME:?}/quintaedizione-api:${API_SHA:?}"
+x-api: &api
+  image: *api-image
+  restart: unless-stopped
+  networks: [default, data]
+  depends_on:
+    import-srd:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+    interval: 10s
+    timeout: 6s
+    retries: 6
+
+x-api-env: &api-env
+  <<: *database
+  APP_VERSION: ${API_SHA:?}
+  GRPC_ADDR: 0.0.0.0:50051
+
+services:
+  mongo:
+    image: mongo:8.0.38
+    restart: unless-stopped
+    networks: [data]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok===1?0:1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  import-srd:
+    image: *api-image
+    command: ["./import-srd"]
+    networks: [data]
+    environment: *database
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  api-5e:
+    <<: *api
+    environment:
+      <<: *api-env
+      SRD_EDITION: 5e
+      API_KEY: ${CATALOG_API_5E_API_KEY:?}
+
+  api-55e:
+    <<: *api
+    environment:
+      <<: *api-env
+      SRD_EDITION: 5.5e
+      API_KEY: ${CATALOG_API_55E_API_KEY:?}
+
+  app:
+    image: ${DOCKER_USERNAME:?}/quintaedizione-viewer:${SITE_SHA:?}
+    restart: unless-stopped
+    expose: ["8000"]
+    environment:
+      ENVIRONMENT: production
+      PORT: "8000"
+      CATALOG_API_5E_ADDR: api-5e:50051
+      CATALOG_API_5E_API_KEY: ${CATALOG_API_5E_API_KEY:?}
+      CATALOG_API_55E_ADDR: api-55e:50051
+      CATALOG_API_55E_API_KEY: ${CATALOG_API_55E_API_KEY:?}
+    depends_on:
+      api-5e:
+        condition: service_healthy
+        restart: true
+      api-55e:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+networks:
+  data:
+    internal: true
+
+volumes:
+  mongo_data:
