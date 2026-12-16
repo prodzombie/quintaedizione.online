@@ -8,7 +8,7 @@ import (
 
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
+	ancestryv1 "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
 	backgroundsv1 "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
 	classesv1 "github.com/prodzombie/quintaedizione.api/api/proto/classes/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/conditions/v1"
@@ -45,7 +45,6 @@ var detailMethods = map[string]struct {
 	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
 	"poisons":        {"poisons.v1.PoisonsService", "GetPoison", "poisons.v1.GetPoisonRequest", "poisons.v1.GetPoisonResponse", "poison"},
 	"proficiencies":  {"proficiencies.v1.ProficienciesService", "GetProficiency", "proficiencies.v1.GetProficiencyRequest", "proficiencies.v1.GetProficiencyResponse", "proficiency"},
-	"races":          {"ancestry.v1.AncestryService", "GetRace", "ancestry.v1.GetRaceRequest", "ancestry.v1.GetRaceResponse", "race"},
 	"rules":          {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 	"skills":         {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
 
@@ -149,6 +148,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "feats":
 		response, err := featsv1.NewFeatsServiceClient(c.connection).GetFeat(ctx, &featsv1.GetFeatRequest{Slug: slug})
 		return response.GetFeat(), err
+	case "races":
+		response, err := ancestryv1.NewAncestryServiceClient(c.connection).GetRace(ctx, &ancestryv1.GetRaceRequest{Slug: slug})
+		return response.GetRace(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
