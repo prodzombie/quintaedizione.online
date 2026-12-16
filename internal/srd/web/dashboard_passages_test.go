@@ -2,14 +2,14 @@ package web
 
 import (
 	"encoding/json"
-	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
+	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 )
@@ -54,29 +54,7 @@ func TestP01PassagesMatchWithinOneCatalogSection(t *testing.T) {
 }
 
 func TestP02EmbeddedPassagesSearchTheFullConcentrazioneDefinition(t *testing.T) {
-	data, err := os.ReadFile("../../../output/glossary.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var records []struct {
-		ID         string `json:"id"`
-		Term       string `json:"term"`
-		Definition string `json:"definition"`
-	}
-	if err := json.Unmarshal(data, &records); err != nil {
-		t.Fatal(err)
-	}
-	var document map[string]any
-	for _, record := range records {
-		if record.ID == "concentrazione" {
-			document = map[string]any{"_id": record.ID, "_source_short": "5.5e", "title": record.Term, "content": "<p>" + html.EscapeString(record.Definition) + "</p>"}
-			break
-		}
-	}
-	if document == nil {
-		t.Fatal("actual glossary source has no Concentrazione entry")
-	}
-	store := datastore.NewStore(map[string][]map[string]any{"glossario": {document}})
+	store := loadActualSRDStore(t)
 	embedded := NewStoreEmbeddedPassages(store)
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: nil}})
 	handler := DashboardPassagesHandler(snapshots, "5.5e", embedded)
@@ -95,4 +73,39 @@ func TestP02EmbeddedPassagesSearchTheFullConcentrazioneDefinition(t *testing.T) 
 	if len(payload.Items) != 1 || payload.Items[0].Href != "/srd/glossario/5.5e/concentrazione" || !strings.EqualFold(payload.Items[0].Match, "metà dei danni subiti") {
 		t.Fatalf("full embedded passage = %#v", payload.Items)
 	}
+}
+
+func TestP03NestedCoperturaPassageKeepsItsOwningRulePage(t *testing.T) {
+	store := loadActualSRDStore(t)
+	handler := DashboardPassagesHandler(nil, "5.5e", NewStoreEmbeddedPassages(store))
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("i gradi non sono cumulativi"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("nested rule status=%d body=%s", response.Code, response.Body)
+	}
+	var payload struct {
+		Items []DashboardPassageItem `json:"items"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Items) != 1 || payload.Items[0].Href != "/srd/regole/5.5e/combattimento" || payload.Items[0].Heading != "Copertura" {
+		t.Fatalf("nested Copertura passage = %#v", payload.Items)
+	}
+}
+
+func loadActualSRDStore(t *testing.T) *datastore.Store {
+	t.Helper()
+	linker, err := parsers.NewCrossLinker(jsondata.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loader := datastore.NewLoader(jsondata.Files, parsers.NewMarkdownRenderer(linker))
+	data, _, err := loader.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	datastore.EnrichDescriptions(data)
+	return datastore.NewStore(data)
 }
