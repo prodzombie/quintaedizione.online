@@ -7,11 +7,25 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 	catalogapi "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	"golang.org/x/text/unicode/norm"
 )
 
 type LegacyCatalogTitleLookup func(context.Context, string, string, string) (string, error)
+
+var legacyCatalogTypes = map[collections.CollectionName]string{
+	collections.Incantesimi:     "spells",
+	collections.Mostri:          "monsters",
+	collections.OggettiMagici:   "magic-items",
+	collections.Classi:          "classes",
+	collections.Backgrounds:     "backgrounds",
+	collections.Talenti:         "feats",
+	collections.Specie:          "species",
+	collections.Equipaggiamenti: "equipment",
+	collections.Regole:          "rules",
+	collections.Glossario:       "conditions",
+}
 
 func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details map[string]CatalogDetailReader, titleLookup LegacyCatalogTitleLookup, fallback http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -20,7 +34,11 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 		legacySlug := r.PathValue("slug")
 		detailReader := details[source]
 		searcher := searchers[source]
-		if collection != "mostri" || searcher == nil || detailReader == nil || titleLookup == nil {
+		resourceType := legacyCatalogTypes[collections.CollectionName(collection)]
+		if resourceType == "species" && source == "5e" {
+			resourceType = "races"
+		}
+		if resourceType == "" || searcher == nil || detailReader == nil || titleLookup == nil {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
@@ -40,7 +58,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 		}
 		var match *catalogapi.SearchResult
 		for _, result := range results {
-			if result.ResourceType != "monsters" || result.Slug == "" {
+			if result.ResourceType != resourceType || result.Slug == "" {
 				continue
 			}
 			if normalizeCatalogName(result.Name) != normalizeCatalogName(title) {
@@ -57,7 +75,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
-		detail, err := detailReader.GetDetail(r.Context(), "monsters", match.Slug, "")
+		detail, err := detailReader.GetDetail(r.Context(), resourceType, match.Slug, "")
 		if err != nil || !detail.Complete || detail.Slug != match.Slug || detail.ResourceType != match.ResourceType {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return

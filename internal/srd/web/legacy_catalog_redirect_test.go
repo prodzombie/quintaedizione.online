@@ -64,3 +64,39 @@ func TestLegacyCatalogKeepsPartialResourcesEmbeddedAndRedirectsCompleteMonster(t
 		}
 	}
 }
+
+func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
+	for _, tc := range []struct{ collection, edition, kind string }{
+		{"incantesimi", "5e", "spells"},
+		{"oggetti_magici", "5.5e", "magic-items"},
+		{"classi", "5e", "classes"},
+		{"backgrounds", "5e", "backgrounds"},
+		{"talenti", "5.5e", "feats"},
+		{"specie", "5e", "races"},
+		{"specie", "5.5e", "species"},
+		{"equipaggiamenti", "5e", "equipment"},
+		{"regole", "5e", "rules"},
+		{"glossario", "5.5e", "conditions"},
+	} {
+		t.Run(tc.collection+"/"+tc.edition, func(t *testing.T) {
+			searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{
+				"Nome storico": {
+					{ResourceType: "monsters", Slug: "other", Name: "Nome storico"},
+					{ResourceType: tc.kind, Slug: "new", Name: "Nome Storico"},
+				},
+			}}
+			reader := legacyCatalogDetailReader{"new": {ResourceType: tc.kind, Slug: "new", Name: "Nome storico", Complete: true}}
+			lookup := func(context.Context, string, string, string) (string, error) { return "Nome storico", nil }
+			mux := http.NewServeMux()
+			mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+				map[string]CatalogSearcher{tc.edition: searcher}, map[string]CatalogDetailReader{tc.edition: reader}, lookup, nil))
+			response := httptest.NewRecorder()
+			path := "/srd/" + tc.collection + "/" + tc.edition + "/old?via=home"
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+			want := "/catalog/" + tc.kind + "/" + tc.edition + "/new?via=home"
+			if response.Code != http.StatusMovedPermanently || response.Header().Get("Location") != want {
+				t.Fatalf("GET %s returned %d %q, want %s", path, response.Code, response.Header().Get("Location"), want)
+			}
+		})
+	}
+}
