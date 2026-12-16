@@ -128,6 +128,18 @@ func catalogHref(edition, kind, slug, classSlug string) string {
 	return (catalogPage{edition: edition}).referenceURL(kind, slug)
 }
 
+func embeddedHref(collection, edition, slug string) string {
+	if edition != "5e" && edition != "5.5e" || slug == "" {
+		return ""
+	}
+	switch collection {
+	case "glossario", "regole", "incantesimi", "classi", "backgrounds", "talenti", "equipaggiamenti", "servizi", "oggetti_magici", "mostri", "specie":
+	default:
+		return ""
+	}
+	return "/srd/" + collection + "/" + url.PathEscape(edition) + "/" + url.PathEscape(slug)
+}
+
 func (d catalogPage) referenceURL(kind, slug string) string {
 	if catalogResourceLabels[kind] == "" || slug == "" || slug == "." || slug == ".." {
 		return ""
