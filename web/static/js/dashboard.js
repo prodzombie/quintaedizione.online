@@ -14,13 +14,18 @@
     const results = document.querySelector('#landing-search-results');
     let pending;
 
-    function resultLink(item) {
+    function resultLink({ item, english }) {
         const link = document.createElement('a');
         link.className = 'desk-result';
         link.href = item.href;
         const title = document.createElement('strong');
         title.textContent = item.name;
         link.append(title);
+        if (english) {
+            const hint = document.createElement('small');
+            hint.textContent = 'Nome inglese · ' + item.alias;
+            link.append(hint);
+        }
         return link;
     }
 
@@ -56,10 +61,12 @@
         }
         const term = fold(text);
         const prefixes = Array.from(term).length < 3;
-        const matches = names.filter(item => {
-            const name = fold(item.name);
-            return prefixes ? name.startsWith(term) : name.includes(term);
-        });
+        const matches = [];
+        const accepts = name => prefixes ? name.startsWith(term) : name.includes(term);
+        for (const item of names) {
+            if (accepts(fold(item.name))) matches.push({ item });
+            else if (item.alias && accepts(fold(item.alias))) matches.push({ item, english: true });
+        }
         results.replaceChildren(...matches.map(resultLink));
     }
 

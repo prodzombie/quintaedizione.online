@@ -196,6 +196,16 @@ class Dashboard(unittest.TestCase):
         self.query.fill("   L'ACQUA   dell'immortalita ")
         expect(self.results.get_by_role("link")).to_contain_text("L’acqua dell’immortalità")
 
+    def test_N04_english_name(self):
+        self.lookup({"name": "Palla di fuoco", "alias": "Fireball", "kind": "Incantesimo",
+                     "href": "/catalog/spells/5.5e/fireball"})
+        for value in ("f", "fireball"):
+            self.query.fill(value)
+            link = self.results.get_by_role("link")
+            expect(link).to_contain_text("Palla di fuoco")
+            expect(link).to_contain_text("Nome inglese")
+            expect(link).to_have_attribute("href", "/catalog/spells/5.5e/fireball")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
