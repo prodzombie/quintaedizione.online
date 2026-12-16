@@ -195,6 +195,7 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 		return nil, fmt.Errorf("list %s monsters: %w", source, err)
 	}
 	items := make([]monster.Monster, 0, len(summaries))
+	var embedded []monster.Monster
 	for _, summary := range summaries {
 		resource, err := client.GetMonster(ctx, summary.Slug)
 		if err != nil {
@@ -211,7 +212,7 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 			if !found {
 				return nil, fmt.Errorf("get %s monster %q: typed combat properties unavailable and embedded record missing", source, summary.Slug)
 			}
-			items = append(items, item)
+			embedded = append(embedded, item)
 			continue
 		}
 		item := monsterFromTypedResource(source, resource)
@@ -227,6 +228,8 @@ func (r *MonsterReader) snapshot(ctx context.Context, source string, client Mons
 	if err != nil {
 		return nil, err
 	}
+	// Embedded records are playable, but only API identities can be redirect targets.
+	items = append(items, embedded...)
 	r.snapshots[source] = items
 	r.legacySlugs[source] = legacySlugs
 	r.unresolvedIDs[source] = unresolved

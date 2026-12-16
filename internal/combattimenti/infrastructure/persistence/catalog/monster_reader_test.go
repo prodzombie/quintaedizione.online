@@ -218,3 +218,17 @@ func TestCanonicalSlugReturnsOnlyVerifiedAPIIdentities(t *testing.T) {
 		t.Fatalf("CanonicalSlug(piovra) = %q, %t, %v, want unresolved", slug, found, err)
 	}
 }
+
+func TestSparseMonsterIsNotACanonicalRedirect(t *testing.T) {
+	api := &fakeCatalog{
+		summaries: []catalogapi.MonsterSummary{{Slug: "giant-octopus", Name: "Piovra gigante"}},
+		monsters: map[string]*catalogapi.MonsterResource{
+			"giant-octopus": {Slug: "giant-octopus", Name: "Piovra gigante"},
+		},
+	}
+	fallback := fakeFallback{items: []monster.Monster{{ID: "piovra", Source: "5.5e", Name: "Piovra gigante", XP: 200}}}
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5.5e": api}, fallback)
+	if slug, found, err := reader.CanonicalSlug(t.Context(), "5.5e", "piovra"); err != nil || found || slug != "" {
+		t.Fatalf("embedded record became a redirect to %q, err %v", slug, err)
+	}
+}
