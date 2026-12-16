@@ -243,6 +243,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"backgrounds", "/backgrounds.v1.BackgroundsService/GetBackground", "background", `{"slug":"acolyte","name":"Accolito","benefits":{"feature":{"name":"Rifugio","description":["Un tempio."]}}}`},
 		{"feats", "/feats.v1.FeatsService/GetFeat", "feat", `{"slug":"grappler","name":"Lottatore","description":["Vantaggio."],"prerequisites":{"required":[{"abilityScore":{"slug":"str","name":"Forza"},"minimumScore":13}]}}`},
 		{"races", "/ancestry.v1.AncestryService/GetRace", "race", `{"slug":"dwarf","name":"Nano","speed":25,"characteristics":{"size":"Media"}}`},
+		{"species", "/ancestry.v1.AncestryService/GetSpecies", "species", `{"slug":"dragonborn","name":"Dragonide","speed":30,"traits":[{"slug":"darkvision","name":"Scurovisione"}]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any

@@ -47,8 +47,6 @@ var detailMethods = map[string]struct {
 	"proficiencies":  {"proficiencies.v1.ProficienciesService", "GetProficiency", "proficiencies.v1.GetProficiencyRequest", "proficiencies.v1.GetProficiencyResponse", "proficiency"},
 	"rules":          {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 	"skills":         {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
-
-	"species": {"ancestry.v1.AncestryService", "GetSpecies", "ancestry.v1.GetSpeciesRequest", "ancestry.v1.GetSpeciesResponse", "species"},
 }
 
 type Detail struct {
@@ -151,6 +149,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "races":
 		response, err := ancestryv1.NewAncestryServiceClient(c.connection).GetRace(ctx, &ancestryv1.GetRaceRequest{Slug: slug})
 		return response.GetRace(), err
+	case "species":
+		response, err := ancestryv1.NewAncestryServiceClient(c.connection).GetSpecies(ctx, &ancestryv1.GetSpeciesRequest{Slug: slug})
+		return response.GetSpecies(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
