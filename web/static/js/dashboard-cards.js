@@ -96,6 +96,32 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         removePin(state);
     }
 
+    async function refresh(state) {
+        const { item, edition, passage, card, toggle, compact } = state;
+        const params = new URLSearchParams({ ref: item.href });
+        if (passage?.at) params.set('at', passage.at);
+        const request = state.refresh = new AbortController();
+        toggle.disabled = true;
+        try {
+            const response = await fetch('/dashboard/preview?' + params, { signal: request.signal });
+            if (!response.ok) throw new Error('preview');
+            const preview = await response.json();
+            if (request.signal.aborted) return;
+            item.kind = preview.kind;
+            item.facts = preview.facts;
+            card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
+            compact.querySelector('.desk-card-facts').textContent = item.facts || '';
+            if (passage?.at) {
+                state.passage = preview;
+                showPassage(compact, preview);
+            }
+        } catch {
+            if (!request.signal.aborted) compact.append('Dati non disponibili');
+        } finally {
+            toggle.disabled = false;
+        }
+    }
+
     async function expand(state) {
         const { item, passage, toggle, reading } = state;
         const params = new URLSearchParams({ ref: item.href });
@@ -159,6 +185,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
         state.request?.abort();
+        state.refresh?.abort();
         state.html = undefined;
         card.remove();
         pins.delete(item.href);
@@ -192,11 +219,12 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         card.querySelector('.desk-card-facts').textContent = item.facts || '';
         card.querySelector('.desk-card-actions a').href = item.href;
-        if (passage && !restoring) showPassage(card.querySelector('.desk-card-compact'), passage);
+        if (passage && item.kind) showPassage(card.querySelector('.desk-card-compact'), passage);
         const toggle = card.querySelector('.desk-expand');
         const reading = card.querySelector('.desk-card-reading');
         const compact = card.querySelector('.desk-card-compact');
-        const state = { item, edition, passage, offset, card, toggle, reading };
+        const state = { item, edition, passage, offset, card, toggle, reading, compact };
+        if (!item.kind) refresh(state);
         toggle.setAttribute('aria-expanded', 'false');
         toggle.addEventListener('click', () => {
             if (toggle.getAttribute('aria-expanded') === 'false') {

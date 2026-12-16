@@ -1042,6 +1042,38 @@ class Dashboard(unittest.TestCase):
         drawer.locator("summary").click()
         expect(drawer.locator("li span")).to_have_text(["Concentrazione · 2024", "Prono · 2024"])
 
+    def restore_pins(self, *rows, drawer=()):
+        self.page.route(self.base + "/seed", lambda r: r.fulfill(content_type="text/html", body="<title>Setup</title>"))
+        self.page.goto(self.base + "/seed")
+        self.page.evaluate("saved => localStorage.setItem('desk.workspace', JSON.stringify(saved))",
+                           {"version": 1, "row": list(rows), "drawer": list(drawer)})
+        calls = self.catalog()
+        self.home("?edition=5.5e")
+        self.ready()
+        return calls
+
+    def test_W06_refresh_only_visible_pins_from_their_original_edition(self):
+        requests = []
+        old = "/catalog/monsters/5e/goblin"
+
+        def preview(route):
+            requests.append(route.request.url)
+            route.fulfill(json={"href": old, "name": "Goblin", "kind": "Mostro", "facts": "CA 15 · PF 7",
+                                "match": "Fuga agile", "after": " · testo del 2014", "at": "traits/1", "available": True})
+
+        self.page.route("**/dashboard/preview?*", preview)
+        self.page.route("**/dashboard/entry?*", lambda _: self.fail("Restoring opened a full entry"))
+        calls = self.restore_pins({"href": old, "title": "Goblin", "edition": "5e", "at": "traits/1"},
+                                 drawer=[{"href": "/srd/glossario/5.5e/prono", "title": "Prono", "edition": "5.5e"}])
+        card = self.page.get_by_role("article", name="Goblin")
+        expect(card).to_contain_text("Mostro · 2014")
+        expect(card).to_contain_text("CA 15 · PF 7")
+        expect(card).to_contain_text("Fuga agile · testo del 2014")
+        self.assertEqual(len(requests), 1)
+        self.assertIn("ref=%2Fcatalog%2Fmonsters%2F5e%2Fgoblin", requests[0])
+        self.assertIn("at=traits%2F1", requests[0])
+        self.assertEqual(calls, ["edition=5.5e"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
