@@ -18,9 +18,8 @@
     let leaveTimer;
     let returningFocus = false;
 
-    function closePreview() {
-        const { trigger } = inspection;
-        dismiss();
+    function closePreview({ trigger, parent } = inspection) {
+        dismiss(parent);
         returningFocus = true;
         trigger.focus({ preventScroll: true });
         returningFocus = false;
@@ -41,31 +40,57 @@
         clearTimeout(leaveTimer);
         leaveTimer = setTimeout(() => {
             if (!inspection) return;
-            const { panel, trigger } = inspection;
-            if (![panel, trigger].some(el => el.matches(':hover, :focus-within'))) dismiss();
+            let layer = inspection;
+            while (layer && ![layer.panel, layer.trigger].some(el => el.matches(':hover, :focus-within'))) {
+                layer = layer.parent;
+            }
+            dismiss(layer);
         }, 170);
     }
 
-    function dismiss() {
-        if (!inspection) return;
-        const { trigger, panel, controller } = inspection;
-        controller.abort();
-        trigger.removeAttribute('aria-expanded');
-        panel.remove();
-        inspection = null;
+    function dismiss(keep) {
+        while (inspection && inspection !== keep) {
+            const { trigger, panel, controller, parent } = inspection;
+            controller.abort();
+            trigger.removeAttribute('aria-expanded');
+            panel.remove();
+            inspection = parent;
+        }
+    }
+
+    function bindReference(link, hit) {
+        link.addEventListener('focus', () => inspect(link, hit));
+        link.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') inspect(link, hit);
+        });
+        link.addEventListener('pointerleave', leavePreview);
+    }
+
+    function relatedLinks(body, passage) {
+        for (const reference of passage.links || []) {
+            const item = names.get(reference.href);
+            if (!item) continue;
+            const link = document.createElement('a');
+            link.textContent = item.name;
+            link.href = item.href;
+            bindReference(link, { item });
+            body.append(link);
+        }
     }
 
     async function inspect(trigger, hit) {
         clearTimeout(leaveTimer);
         if (returningFocus || inspection?.trigger === trigger) return;
-        dismiss();
+        let parent = inspection;
+        while (parent && !parent.panel.contains(trigger)) parent = parent.parent;
+        dismiss(parent);
         const { item } = hit;
         const panel = document.createElement('section');
         panel.className = 'desk-preview';
         panel.setAttribute('aria-label', 'Anteprima di ' + item.name);
         trigger.setAttribute('aria-expanded', 'true');
         const controller = new AbortController();
-        inspection = { trigger, panel, hit, controller };
+        const layer = inspection = { trigger, panel, hit, controller, parent };
 
         const caption = document.createElement('small');
         caption.textContent = 'Anteprima';
@@ -83,7 +108,7 @@
         close.textContent = '×';
         close.className = 'desk-preview-close';
         close.setAttribute('aria-label', 'Chiudi anteprima');
-        close.addEventListener('click', closePreview);
+        close.addEventListener('click', () => closePreview(layer));
         panel.append(caption, close, title, facts, body, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
@@ -94,8 +119,9 @@
         panel.style.top = Math.max(8, Math.min(box.top, innerHeight * 0.45)) + 'px';
 
         if (hit.passage) {
-            inspection.passage = hit.passage;
+            layer.passage = hit.passage;
             showPassage(body, hit.passage);
+            relatedLinks(body, hit.passage);
             return;
         }
 
@@ -105,8 +131,9 @@
             if (!response.ok) throw new Error('excerpt');
             const passage = await response.json();
             if (controller.signal.aborted) return;
-            inspection.passage = passage;
+            layer.passage = passage;
             body.textContent = [passage.before, passage.match, passage.after].join('');
+            relatedLinks(body, passage);
         } catch {
             if (!controller.signal.aborted) body.textContent = 'Anteprima non disponibile';
         }
@@ -154,11 +181,7 @@
         }
         if (passage) showPassage(link, passage);
         hit.link = link;
-        link.addEventListener('focus', () => inspect(link, hit));
-        link.addEventListener('pointerenter', event => {
-            if (event.pointerType === 'mouse') inspect(link, hit);
-        });
-        link.addEventListener('pointerleave', leavePreview);
+        bindReference(link, hit);
         return link;
     }
 
@@ -367,7 +390,7 @@
     query.removeAttribute('minlength');
     query.value = new URLSearchParams(location.search).get('q') || '';
     query.addEventListener('input', search);
-    query.addEventListener('focus', dismiss);
+    query.addEventListener('focus', () => dismiss());
     query.form.addEventListener('submit', event => {
         event.preventDefault();
         results.querySelector('a')?.click();

@@ -554,6 +554,40 @@ class Dashboard(unittest.TestCase):
         expect(preview).to_have_count(0)
         expect(self.results.get_by_role("link")).to_be_focused()
 
+    def test_I10_nested_preview_keeps_parent_position(self):
+        prone = "/catalog/conditions/5.5e/prone"
+        linked = "/srd/glossario/5.5e/concentrazione"
+
+        def excerpt(route):
+            if "prone" in route.request.url:
+                route.fulfill(json={"before": "Una condizione. " * 130, "at": "p1",
+                                    "links": [{"href": linked, "name": "Concentrazione"}]})
+            else:
+                route.fulfill(json={"before": "Mantieni l’effetto.", "at": "p2"})
+
+        self.page.route("**/dashboard/preview?*", excerpt)
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": prone},
+                    {"name": "Concentrazione", "kind": "Glossario", "href": linked})
+        self.query.fill("pr")
+        self.query.press("ArrowDown")
+        parent = self.page.get_by_role("region", name="Anteprima di Prono")
+        term = parent.get_by_role("link", name="Concentrazione")
+        expect(term).to_be_attached()
+        self.page.keyboard.press("Tab")
+        self.page.keyboard.press("Tab")
+        expect(term).to_be_focused()
+        child = self.page.get_by_role("region", name="Anteprima di Concentrazione")
+        expect(child).to_contain_text("Mantieni l’effetto.")
+        offset = parent.evaluate("el => el.scrollTop")
+        self.assertGreater(offset, 0)
+        self.page.keyboard.press("Escape")
+        expect(child).to_have_count(0)
+        expect(term).to_be_focused()
+        self.assertEqual(parent.evaluate("el => el.scrollTop"), offset)
+        self.page.keyboard.press("Escape")
+        expect(parent).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
