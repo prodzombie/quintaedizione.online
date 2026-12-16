@@ -299,3 +299,21 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-preview .desk-preview-close { width: 44px; height: 44px; }
   .desk-preview .desk-pin { min-height: 42px; }
 }
+.desk-table-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.desk-switch { display: flex; align-items: center; gap: 4px; font-size: .85rem; margin-right: 6px; }
+.desk-page .desk-switch button { font-size: 1.2rem; background: none; border: 0; width: 44px; height: 44px; }
+.desk-page .desk-switch button:disabled { opacity: .38; }
+@media (max-width: 1150px) {
+  .desk-cards { scroll-snap-type: x mandatory; padding: 0 12px 12px; scroll-padding-inline: 12px; gap: 24px; }
+  .desk-card { flex-basis: 100%; scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+  .desk:has(.desk-card) { grid-template-rows: minmax(100px, 34%) minmax(0, 1fr); }
+  .desk-table-head h1 { padding: 10px 12px; font-size: .95rem; }
+  .desk-card-head { padding: 12px; }
+  .desk .desk-card h2 { font-size: 1.1rem; }
+  .desk-card-compact, .desk-card-entry { padding: 12px; }
+  .desk-card-actions { padding: 6px 10px; flex-wrap: wrap; }
+  .desk-page .desk-card-actions button { min-height: 40px; padding: 6px 8px; }
+  .desk-drawer summary { padding-inline: 12px; }
+}

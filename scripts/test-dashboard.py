@@ -1187,6 +1187,25 @@ class Dashboard(unittest.TestCase):
         expect(sheet).to_have_count(0)
         self.assertEqual(self.page.url, before)
 
+    def test_M02_switch_one_mobile_card_at_a_time(self):
+        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        switcher = self.page.get_by_role("group", name="Cambia scheda")
+        expect(switcher).to_be_in_viewport()
+        expect(third).to_be_in_viewport(ratio=0.99)
+        expect(second).not_to_be_in_viewport()
+        switcher.get_by_role("button", name="Scheda precedente").click()
+        expect(second).to_be_in_viewport(ratio=0.99)
+        expect(first).not_to_be_in_viewport()
+        expect(third).not_to_be_in_viewport()
+        switcher.get_by_role("button", name="Scheda precedente").click()
+        expect(first).to_be_in_viewport(ratio=0.99)
+        switcher.get_by_role("button", name="Scheda successiva").click()
+        expect(second).to_be_in_viewport(ratio=0.99)
+        expect(self.query).to_be_in_viewport()
+        expect(self.drawer().locator("summary")).to_be_in_viewport()
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

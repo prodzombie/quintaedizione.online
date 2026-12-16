@@ -185,11 +185,49 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         toggle.setAttribute('aria-expanded', 'true');
     }
 
+    const narrow = matchMedia('(max-width: 1150px)');
+    const switcher = desk.querySelector('.desk-switch');
+    const [previous, next] = switcher.querySelectorAll('button');
+    let current;
+
+    function select(card) {
+        current = card;
+        switcher.hidden = !narrow.matches || row.childElementCount < 2;
+        if (switcher.hidden) return;
+        previous.disabled = !card.previousElementSibling;
+        next.disabled = !card.nextElementSibling;
+        const index = Array.prototype.indexOf.call(row.children, card);
+        switcher.querySelector('span').textContent = (index + 1) + ' / ' + row.childElementCount;
+    }
+
+    function reveal(card) {
+        if (narrow.matches) {
+            row.scrollLeft = card.offsetLeft - row.firstElementChild.offsetLeft;
+        } else {
+            card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        }
+    }
+
+    previous.addEventListener('click', () => focusPin(current.previousElementSibling));
+    next.addEventListener('click', () => focusPin(current.nextElementSibling));
+    row.addEventListener('focusin', event => select(event.target.closest('.desk-card')));
+    row.addEventListener('scroll', () => {
+        if (!narrow.matches || switcher.hidden) return;
+        const step = row.children[1].offsetLeft - row.firstElementChild.offsetLeft;
+        const visible = row.children[Math.round(row.scrollLeft / step)];
+        if (visible && visible !== current) select(visible);
+    });
+    narrow.addEventListener('change', () => {
+        select(row.querySelector('.desk-card:focus-within') || current);
+        if (current) reveal(current);
+    });
+
     function updateOrder() {
         for (const card of row.children) {
             card.querySelector('.desk-left').disabled = !card.previousElementSibling;
             card.querySelector('.desk-right').disabled = !card.nextElementSibling;
         }
+        select(row.contains(current) ? current : row.firstElementChild);
         persist();
     }
 
@@ -217,8 +255,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     }
 
     function focusPin(card) {
+        select(card);
         card.focus({ preventScroll: true });
-        card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        reveal(card);
     }
 
     function pin(item, edition, passage, offset) {

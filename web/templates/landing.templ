@@ -55,7 +55,14 @@ templ LandingPage() {
 				</nav>
 			</aside>
 			<section class="desk-table" aria-labelledby="desk-title">
-				<h1 id="desk-title">Schede fissate</h1>
+				<div class="desk-table-head">
+					<h1 id="desk-title">Schede fissate</h1>
+					<div class="desk-switch" role="group" aria-label="Cambia scheda" hidden>
+						<button type="button" aria-label="Scheda precedente">←</button>
+						<span aria-live="polite"></span>
+						<button type="button" aria-label="Scheda successiva">→</button>
+					</div>
+				</div>
 				<p id="desk-unsaved" role="status" hidden>Le modifiche non verranno salvate su questo dispositivo.</p>
 				<div class="desk-cards"></div>
 				<template id="desk-card-template">
