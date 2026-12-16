@@ -12,7 +12,7 @@ import (
 	backgroundsv1 "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
 	classesv1 "github.com/prodzombie/quintaedizione.api/api/proto/classes/v1"
 	conditionsv1 "github.com/prodzombie/quintaedizione.api/api/proto/conditions/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
+	damagetypesv1 "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
 	equipmentv1 "github.com/prodzombie/quintaedizione.api/api/proto/equipment/v1"
 	featsv1 "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
 	languagesv1 "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
@@ -36,9 +36,8 @@ var detailMethods = map[string]struct {
 	response string
 	entity   string
 }{
-	"damage-types": {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
-	"monsters":     {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
-	"rules":        {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
+	"monsters": {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
+	"rules":    {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 }
 
 type Detail struct {
@@ -171,6 +170,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "conditions":
 		response, err := conditionsv1.NewConditionsServiceClient(c.connection).GetCondition(ctx, &conditionsv1.GetConditionRequest{Slug: slug})
 		return response.GetCondition(), err
+	case "damage-types":
+		response, err := damagetypesv1.NewDamageTypesServiceClient(c.connection).GetDamageType(ctx, &damagetypesv1.GetDamageTypeRequest{Slug: slug})
+		return response.GetDamageType(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}

@@ -253,6 +253,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"alignments", "/alignments.v1.AlignmentsService/GetAlignment", "alignment", `{"slug":"lawful-good","name":"Legale buono","abbreviation":"LB","description":["Segue la legge."]}`},
 		{"languages", "/languages.v1.LanguagesService/GetLanguage", "language", `{"slug":"common","name":"Comune","isRare":false,"typicalSpeakers":["Umani"]}`},
 		{"conditions", "/conditions.v1.ConditionsService/GetCondition", "condition", `{"slug":"blinded","name":"Accecato","description":["Primo.","Secondo."]}`},
+		{"damage-types", "/damagetypes.v1.DamageTypesService/GetDamageType", "damageType", `{"slug":"acid","name":"Acido","description":["Corrosivo."]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any
