@@ -240,6 +240,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"magic-items", "/magicitems.v1.MagicItemsService/GetMagicItem", "magicItem", `{"slug":"adamantine-armor","name":"Armatura adamantina","rarity":{"name":"Non comune"},"description":["Primo.","Secondo."]}`},
 		{"classes", "/classes.v1.ClassesService/GetClass", "class", `{"slug":"barbarian","name":"Barbaro","hitDie":12,"progression":{"events":[{"type":"feature","level":1,"grants":{"featureIds":["rage"]}}],"features":[{"slug":"rage","name":"Ira","description":["Entra in ira."]}]}}`},
 		{"subclasses", "/classes.v1.ClassesService/GetSubclass", "subclass", `{"slug":"berserker","name":"Berserker","class":{"slug":"barbarian","name":"Barbaro"},"progression":{"levels":[{"level":3,"features":[{"slug":"frenzy","name":"Frenesia"}]}]}}`},
+		{"backgrounds", "/backgrounds.v1.BackgroundsService/GetBackground", "background", `{"slug":"acolyte","name":"Accolito","benefits":{"feature":{"name":"Rifugio","description":["Un tempio."]}}}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any

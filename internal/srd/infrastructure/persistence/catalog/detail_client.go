@@ -9,7 +9,7 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
+	backgroundsv1 "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
 	classesv1 "github.com/prodzombie/quintaedizione.api/api/proto/classes/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/conditions/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/damagetypes/v1"
@@ -38,7 +38,6 @@ var detailMethods = map[string]struct {
 }{
 	"ability-scores": {"abilities.v1.AbilitiesService", "GetAbilityScore", "abilities.v1.GetAbilityScoreRequest", "abilities.v1.GetAbilityScoreResponse", "abilityScore"},
 	"alignments":     {"alignments.v1.AlignmentsService", "GetAlignment", "alignments.v1.GetAlignmentRequest", "alignments.v1.GetAlignmentResponse", "alignment"},
-	"backgrounds":    {"backgrounds.v1.BackgroundsService", "GetBackground", "backgrounds.v1.GetBackgroundRequest", "backgrounds.v1.GetBackgroundResponse", "background"},
 	"conditions":     {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
 	"damage-types":   {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
 	"equipment":      {"equipment.v1.EquipmentService", "GetEquipment", "equipment.v1.GetEquipmentRequest", "equipment.v1.GetEquipmentResponse", "equipment"},
@@ -145,6 +144,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "subclasses":
 		response, err := classesv1.NewClassesServiceClient(c.connection).GetSubclass(ctx, &classesv1.GetSubclassRequest{Slug: slug, ClassSlug: classSlug})
 		return response.GetSubclass(), err
+	case "backgrounds":
+		response, err := backgroundsv1.NewBackgroundsServiceClient(c.connection).GetBackground(ctx, &backgroundsv1.GetBackgroundRequest{Slug: slug})
+		return response.GetBackground(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
