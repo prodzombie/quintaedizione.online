@@ -101,6 +101,27 @@ func TestR03ComparisonTableRendersColumnAndRowHeaders(t *testing.T) {
 	}
 }
 
+func TestR04ChoiceShowsRequiredCountAndAlternatives(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "feats", Slug: "fixture", Name: "Talento", Complete: true,
+		Fields: map[string]any{"choice": map[string]any{"choose": 2, "from": []any{"A", "B", "C", "D"}}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/feats/5e/fixture", nil))
+	body := html.UnescapeString(response.Body.String())
+	if !strings.Contains(body, "Scegli 2") {
+		t.Fatalf("choice count not rendered: %s", body)
+	}
+	last := -1
+	for _, option := range []string{"A", "B", "C", "D"} {
+		index := strings.Index(body, "<li><span>"+option+"</span></li>")
+		if index <= last {
+			t.Fatalf("choice alternatives missing or reordered: %s", body)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
