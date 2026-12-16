@@ -892,6 +892,25 @@ class Dashboard(unittest.TestCase):
         expect(first).to_be_in_viewport(ratio=0.99)
         self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
 
+    def test_C14_reorder_one_neighbor_and_keep_reading_position(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
+        second.get_by_role("button", name="Espandi").click()
+        expect(second.locator("[data-passage]")).to_be_in_viewport()
+        body = second.locator(".desk-card-reading")
+        body.evaluate("node => node.scrollTop = 470")
+        second.get_by_role("button", name="Sposta a sinistra").press("Enter")
+        expect(second).to_be_focused()
+        expect(second.get_by_role("button", name="Sposta a sinistra")).to_be_disabled()
+        titles = self.page.locator(".desk-card h2")
+        expect(titles).to_have_text(["Attacco", "Prono", "Vantaggio"])
+        self.assertEqual(body.evaluate("node => node.scrollTop"), 470)
+        second.get_by_role("button", name="Sposta a destra").click()
+        expect(titles).to_have_text(["Prono", "Attacco", "Vantaggio"])
+        expect(third.get_by_role("button", name="Sposta a destra")).to_be_disabled()
+        expect(second).to_be_focused()
+        self.assertEqual(body.evaluate("node => node.scrollTop"), 470)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

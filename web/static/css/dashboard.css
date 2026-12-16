@@ -235,16 +235,16 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card-entry :is(p, ul, ol) { margin: 0 0 .85em; }
 .desk-card-entry [data-passage] { box-shadow: inset 3px 0 var(--desk-accent); padding-left: 12px; }
 .desk-card [role="alert"] { color: var(--desk-accent); padding: 8px 18px; font-size: .875rem; }
-.desk-page .desk-card-close {
-  float: right;
+.desk-card-controls { display: flex; float: right; gap: 2px; margin: -4px -6px 0 8px; }
+.desk-page .desk-card-controls button {
   width: 32px;
   height: 32px;
-  margin: -4px -6px 0 8px;
-  font-size: 1.3rem;
+  font-size: 1.2rem;
   line-height: 1;
   background: transparent;
   color: var(--desk-muted);
   border: 0;
   border-radius: 6px;
 }
-.desk-page .desk-card-close:hover { background: var(--color-bg-secondary); color: var(--desk-accent); }
+.desk-page .desk-card-controls button:disabled { opacity: .4; cursor: default; }
+.desk-page .desk-card-controls button:enabled:hover { background: var(--color-bg-secondary); color: var(--desk-accent); }

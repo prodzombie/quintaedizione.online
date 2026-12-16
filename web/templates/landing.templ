@@ -60,7 +60,11 @@ templ LandingPage() {
 				<template id="desk-card-template">
 					<article class="desk-card" tabindex="-1">
 						<div class="desk-card-head">
-							<button class="desk-card-close" type="button" aria-label="Chiudi" title="Chiudi">×</button>
+							<div class="desk-card-controls">
+								<button type="button" class="desk-left" aria-label="Sposta a sinistra" title="Sposta a sinistra">←</button>
+								<button type="button" class="desk-right" aria-label="Sposta a destra" title="Sposta a destra">→</button>
+								<button type="button" class="desk-card-close" aria-label="Chiudi" title="Chiudi">×</button>
+							</div>
 							<h2></h2>
 							<small></small>
 						</div>

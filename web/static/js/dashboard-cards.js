@@ -44,12 +44,31 @@ function dashboardCards(desk, dismiss, showPassage) {
         toggle.setAttribute('aria-expanded', 'true');
     }
 
+    function updateOrder() {
+        for (const card of row.children) {
+            card.querySelector('.desk-left').disabled = !card.previousElementSibling;
+            card.querySelector('.desk-right').disabled = !card.nextElementSibling;
+        }
+    }
+
+    function move(card, left) {
+        const neighbor = left ? card.previousElementSibling : card.nextElementSibling;
+        if (!neighbor) return;
+        const reading = card.querySelector('.desk-card-reading');
+        const offset = reading.scrollTop;
+        row.insertBefore(card, left ? neighbor : neighbor.nextElementSibling);
+        reading.scrollTop = offset;
+        updateOrder();
+        focusPin(card);
+    }
+
     function removePin(state) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
         state.request?.abort();
         card.remove();
         pins.delete(item.href);
+        updateOrder();
         (neighbor || document.querySelector('#landing-search-query')).focus();
     }
 
@@ -89,8 +108,11 @@ function dashboardCards(desk, dismiss, showPassage) {
             toggle.setAttribute('aria-expanded', 'false');
         });
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
+        card.querySelector('.desk-left').addEventListener('click', () => move(card, true));
+        card.querySelector('.desk-right').addEventListener('click', () => move(card, false));
         pins.set(item.href, state);
         row.append(card);
+        updateOrder();
         focusPin(card);
     }
 
