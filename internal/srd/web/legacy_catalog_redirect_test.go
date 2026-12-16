@@ -65,6 +65,22 @@ func TestLegacyCatalogKeepsPartialResourcesEmbeddedAndRedirectsCompleteMonster(t
 	}
 }
 
+func TestS06LegacySpellTitleAndCatalogHitShareCanonicalHref(t *testing.T) {
+	hit := catalog.SearchResult{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco"}
+	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{hit.Name: {hit}}}
+	details := legacyCatalogDetailReader{"fireball": {ResourceType: "spells", Slug: "fireball", Name: hit.Name, Complete: true}}
+	lookup := func(context.Context, string, string, string) (string, error) { return "Palla di fuoco", nil }
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5.5e": searcher}, map[string]CatalogDetailReader{"5.5e": details}, lookup, nil))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/srd/incantesimi/5.5e/palla-di-fuoco", nil))
+	want := catalogHref("5.5e", hit.ResourceType, hit.Slug, hit.ClassSlug)
+	if response.Code != http.StatusMovedPermanently || response.Header().Get("Location") != want {
+		t.Fatalf("legacy spell redirected to %q, want canonical catalog key %q", response.Header().Get("Location"), want)
+	}
+}
+
 func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 	for _, tc := range []struct{ collection, edition, kind string }{
 		{"incantesimi", "5e", "spells"},

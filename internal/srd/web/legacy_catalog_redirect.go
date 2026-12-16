@@ -82,14 +82,18 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
-		location := "/catalog/" + url.PathEscape(match.ResourceType) + "/" + url.PathEscape(source) + "/" + url.PathEscape(match.Slug)
+		location := catalogHref(source, match.ResourceType, match.Slug, match.ClassSlug)
+		parsed, err := url.Parse(location)
+		if err != nil || parsed.Path == "" {
+			serveLegacyCatalogFallback(w, r, fallback)
+			return
+		}
 		query := r.URL.Query()
 		if match.ClassSlug != "" {
 			query.Set("class_slug", match.ClassSlug)
 		}
-		if encoded := query.Encode(); encoded != "" {
-			location += "?" + encoded
-		}
+		parsed.RawQuery = query.Encode()
+		location = parsed.String()
 		http.Redirect(w, r, location, http.StatusMovedPermanently)
 	})
 }
