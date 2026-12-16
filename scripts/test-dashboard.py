@@ -101,6 +101,27 @@ class Dashboard(unittest.TestCase):
         self.query.focus()
         expect(self.page.get_by_role("search")).to_have_css("outline-style", "solid")
 
+    def catalog(self, *rows):
+        requests = []
+
+        def reply(route):
+            requests.append(route.request.url.split("?", 1)[1])
+            route.fulfill(json={"revision": "r1", "items": list(rows)})
+
+        self.page.route("**/dashboard/names?*", reply)
+        return requests
+
+    def ready(self):
+        expect(self.page.locator(".desk")).to_have_attribute("data-ready", "true")
+
+    def test_H05_active_list(self):
+        requests = self.catalog({"name": "Palla di fuoco", "kind": "Incantesimo",
+                                 "href": "/catalog/spells/5.5e/fireball"})
+        self.home()
+        self.ready()
+        self.assertEqual(requests, ["edition=5.5e"])
+        expect(self.page.locator("#desk-count")).to_have_text("1 voce")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

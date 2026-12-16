@@ -2,6 +2,12 @@ package templates
 
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 
+import pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
+
+templ dashboardAssets() {
+	<script src={ pkgweb.ScriptAssetPath("js/dashboard.js") } defer></script>
+}
+
 templ dashboardSearch() {
 	<form id="catalog-search-form" class="desk-search" action="/cerca" method="get" role="search">
 		<label class="sr-only" for="landing-search-query">Cerca nel compendio</label>
@@ -19,12 +25,12 @@ templ dashboardSearch() {
 }
 
 templ LandingPage() {
-	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", nil) {
+	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", dashboardAssets()) {
 		<div class="desk">
 			<aside class="desk-rail" aria-label="Consultazione">
 				<div id="landing-search-results" aria-live="polite"></div>
 				<nav id="desk-index" aria-label="Tutto il compendio">
-					<h2>Indice</h2>
+					<h2>Indice <span id="desk-count" role="status"></span></h2>
 					for _, group := range collections.GetGroups() {
 						<section>
 							<h3>{ group.Label }</h3>
