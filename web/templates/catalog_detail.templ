@@ -14,9 +14,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 			<h1 id="item-title" class="item-title">{ data.Name }</h1>
 			if len(data.DescriptionParagraphs) > 0 {
 				<div class="item-description">
-					for _, paragraph := range data.DescriptionParagraphs {
-						<p>{ paragraph }</p>
-					}
+					@templ.Raw(data.DescriptionHTML)
 				</div>
 			}
 			@catalogFields(data.Fields)

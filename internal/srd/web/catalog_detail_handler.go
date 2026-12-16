@@ -5,12 +5,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 	siteTemplates "github.com/emiliopalmerini/quintaedizione.online/web/templates"
+	"github.com/gomarkdown/markdown"
+	"github.com/gomarkdown/markdown/ast"
+	mdhtml "github.com/gomarkdown/markdown/html"
+	"github.com/gomarkdown/markdown/parser"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -68,6 +73,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
+	data.DescriptionHTML = renderCatalogProse(data.Description)
 	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(detail.Fields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
@@ -76,6 +82,27 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func renderCatalogProse(source string) string {
+	if strings.TrimSpace(source) == "" {
+		return ""
+	}
+	root := parser.New().Parse([]byte(source))
+	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
+		link, ok := node.(*ast.Link)
+		if !entering || !ok {
+			return ast.GoToNext
+		}
+		destination := string(link.Destination)
+		parsed, err := url.Parse(destination)
+		if err != nil || parsed.Scheme != "" && parsed.Scheme != "http" && parsed.Scheme != "https" {
+			link.Destination = nil
+		}
+		return ast.GoToNext
+	})
+	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML})
+	return string(markdown.Render(root, renderer))
 }
 
 func readableDescriptionParagraphs(value any) []string {

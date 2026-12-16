@@ -70,6 +70,28 @@ func TestR01ReaderAnswerPrecedesExportControls(t *testing.T) {
 	}
 }
 
+func TestR02SuppliedMarkdownRendersAsSafeReadableProse(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "rules", Slug: "fixture", Name: "Regola", Complete: true,
+		Fields: map[string]any{"description": "Primo paragrafo.\n\nSecondo **importante**.\n\n- Uno\n- Due\n\n<script>alert(1)</script>\n\n[pericolo](javascript:alert(1))"},
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/rules/5e/fixture", nil))
+	visible, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	_, visible, _ = strings.Cut(visible, `<article `)
+	visible, _, _ = strings.Cut(visible, "</article>")
+	for _, expected := range []string{"<p>Primo paragrafo.</p>", "<strong>importante</strong>", "<li>Uno</li>", "<li>Due</li>"} {
+		if !strings.Contains(visible, expected) {
+			t.Errorf("rendered prose missing %q in %s", expected, visible)
+		}
+	}
+	if strings.Contains(visible, "<script>") || strings.Contains(visible, "alert(1)") || strings.Contains(visible, "**importante**") || strings.Contains(visible, `href="javascript:`) {
+		t.Fatalf("unsafe or unrendered Markdown reached the page: %s", visible)
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

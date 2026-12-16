@@ -164,6 +164,7 @@ type CatalogDetailData struct {
 	Slug                  string
 	Name                  string
 	Description           string
+	DescriptionHTML       string
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
