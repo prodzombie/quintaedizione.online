@@ -1377,7 +1377,7 @@ function selectedPlainText(selection) {
 	var wrapper = document.createElement('div');
 	wrapper.appendChild(selection.getRangeAt(0).cloneContents());
 	var output = [];
-	var blockTags = /^(ADDRESS|ARTICLE|BLOCKQUOTE|DIV|H[1-6]|LI|P|PRE|SECTION|TR)$/;
+	var blockTags = /^(ADDRESS|ARTICLE|BLOCKQUOTE|DD|DIV|DT|H[1-6]|LI|P|PRE|SECTION|TR)$/;
 	function walk(node) {
 		if (node.nodeType === Node.TEXT_NODE) {
 			output.push(node.nodeValue);
