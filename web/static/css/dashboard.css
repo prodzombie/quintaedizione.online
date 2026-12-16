@@ -146,3 +146,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 }
 .desk-more:hover { background: var(--color-hover); }
 .desk-progress { color: var(--desk-muted); font-size: .875rem; padding: 14px 16px; }
+.desk-excerpt { margin-top: 6px; color: var(--color-text); font-size: .9rem; }
+.desk-excerpt b { display: block; font-size: .8rem; }
+.desk-page mark { background-color: var(--primary-light); color: inherit; text-decoration: underline; text-decoration-color: var(--desk-accent); }

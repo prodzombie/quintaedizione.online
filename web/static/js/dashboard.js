@@ -14,7 +14,21 @@
     const results = document.querySelector('#landing-search-results');
     let pending;
 
-    function resultLink({ item, english, score }) {
+    function showPassage(link, passage) {
+        const excerpt = document.createElement('span');
+        excerpt.className = 'desk-excerpt';
+        if (passage.heading) {
+            const heading = document.createElement('b');
+            heading.textContent = passage.heading;
+            excerpt.append(heading);
+        }
+        const mark = document.createElement('mark');
+        mark.textContent = passage.match;
+        excerpt.append(passage.before || '', mark, passage.after || '');
+        link.append(excerpt);
+    }
+
+    function resultLink({ item, english, score, passage }) {
         const link = document.createElement('a');
         link.className = 'desk-result';
         link.href = item.href;
@@ -34,6 +48,7 @@
             hint.textContent = english ? 'Nome inglese · ' + item.alias : 'Nome simile';
             link.append(hint);
         }
+        if (passage) showPassage(link, passage);
         return link;
     }
 

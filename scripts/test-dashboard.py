@@ -334,6 +334,17 @@ class Dashboard(unittest.TestCase):
         expect(self.results.locator("a strong")).to_have_text(["Fuga", "Goblin guerriero"])
         expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_hidden()
 
+    def test_T02_mark_source_as_text(self):
+        self.page.route("**/dashboard/passages?*", lambda route: route.fulfill(json={"items": [
+            {"href": "/srd/glossario/5.5e/concentrazione", "heading": "Concentrazione", "at": "p1",
+             "before": "<img> ", "match": "metà", "after": " dei danni subiti"},
+        ]}))
+        self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": "/srd/glossario/5.5e/concentrazione"})
+        self.query.fill("meta")
+        expect(self.results.locator("mark")).to_have_text("metà")
+        expect(self.results.get_by_role("link")).to_contain_text("<img> metà dei danni subiti")
+        expect(self.results.locator("img")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
