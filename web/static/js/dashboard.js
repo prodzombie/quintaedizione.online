@@ -89,6 +89,7 @@
         return Infinity;
     }
 
+    const italian = new Intl.Collator('it');
     function matchNames(text) {
         const term = fold(text);
         const words = term.split(' ');
@@ -99,7 +100,10 @@
             const score = Math.min(it, en);
             if (score !== Infinity) matches.push({ item, score, english: en < it });
         }
-        return matches;
+        return matches.sort((a, b) => a.score - b.score ||
+            Number(a.english) - Number(b.english) ||
+            italian.compare(a.item.name, b.item.name) ||
+            a.item.href.localeCompare(b.item.href));
     }
 
     function search() {

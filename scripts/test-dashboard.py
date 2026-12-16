@@ -222,6 +222,16 @@ class Dashboard(unittest.TestCase):
             self.query.fill(value)
             expect(self.results.get_by_role("link")).to_have_count(0)
 
+    def test_N07_deterministic_ranking(self):
+        rows = [("Palla di fuoco", ""), ("La pala", ""), ("Pala di ferro", ""),
+                ("Pala", ""), ("Vanga", "Pala"), ("Rana", "Palace")]
+        self.lookup(*({"name": name, "alias": alias, "kind": "Voce", "href": f"/srd/regole/5e/{i}"}
+                      for i, (name, alias) in enumerate(rows)))
+        self.query.fill("pala")
+        expect(self.results.locator("a strong")).to_have_text([
+            "Pala", "Vanga", "Pala di ferro", "Rana", "La pala", "Palla di fuoco",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
