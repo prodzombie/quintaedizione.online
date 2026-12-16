@@ -52,12 +52,17 @@ type passageEdition struct {
 
 type DashboardPassageIndex struct {
 	snapshots *catalog.SearchSnapshots
+	embedded  EmbeddedPassageReader
 	mu        sync.Mutex
 	editions  map[string]*passageEdition
 }
 
-func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots) *DashboardPassageIndex {
-	return &DashboardPassageIndex{snapshots: snapshots, editions: make(map[string]*passageEdition)}
+func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded ...EmbeddedPassageReader) *DashboardPassageIndex {
+	index := &DashboardPassageIndex{snapshots: snapshots, editions: make(map[string]*passageEdition)}
+	if len(embedded) > 0 {
+		index.embedded = embedded[0]
+	}
+	return index
 }
 
 func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, after string) (DashboardPassagesResponse, error) {
@@ -65,28 +70,45 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if utf8.RuneCountInString(query) < 3 {
 		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
 	}
-	if index.snapshots == nil {
+	if index.snapshots == nil && index.embedded == nil {
 		return DashboardPassagesResponse{}, fmt.Errorf("catalog passages unavailable")
 	}
 	entry := index.edition(edition)
 	entry.mu.Lock()
-	defer entry.mu.Unlock()
 	if entry.revision == "" {
-		snapshot, err := index.snapshots.Read(ctx, edition)
-		if err != nil {
-			return DashboardPassagesResponse{}, err
-		}
-		entry.revision = snapshot.Revision
-		for _, document := range snapshot.Items {
-			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-			if href == "" {
-				continue
+		if index.snapshots != nil {
+			snapshot, err := index.snapshots.Read(ctx, edition)
+			if err != nil {
+				entry.mu.Unlock()
+				return DashboardPassagesResponse{}, err
 			}
-			for _, section := range document.Sections {
-				if section.ID == "" || section.Text == "" {
+			entry.revision = snapshot.Revision
+			for _, document := range snapshot.Items {
+				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
+				if href == "" {
 					continue
 				}
-				entry.sections = append(entry.sections, passageSection{href: href, heading: section.Heading, id: section.ID, text: section.Text})
+				for _, section := range document.Sections {
+					if section.ID == "" || section.Text == "" {
+						continue
+					}
+					entry.sections = append(entry.sections, passageSection{href: href, heading: section.Heading, id: section.ID, text: section.Text})
+				}
+			}
+		}
+		if index.embedded != nil {
+			sections, revision, err := index.embedded.ListDashboardPassages(ctx, edition)
+			if err != nil {
+				entry.mu.Unlock()
+				return DashboardPassagesResponse{}, err
+			}
+			if entry.revision == "" {
+				entry.revision = revision
+			} else {
+				entry.revision += "|" + revision
+			}
+			for _, section := range sections {
+				entry.sections = append(entry.sections, passageSection{href: section.Href, heading: section.Heading, id: section.ID, text: section.Text})
 			}
 		}
 		sort.Slice(entry.sections, func(i, j int) bool {
@@ -96,12 +118,15 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			return entry.sections[i].id < entry.sections[j].id
 		})
 	}
+	sections := entry.sections
+	revision := entry.revision
+	entry.mu.Unlock()
 	if after != "" {
 		return DashboardPassagesResponse{}, fmt.Errorf("unsupported continuation token")
 	}
-	var matches []DashboardPassageItem
+	matches := make([]DashboardPassageItem, 0)
 	needle := strings.ToLower(query)
-	for _, section := range entry.sections {
+	for _, section := range sections {
 		searchText := strings.ToLower(section.text)
 		from := 0
 		for from <= len(searchText)-len(needle) {
@@ -131,7 +156,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			}
 			matches = append(matches, DashboardPassageItem{
 				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
-				At: makePassageLocator(entry.revision, section, start, end),
+				At: makePassageLocator(revision, section, start, end),
 			})
 			from = end
 		}
@@ -159,8 +184,8 @@ func makePassageLocator(revision string, section passageSection, start, end int)
 	return base64.RawURLEncoding.EncodeToString(data)
 }
 
-func DashboardPassagesHandler(snapshots *catalog.SearchSnapshots, defaultEdition string) http.Handler {
-	index := NewDashboardPassageIndex(snapshots)
+func DashboardPassagesHandler(snapshots *catalog.SearchSnapshots, defaultEdition string, embedded ...EmbeddedPassageReader) http.Handler {
+	index := NewDashboardPassageIndex(snapshots, embedded...)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {

@@ -168,7 +168,7 @@ func main() {
 	if len(searchDocumentReaders) > 0 {
 		dashboardSnapshots = catalogPersistence.NewSearchSnapshots(searchDocumentReaders)
 	}
-	web.RegisterDashboardRoutes(mux, dashboardSnapshots, web.NewIndexedEmbeddedNames(searchService, monsterReader), defaultSourceShort)
+	web.RegisterDashboardRoutes(mux, dashboardSnapshots, web.NewIndexedEmbeddedNames(searchService, monsterReader), defaultSourceShort, web.NewStoreEmbeddedPassages(store))
 
 	// Landing page
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
