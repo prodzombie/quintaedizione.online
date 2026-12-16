@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
+	abilitiesv1 "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
 	ancestryv1 "github.com/prodzombie/quintaedizione.api/api/proto/ancestry/v1"
 	backgroundsv1 "github.com/prodzombie/quintaedizione.api/api/proto/backgrounds/v1"
@@ -36,14 +36,13 @@ var detailMethods = map[string]struct {
 	response string
 	entity   string
 }{
-	"ability-scores": {"abilities.v1.AbilitiesService", "GetAbilityScore", "abilities.v1.GetAbilityScoreRequest", "abilities.v1.GetAbilityScoreResponse", "abilityScore"},
-	"alignments":     {"alignments.v1.AlignmentsService", "GetAlignment", "alignments.v1.GetAlignmentRequest", "alignments.v1.GetAlignmentResponse", "alignment"},
-	"conditions":     {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
-	"damage-types":   {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
-	"languages":      {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
-	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
-	"rules":          {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
-	"skills":         {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
+	"alignments":   {"alignments.v1.AlignmentsService", "GetAlignment", "alignments.v1.GetAlignmentRequest", "alignments.v1.GetAlignmentResponse", "alignment"},
+	"conditions":   {"conditions.v1.ConditionsService", "GetCondition", "conditions.v1.GetConditionRequest", "conditions.v1.GetConditionResponse", "condition"},
+	"damage-types": {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
+	"languages":    {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
+	"monsters":     {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
+	"rules":        {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
+	"skills":       {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
 }
 
 type Detail struct {
@@ -161,6 +160,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "proficiencies":
 		response, err := proficienciesv1.NewProficienciesServiceClient(c.connection).GetProficiency(ctx, &proficienciesv1.GetProficiencyRequest{Slug: slug})
 		return response.GetProficiency(), err
+	case "ability-scores":
+		response, err := abilitiesv1.NewAbilitiesServiceClient(c.connection).GetAbilityScore(ctx, &abilitiesv1.GetAbilityScoreRequest{Slug: slug})
+		return response.GetAbilityScore(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}

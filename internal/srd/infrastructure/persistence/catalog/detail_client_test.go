@@ -248,6 +248,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 		{"equipment-categories", "/equipment.v1.EquipmentService/GetEquipmentCategory", "category", `{"slug":"adventuring-gear","name":"Equipaggiamento","equipment":[{"kind":"equipment","reference":{"slug":"rope","name":"Corda"}}]}`},
 		{"poisons", "/poisons.v1.PoisonsService/GetPoison", "poison", `{"slug":"assassins-blood","name":"Sangue dell'assassino","cost":"150","description":["Ingestione."]}`},
 		{"proficiencies", "/proficiencies.v1.ProficienciesService/GetProficiency", "proficiency", `{"slug":"light-armor","name":"Armature leggere","subject":{"kind":"equipment-categories","reference":{"slug":"light-armor","name":"Armatura leggera"}}}`},
+		{"ability-scores", "/abilities.v1.AbilitiesService/GetAbilityScore", "abilityScore", `{"slug":"str","name":"FOR","fullName":"Forza","skills":[{"slug":"athletics","name":"Atletica"}]}`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			var want map[string]any
