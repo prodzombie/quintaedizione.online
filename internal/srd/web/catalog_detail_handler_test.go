@@ -441,6 +441,31 @@ func TestR17ClassGainsUseAnAscendingLevelTable(t *testing.T) {
 	}
 }
 
+func TestR18SubclassNamesParentBeforeOrderedFeatures(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "subclasses", Slug: "berserker", Name: "Cammino del berserker", Complete: true,
+		Fields: map[string]any{
+			"class": map[string]any{"slug": "barbarian", "name": "Barbaro"},
+			"features": []any{
+				map[string]any{"level": 6, "name": "Ritorsione", "description": "Rispondi a un attacco."},
+				map[string]any{"level": 3, "name": "Frenesia", "description": "Entri in frenesia."},
+			},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/subclasses/5e/berserker?class_slug=barbarian", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Progressione di sottoclasse", "Barbaro", "Livello", `<th scope="row">3</th>`, "Frenesia", `<th scope="row">6</th>`, "Ritorsione"}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("subclass parent or gain %q missing/out of order: %s", part, article)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,

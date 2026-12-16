@@ -170,6 +170,7 @@ type CatalogDetailData struct {
 	MonsterTurn           *CatalogMonsterTurn
 	ClassProgression      *CatalogClassProgression
 	ClassHitDie           string
+	SubclassProgression   *CatalogSubclassProgression
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -222,6 +223,19 @@ type CatalogClassProgressionRow struct {
 }
 
 type CatalogClassFeature struct {
+	Slug            string
+	Name            string
+	DescriptionHTML string
+}
+
+type CatalogSubclassProgression struct {
+	ParentName string
+	ParentHref string
+	Rows       []CatalogClassProgressionRow
+	Features   []CatalogSubclassFeature
+}
+
+type CatalogSubclassFeature struct {
 	Slug            string
 	Name            string
 	DescriptionHTML string

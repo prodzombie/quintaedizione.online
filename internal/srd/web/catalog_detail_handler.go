@@ -92,6 +92,12 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 			displayFields = withoutClassProgressionFields(detail.Fields)
 		}
 	}
+	if detail.ResourceType == "subclasses" {
+		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
+		if data.SubclassProgression != nil {
+			displayFields = withoutSubclassProgressionFields(detail.Fields)
+		}
+	}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		if data.SpellResolution != nil {
@@ -106,6 +112,57 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func withoutSubclassProgressionFields(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if key != "class" && key != "features" {
+			copy[key] = value
+		}
+	}
+	return copy
+}
+
+func catalogSubclassProgression(fields map[string]any, edition string) *models.CatalogSubclassProgression {
+	parent, ok := fields["class"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	classSlug, _ := parent["slug"].(string)
+	className, _ := parent["name"].(string)
+	parentHref := (catalogPage{edition: edition}).referenceURL("classes", classSlug)
+	if className == "" || parentHref == "" {
+		return nil
+	}
+	features, _ := fields["features"].([]any)
+	levels := map[int][]models.CatalogClassFeature{}
+	var details []models.CatalogSubclassFeature
+	for index, raw := range features {
+		feature, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		level, err := strconv.Atoi(fmt.Sprint(feature["level"]))
+		name, _ := feature["name"].(string)
+		if err != nil || name == "" {
+			continue
+		}
+		anchor := fmt.Sprintf("subclass-feature-%d-%d", level, index)
+		description := readableDescriptionParagraphs(feature["description"])
+		levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
+		details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})
+	}
+	orderedLevels := make([]int, 0, len(levels))
+	for level := range levels {
+		orderedLevels = append(orderedLevels, level)
+	}
+	sort.Ints(orderedLevels)
+	result := &models.CatalogSubclassProgression{ParentName: className, ParentHref: parentHref, Features: details}
+	for _, level := range orderedLevels {
+		result.Rows = append(result.Rows, models.CatalogClassProgressionRow{Level: level, Features: levels[level]})
+	}
+	return result
 }
 
 func withoutClassProgressionFields(fields map[string]any) map[string]any {

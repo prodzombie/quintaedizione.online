@@ -122,6 +122,30 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					}
 				</section>
 			}
+			if data.SubclassProgression != nil {
+				<section class="catalog-subclass-progression" aria-labelledby="subclass-progression-title">
+					<h2 id="subclass-progression-title">Progressione di sottoclasse</h2>
+					<p>Classe: <a href={ data.SubclassProgression.ParentHref }>{ data.SubclassProgression.ParentName }</a></p>
+					<table>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
+						<tbody>
+							for _, row := range data.SubclassProgression.Rows {
+								<tr><th scope="row">{ row.Level }</th><td>
+									for _, feature := range row.Features {
+										<a href={ "#" + feature.Slug }>{ feature.Name }</a>
+									}
+								</td></tr>
+							}
+						</tbody>
+					</table>
+					for _, feature := range data.SubclassProgression.Features {
+						<section id={ feature.Slug }>
+							<h3>{ feature.Name }</h3>
+							@templ.Raw(feature.DescriptionHTML)
+						</section>
+					}
+				</section>
+			}
 			if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)
