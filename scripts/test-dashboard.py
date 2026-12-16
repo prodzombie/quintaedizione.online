@@ -309,6 +309,15 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#landing-search-results a")).to_contain_text("Palla di fuoco")
         expect(self.page.get_by_text("Risultati parziali")).to_be_hidden()
 
+    def test_N14_whitespace_returns_to_index(self):
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("p")
+        index = self.page.get_by_role("navigation", name="Tutto il compendio")
+        expect(index).to_be_hidden()
+        self.query.fill("    ")
+        expect(index).to_be_visible()
+        expect(self.results.get_by_role("link")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
