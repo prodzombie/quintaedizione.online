@@ -153,12 +153,23 @@
         more();
     }
 
+    function countLabel(total) {
+        if (!total) return 'Nessun risultato';
+        return total === 1 ? '1 risultato' : total + ' risultati';
+    }
+
+    function searchStatus() {
+        const status = document.createElement('div');
+        status.className = 'desk-progress';
+        status.setAttribute('role', 'status');
+        results.append(status);
+        return status;
+    }
+
     function passages(text, matches) {
         const byHref = new Map(matches.map(hit => [hit.item.href, hit]));
         const request = pending = new AbortController();
-        const status = document.createElement('div');
-        status.className = 'desk-progress';
-        results.append(status);
+        const status = searchStatus();
 
         function nextButton(label, after) {
             const button = document.createElement('button');
@@ -191,10 +202,8 @@
                         status.before(resultLink(row));
                     }
                 }
-                status.textContent = '';
+                status.textContent = countLabel(byHref.size);
                 if (data.next) nextButton('Altri passaggi', data.next);
-                else if (!byHref.size) status.textContent = 'Nessun risultato';
-                else status.remove();
             } catch {
                 if (request.signal.aborted) return;
                 status.textContent = 'Ricerca nel testo non disponibile';
@@ -219,7 +228,7 @@
         const matches = matchNames(text);
         renderNames(matches);
         if (Array.from(text).length >= 3) passages(text, matches);
-        else if (!matches.length) results.textContent = 'Nessun risultato';
+        else searchStatus().textContent = countLabel(matches.length);
     }
 
     query.removeAttribute('minlength');

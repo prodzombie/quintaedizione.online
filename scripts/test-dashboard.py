@@ -427,6 +427,17 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_text("Voce 20", exact=True)).to_be_visible()
         expect(self.results.get_by_role("button", name="Altri passaggi")).to_have_count(0)
 
+    def test_T08_announce_without_moving_focus(self):
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda route: held.append(route))
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.query.fill("prono")
+        status = self.results.get_by_role("status")
+        expect(status).to_contain_text("Cerco anche nel testo…")
+        held[0].fulfill(json={"items": []})
+        expect(status).to_have_text("1 risultato")
+        expect(self.query).to_be_focused()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

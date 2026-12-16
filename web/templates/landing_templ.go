@@ -116,7 +116,7 @@ func LandingPage() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"desk\"><aside class=\"desk-rail\" aria-label=\"Consultazione\"><div id=\"desk-offline\" role=\"status\" hidden>Indice non disponibile <button type=\"button\">Riprova</button></div><div id=\"desk-partial\" hidden>Risultati parziali</div><div id=\"landing-search-results\" aria-live=\"polite\"></div><nav id=\"desk-index\" aria-label=\"Tutto il compendio\"><h2>Indice <span id=\"desk-count\" role=\"status\"></span></h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"desk\"><aside class=\"desk-rail\" aria-label=\"Consultazione\"><div id=\"desk-offline\" role=\"status\" hidden>Indice non disponibile <button type=\"button\">Riprova</button></div><div id=\"desk-partial\" hidden>Risultati parziali</div><div id=\"landing-search-results\"></div><nav id=\"desk-index\" aria-label=\"Tutto il compendio\"><h2>Indice <span id=\"desk-count\" role=\"status\"></span></h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
