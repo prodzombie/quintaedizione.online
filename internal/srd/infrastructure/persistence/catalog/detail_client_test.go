@@ -6,11 +6,12 @@ import (
 	"net"
 	"testing"
 
+	catalogv1 "github.com/prodzombie/quintaedizione.api/api/proto/catalog/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/proto"
 )
 
 type spellDetailServer struct {
@@ -32,26 +33,15 @@ func (s *typedMonsterServer) GetMonster(_ context.Context, req *monstersv1.GetMo
 		Name: "Ghoul",
 		Size: "Media",
 	}
-	fields := resource.ProtoReflect().Descriptor().Fields()
-	set := func(name protoreflect.Name, value protoreflect.Value) {
-		if field := fields.ByName(name); field != nil {
-			resource.ProtoReflect().Set(field, value)
-		}
-	}
 	if !s.sparse {
-		set("type", protoreflect.ValueOfString("undead"))
-		set("hit_points", protoreflect.ValueOfInt32(22))
+		resource.Type = "undead"
+		resource.HitPoints = &monstersv1.Monster_HitPoints{Value: 22, Roll: proto.String("5d8")}
 	}
-	set("challenge_rating", protoreflect.ValueOfFloat64(1))
-	set("xp", protoreflect.ValueOfInt64(200))
-	appendString := func(name protoreflect.Name, value string) {
-		if field := fields.ByName(name); field != nil {
-			resource.ProtoReflect().Mutable(field).List().Append(protoreflect.ValueOfString(value))
-		}
-	}
-	appendString("damage_resistances", "necrotic")
-	appendString("damage_immunities", "poison")
-	appendString("damage_vulnerabilities", "radiant")
+	resource.ChallengeRating = 1
+	resource.Xp = 200
+	resource.DamageResistances = []string{"necrotic"}
+	resource.DamageImmunities = []string{"poison"}
+	resource.DamageVulnerabilities = []string{"radiant"}
 	return &monstersv1.GetMonsterResponse{Monster: resource}, nil
 }
 
@@ -141,10 +131,10 @@ func (s *spellDetailServer) GetSpell(ctx context.Context, req *spellsv1.GetSpell
 		s.language = md.Get("accept-language")[0]
 	}
 	return &spellsv1.GetSpellResponse{Spell: &spellsv1.Spell{
-		Slug:       req.GetSlug(),
-		Name:       "Palla di fuoco",
-		Range:      "45 m",
-		SchoolSlug: "evocation",
+		Slug:      req.GetSlug(),
+		Name:      "Palla di fuoco",
+		Targeting: &spellsv1.Targeting{Range: proto.String("45 m")},
+		School:    &catalogv1.Reference{Slug: "evocation", Name: "Invocazione"},
 	}}, nil
 }
 
@@ -172,7 +162,9 @@ func TestGetDetailFetchesLocalizedSpellAndMarksPartialData(t *testing.T) {
 	if server.slug != "fireball" || server.language != "it" {
 		t.Fatalf("server received slug=%q language=%q", server.slug, server.language)
 	}
-	if detail.Name != "Palla di fuoco" || detail.Fields["range"] != "45 m" || detail.Complete {
+	targeting, _ := detail.Fields["targeting"].(map[string]any)
+	school, _ := detail.Fields["school"].(map[string]any)
+	if detail.Name != "Palla di fuoco" || targeting["range"] != "45 m" || school["slug"] != "evocation" || detail.Complete {
 		t.Fatalf("unexpected detail: %#v", detail)
 	}
 }
@@ -201,12 +193,10 @@ func TestGetMonsterReturnsTypedCombatProperties(t *testing.T) {
 	if server.gotSlug != "ghoul" || got.Slug != "ghoul" || got.Name != "Ghoul" || got.Size != "Media" {
 		t.Fatalf("GetMonster = %#v, request slug %q", got, server.gotSlug)
 	}
-	if got.HasCombatStats {
-		if got.Type != "undead" || got.ChallengeRating != 1 || got.XP != 200 || got.HitPoints != 22 || got.DamageResistances[0] != "necrotic" || got.DamageImmunities[0] != "poison" || got.DamageVulnerabilities[0] != "radiant" {
-			t.Fatalf("typed combat properties = %#v", got)
-		}
-	} else if got.Type != "" || got.XP != 0 {
-		t.Fatalf("partial client populated unavailable combat properties: %#v", got)
+	if !got.HasCombatStats || got.Type != "undead" || got.ChallengeRating != 1 || got.XP != 200 ||
+		got.HitPoints != 22 || got.HitPointsRoll != "5d8" || got.DamageResistances[0] != "necrotic" ||
+		got.DamageImmunities[0] != "poison" || got.DamageVulnerabilities[0] != "radiant" {
+		t.Fatalf("typed combat properties = %#v", got)
 	}
 }
 

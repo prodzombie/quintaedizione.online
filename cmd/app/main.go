@@ -130,7 +130,7 @@ func main() {
 	for edition, client := range catalogClients {
 		monsterCatalogs[edition] = client
 	}
-	monsterReader := combatCatalog.NewEditionAwareMonsterReader(monsterCatalogs, combatSrdPersistence.NewMonsterReader(repo))
+	monsterReader := combatCatalog.NewMonsterReader(monsterCatalogs, combatSrdPersistence.NewMonsterReader(repo))
 	cartPricer := combatEncounter.NewCartPricer(logger, monsterReader, encounterRepo)
 
 	encounterHandler := combatHandlers.NewEncounterHandler(encounterService, queryHandler, cartPricer, monsterReader, logger)

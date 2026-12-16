@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/abilities/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/alignments/v1"
@@ -18,7 +17,6 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/feats/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/proficiencies/v1"
@@ -68,13 +66,13 @@ type Detail struct {
 }
 
 type MonsterResource struct {
-	Slug                  string              `json:"slug"`
-	Name                  string              `json:"name"`
-	Size                  string              `json:"size"`
-	SwimSpeed             string              `json:"swimSpeed"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	Size string `json:"size"`
+
 	Type                  string              `json:"type"`
 	ChallengeRating       float64             `json:"challengeRating"`
-	XP                    jsonInt64           `json:"xp"`
+	XP                    int64               `json:"xp"`
 	HitPoints             int32               `json:"hitPoints"`
 	HitPointsRoll         string              `json:"hitPointsRoll"`
 	ArmorClass            []MonsterArmorClass `json:"armorClass"`
@@ -84,25 +82,6 @@ type MonsterResource struct {
 	DamageImmunities      []string            `json:"damageImmunities"`
 	HasCombatStats        bool                `json:"-"`
 	RawJSON               json.RawMessage     `json:"-"`
-}
-
-type jsonInt64 int64
-
-func (value *jsonInt64) UnmarshalJSON(encoded []byte) error {
-	var text string
-	if len(encoded) > 0 && encoded[0] == '"' {
-		if err := json.Unmarshal(encoded, &text); err != nil {
-			return err
-		}
-	} else {
-		text = string(encoded)
-	}
-	parsed, err := strconv.ParseInt(text, 10, 64)
-	if err != nil {
-		return err
-	}
-	*value = jsonInt64(parsed)
-	return nil
 }
 
 type MonsterArmorClass struct {
@@ -117,14 +96,6 @@ type MonsterSpeed struct {
 	Swim   string `json:"swim"`
 	Climb  string `json:"climb"`
 	Burrow string `json:"burrow"`
-}
-
-type monsterCombatScalarProperties interface {
-	GetType() string
-	GetChallengeRating() float64
-	GetXp() int64
-	GetHitPoints() int32
-	GetHitPointsRoll() string
 }
 
 func (c *SearchClient) GetDetail(ctx context.Context, resourceType, slug, classSlug string) (Detail, error) {
@@ -193,24 +164,17 @@ func (c *SearchClient) GetMonster(ctx context.Context, slug string) (*MonsterRes
 	if err != nil {
 		return nil, err
 	}
-	view := &MonsterResource{Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(), SwimSpeed: resource.GetSwimSpeed(), RawJSON: encoded}
-	properties, ok := any(resource).(monsterCombatScalarProperties)
-	if !ok {
-		return view, nil
-	}
-	view.Type = properties.GetType()
-	view.ChallengeRating = properties.GetChallengeRating()
-	view.XP = jsonInt64(properties.GetXp())
-	view.HitPoints = properties.GetHitPoints()
-	view.HitPointsRoll = properties.GetHitPointsRoll()
-	if view.Type == "" || view.HitPoints <= 0 {
-		return view, nil
-	}
-	if err := json.Unmarshal(encoded, view); err != nil {
-		return nil, err
-	}
-	view.HasCombatStats = true
-	return view, nil
+	hp := resource.GetHitPoints()
+	return &MonsterResource{
+		Slug: resource.GetSlug(), Name: resource.GetName(), Size: resource.GetSize(),
+		Type: resource.GetType(), ChallengeRating: resource.GetChallengeRating(), XP: resource.GetXp(),
+		HitPoints: hp.GetValue(), HitPointsRoll: hp.GetRoll(),
+		DamageResistances:     resource.GetDamageResistances(),
+		DamageVulnerabilities: resource.GetDamageVulnerabilities(),
+		DamageImmunities:      resource.GetDamageImmunities(),
+		HasCombatStats:        resource.GetType() != "" && hp.GetValue() > 0,
+		RawJSON:               encoded,
+	}, nil
 }
 
 func detailFromEnvelope(resourceType, entity string, envelope map[string]any) (Detail, error) {
@@ -229,18 +193,4 @@ func metadataForCatalog(ctx context.Context, apiKey string) context.Context {
 		ctx = metadata.AppendToOutgoingContext(ctx, "x-api-key", apiKey)
 	}
 	return ctx
-}
-
-func SupportsTypedMonsterCombatStats() bool {
-	resourceType, err := protoregistry.GlobalTypes.FindMessageByName(protoreflect.FullName("monsters.v1.Monster"))
-	if err != nil {
-		return false
-	}
-	fields := resourceType.Descriptor().Fields()
-	for _, name := range []protoreflect.Name{"type", "challenge_rating", "xp", "hit_points"} {
-		if fields.ByName(name) == nil {
-			return false
-		}
-	}
-	return true
 }

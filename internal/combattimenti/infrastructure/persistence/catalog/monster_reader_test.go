@@ -154,7 +154,7 @@ func TestEditionAwareReaderUsesTypedMonsterResources(t *testing.T) {
 		},
 	}
 	fallback := fakeFallback{items: []monster.Monster{{ID: "ghoul", Source: "5e", Name: "Ghoul embedded", XP: 200}}}
-	reader := NewEditionAwareMonsterReader(map[string]MonsterCatalog{"5e": api}, fallback)
+	reader := NewMonsterReader(map[string]MonsterCatalog{"5e": api}, fallback)
 
 	got, err := reader.Search(context.Background(), monster.SearchQuery{Source: "5e", Limit: 10})
 	if err != nil {
@@ -163,12 +163,8 @@ func TestEditionAwareReaderUsesTypedMonsterResources(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("Search = %#v, want one monster", got)
 	}
-	if catalogapi.SupportsTypedMonsterCombatStats() {
-		if got[0].Name != "Ghoul API" || api.listCalls != 1 {
-			t.Fatalf("reader used %q and made %d list calls, want typed API resource", got[0].Name, api.listCalls)
-		}
-	} else if got[0].Name != "Ghoul embedded" || api.listCalls != 0 {
-		t.Fatalf("partial compiled client used %q and made %d list calls, want embedded fallback", got[0].Name, api.listCalls)
+	if got[0].Name != "Ghoul API" || api.listCalls != 1 {
+		t.Fatalf("reader used %q and made %d list calls, want typed API resource", got[0].Name, api.listCalls)
 	}
 }
 
