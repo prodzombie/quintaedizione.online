@@ -230,7 +230,7 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 				map[string]any{"value": 12, "condition": map[string]any{"name": "condizione di prova"}, "description": []any{"solo mentre vola"}},
 			},
 			"hitPoints": map[string]any{"value": 10, "dice": "3d6"},
-			"speed": map[string]any{"walk": "9 m", "climb": "6 m"}, "challengeRating": 0.25,
+			"speed":     map[string]any{"walk": "9 m", "climb": "6 m"}, "challengeRating": 0.25,
 			"actions": []any{map[string]any{"name": "Scimitarra", "description": "Attacca con la scimitarra."}},
 		}}}
 	mux := http.NewServeMux()
@@ -253,16 +253,20 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true,
 		Fields: map[string]any{
-			"actions":       []any{map[string]any{"name": "Scimitarra", "description": "Attacca con la scimitarra."}},
-			"bonusActions":  []any{map[string]any{"name": "Fuga agile", "description": "Disimpegno o Nascondersi."}},
-			"proficiencies": []any{map[string]any{"value": 6, "proficiency": map[string]any{"name": "Furtività"}}},
+			"armorClass": []any{map[string]any{"value": 15, "armor": []any{map[string]any{"name": "Armatura di cuoio"}}}},
+			"hitPoints":  map[string]any{"value": 10, "dice": "3d6"}, "speed": map[string]any{"walk": "9 m"}, "challengeRating": 0.25,
+			"actions":           []any{map[string]any{"name": "Scimitarra", "description": []any{"Attacca con la scimitarra."}}},
+			"bonusActions":      []any{map[string]any{"name": "Fuga agile", "description": []any{"Disimpegno o Nascondersi."}}},
+			"proficiencies":     []any{map[string]any{"value": 6, "proficiency": map[string]any{"name": "Abilità: Furtività"}}},
+			"damageResistances": []any{"Nessuna"},
+			"description":       "Il goblin tiene posizione.",
 		}}}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Azioni", "Scimitarra", "Azioni bonus", "Fuga agile", "Furtività", "+6"}
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", "Scimitarra", "Attacca con la scimitarra.", "Azione bonus", "Fuga agile", "Disimpegno o Nascondersi.", "Furtività +6", "Resistenze ai danni", "Il goblin tiene posizione."}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -270,6 +274,9 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 			t.Fatalf("monster action/skill ordering %q missing or out of order: %s", part, article)
 		}
 		last = index
+	}
+	if strings.Count(article, "Disimpegno o Nascondersi.") != 1 {
+		t.Fatal("bonus action body should appear once")
 	}
 }
 

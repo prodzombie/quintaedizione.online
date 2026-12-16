@@ -79,9 +79,11 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	displayFields := detail.Fields
 	if detail.ResourceType == "monsters" {
 		data.MonsterCombat = catalogMonsterCombat(detail.Fields)
+		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
 		if data.MonsterCombat != nil {
 			displayFields = withoutMonsterCombatFields(detail.Fields)
 		}
+		displayFields = withoutMonsterTurnFields(displayFields)
 	}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
@@ -97,6 +99,74 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func withoutMonsterTurnFields(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		if key != "actions" && key != "bonusActions" && key != "reactions" && key != "proficiencies" {
+			copy[key] = value
+		}
+	}
+	return copy
+}
+
+func catalogMonsterTurn(fields map[string]any, edition, slug string) *models.CatalogMonsterTurn {
+	turn := &models.CatalogMonsterTurn{}
+	page := catalogPage{edition: edition, kind: "monsters", slug: slug}
+	turn.Actions = monsterActions(fields["actions"], page)
+	turn.BonusActions = monsterActions(fields["bonusActions"], page)
+	turn.Reactions = monsterActions(fields["reactions"], page)
+	if proficiencies, ok := fields["proficiencies"].([]any); ok {
+		for _, raw := range proficiencies {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			proficiency, _ := item["proficiency"].(map[string]any)
+			name, _ := proficiency["name"].(string)
+			if strings.HasPrefix(name, "Abilità: ") {
+				name = strings.TrimPrefix(name, "Abilità: ")
+			}
+			if value := item["value"]; value != nil && name != "" {
+				turn.Skills = append(turn.Skills, name+" "+signedMonsterBonus(value))
+			}
+		}
+	}
+	if len(turn.Actions)+len(turn.BonusActions)+len(turn.Reactions)+len(turn.Skills) == 0 {
+		return nil
+	}
+	return turn
+}
+
+func signedMonsterBonus(value any) string {
+	text := fmt.Sprint(value)
+	if strings.HasPrefix(text, "-") || text == "0" {
+		return text
+	}
+	return "+" + text
+}
+
+func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnAction {
+	items, _ := value.([]any)
+	var actions []models.CatalogMonsterTurnAction
+	for _, raw := range items {
+		if action, ok := raw.(map[string]any); ok {
+			name, _ := action["name"].(string)
+			description := readableDescriptionParagraphs(action["description"])
+			detail := make(map[string]any, len(action))
+			for key, value := range action {
+				if key != "name" && key != "description" {
+					detail[key] = value
+				}
+			}
+			projectedFields := page.fields(detail, false)
+			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
+				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, Description: strings.Join(description, " "), Fields: projectedFields})
+			}
+		}
+	}
+	return actions
 }
 
 func withoutMonsterCombatFields(fields map[string]any) map[string]any {
