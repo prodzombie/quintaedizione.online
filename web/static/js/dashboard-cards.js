@@ -14,11 +14,15 @@ function dashboardCards(desk, dismiss, showPassage) {
         reading.querySelector('[role="alert"]')?.remove();
         try {
             if (state.html === undefined) {
-                const response = await fetch('/dashboard/entry?' + params);
+                const request = state.request = new AbortController();
+                const response = await fetch('/dashboard/entry?' + params, { signal: request.signal });
                 if (!response.ok) throw new Error('entry');
-                state.html = await response.text();
+                const html = await response.text();
+                if (request.signal.aborted) return;
+                state.html = html;
             }
         } catch {
+            if (state.request?.signal.aborted) return;
             const error = document.createElement('div');
             error.setAttribute('role', 'alert');
             error.textContent = 'Voce completa non disponibile';
@@ -43,6 +47,7 @@ function dashboardCards(desk, dismiss, showPassage) {
     function removePin(state) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
+        state.request?.abort();
         card.remove();
         pins.delete(item.href);
         (neighbor || document.querySelector('#landing-search-query')).focus();

@@ -840,6 +840,27 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_visible()
 
+    def test_C11_close_cancels_the_entry_and_discards_late_html(self):
+        held = []
+        self.page.route("**/dashboard/entry?*", lambda r: held.append(r))
+        card, = self.pin_names("Prono")
+        self.page.evaluate("""() => {
+            const read = window.fetch;
+            window.fetch = (url, opts) => {
+                if (url.startsWith('/dashboard/entry?')) window.entrySignal = opts?.signal;
+                return read(url, opts);
+            };
+        }""")
+        with self.page.expect_request("**/dashboard/entry?*"):
+            card.get_by_role("button", name="Espandi").click()
+        card.get_by_role("button", name="Chiudi", exact=True).click()
+        held[0].fulfill(content_type="text/html", body="<p>Risposta tardiva</p>")
+        self.assertTrue(self.page.evaluate("window.entrySignal?.aborted"))
+        expect(card).to_have_count(0)
+        self.results.get_by_role("button", name="Fissa Prono").click()
+        expect(card).to_have_count(1)
+        expect(card.get_by_text("Risposta tardiva")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
