@@ -111,6 +111,11 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             item.facts = preview.facts;
             card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
             compact.querySelector('.desk-card-facts').textContent = item.facts || '';
+            if (passage?.at && (preview.available === false || preview.at !== passage.at)) {
+                compact.append('Passaggio non più disponibile');
+                toggle.hidden = true;
+                return;
+            }
             if (passage?.at) {
                 state.passage = preview;
                 showPassage(compact, preview);

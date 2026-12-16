@@ -1074,6 +1074,16 @@ class Dashboard(unittest.TestCase):
         self.assertIn("at=traits%2F1", requests[0])
         self.assertEqual(calls, ["edition=5.5e"])
 
+    def test_W07_stale_locator_keeps_original_page(self):
+        href = "/catalog/monsters/5.5e/goblin-warrior"
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            "href": href, "at": "stale", "available": False, "before": "Una voce diversa"}))
+        self.restore_pins({"href": href, "title": "Goblin guerriero", "edition": "5.5e", "at": "stale"})
+        card = self.page.get_by_role("article", name="Goblin guerriero")
+        expect(card).to_contain_text("Passaggio non più disponibile")
+        expect(card).not_to_contain_text("Una voce diversa")
+        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", href)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
