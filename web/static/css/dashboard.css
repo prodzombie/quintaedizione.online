@@ -119,3 +119,4 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-page .site-nav-brand { font-size: 0; gap: 0; }
   .desk-tools nav { left: 0; right: auto; }
 }
+.desk-page .theme-switcher-option:focus-within { outline: 2px solid var(--desk-accent); }

@@ -92,6 +92,15 @@ class Dashboard(unittest.TestCase):
             query.press("Enter")
         expect(page).to_have_url(self.base + "/srd/search?q=palla+di+fuoco")
 
+    def test_H04_theme_and_focus(self):
+        self.home()
+        self.page.get_by_role("radio", name="Scuro").press("Space")
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.get_by_role("radio", name="Scuro")).to_be_checked()
+        expect(self.page.locator("html")).to_have_class("dark")
+        self.query.focus()
+        expect(self.page.get_by_role("search")).to_have_css("outline-style", "solid")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
