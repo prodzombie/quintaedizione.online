@@ -180,7 +180,16 @@
             if (!matches.length && !data.items.length) status.textContent = 'Nessun risultato';
             else status.remove();
         } catch {
-            if (!request.signal.aborted) status.textContent = 'Ricerca nel testo non disponibile';
+            if (request.signal.aborted) return;
+            status.textContent = 'Ricerca nel testo non disponibile';
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.textContent = 'Riprova';
+            retry.addEventListener('click', () => {
+                status.remove();
+                passages(text, matches);
+            });
+            status.append(' ', retry);
         }
     }
 

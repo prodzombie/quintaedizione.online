@@ -389,6 +389,26 @@ class Dashboard(unittest.TestCase):
         requests[0].fulfill(json={"items": []})
         expect(self.results.get_by_text("Nessun risultato")).to_be_visible()
 
+    def test_T06_retry_text_without_losing_names(self):
+        calls = []
+
+        def text(route):
+            calls.append(route.request.url)
+            if len(calls) % 2:
+                route.fulfill(status=503)
+            else:
+                route.fulfill(json={"items": [{"href": "/catalog/conditions/5.5e/prone", "at": "p", "match": "Prova"}]})
+
+        self.page.route("**/dashboard/passages?*", text)
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        for term, expected in (("prono", 1), ("prova", 0)):
+            self.query.fill(term)
+            expect(self.results.get_by_text("Ricerca nel testo non disponibile")).to_be_visible()
+            expect(self.results.get_by_role("link")).to_have_count(expected)
+            self.results.get_by_role("button", name="Riprova").click()
+            expect(self.results.locator("mark")).to_have_text("Prova")
+            self.assertEqual(calls[-1], calls[-2])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
