@@ -153,44 +153,55 @@
         more();
     }
 
-    async function passages(text, matches) {
+    function passages(text, matches) {
         const byHref = new Map(matches.map(hit => [hit.item.href, hit]));
         const request = pending = new AbortController();
         const status = document.createElement('div');
         status.className = 'desk-progress';
-        status.textContent = 'Cerco anche nel testo…';
         results.append(status);
-        const params = new URLSearchParams({ q: text, edition: edition.value });
-        try {
-            const response = await fetch('/dashboard/passages?' + params, { signal: request.signal });
-            if (!response.ok) throw new Error('passages');
-            const data = await response.json();
-            if (request.signal.aborted) return;
-            for (const hit of data.items) {
-                const item = names.get(hit.href);
-                if (!item) continue;
-                const existing = byHref.get(hit.href);
-                if (existing) {
-                    existing.passage = hit;
-                    if (existing.link) showPassage(existing.link, hit);
-                } else {
-                    results.append(resultLink({ item, passage: hit }));
-                }
-            }
-            if (!matches.length && !data.items.length) status.textContent = 'Nessun risultato';
-            else status.remove();
-        } catch {
-            if (request.signal.aborted) return;
-            status.textContent = 'Ricerca nel testo non disponibile';
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.textContent = 'Riprova';
-            retry.addEventListener('click', () => {
-                status.remove();
-                passages(text, matches);
-            });
-            status.append(' ', retry);
+
+        function nextButton(label, after) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.addEventListener('click', () => loadPage(after));
+            status.append(' ', button);
         }
+
+        async function loadPage(after) {
+            status.textContent = 'Cerco anche nel testo…';
+            const params = new URLSearchParams({ q: text, edition: edition.value });
+            if (after) params.set('after', after);
+            try {
+                const response = await fetch('/dashboard/passages?' + params, { signal: request.signal });
+                if (!response.ok) throw new Error('passages');
+                const data = await response.json();
+                if (request.signal.aborted) return;
+                for (const passage of data.items) {
+                    const item = names.get(passage.href);
+                    if (!item) continue;
+                    const hit = byHref.get(passage.href);
+                    if (hit) {
+                        if (hit.passage) continue;
+                        hit.passage = passage;
+                        if (hit.link) showPassage(hit.link, passage);
+                    } else {
+                        const row = { item, passage };
+                        byHref.set(passage.href, row);
+                        status.before(resultLink(row));
+                    }
+                }
+                status.textContent = '';
+                if (data.next) nextButton('Altri passaggi', data.next);
+                else if (!byHref.size) status.textContent = 'Nessun risultato';
+                else status.remove();
+            } catch {
+                if (request.signal.aborted) return;
+                status.textContent = 'Ricerca nel testo non disponibile';
+                nextButton('Riprova', after);
+            }
+        }
+        loadPage();
     }
 
     function search() {

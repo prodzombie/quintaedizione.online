@@ -409,6 +409,24 @@ class Dashboard(unittest.TestCase):
             expect(self.results.locator("mark")).to_have_text("Prova")
             self.assertEqual(calls[-1], calls[-2])
 
+    def test_T07_more_passages_after_merged_row(self):
+        def text(route):
+            if "after=second" in route.request.url:
+                route.fulfill(json={"items": [{"href": "/srd/regole/5.5e/20", "match": "via", "at": "p"}]})
+            else:
+                route.fulfill(json={"items": [{"href": f"/srd/regole/5.5e/{i}", "match": "via", "at": "p"}
+                                              for i in range(20)], "next": "second"})
+
+        self.page.route("**/dashboard/passages?*", text)
+        self.lookup(*({"name": f"Voce {i}" if i else "Via", "kind": "Regola", "href": f"/srd/regole/5.5e/{i}"}
+                      for i in range(21)))
+        self.query.fill("via")
+        expect(self.results.get_by_role("link")).to_have_count(20)
+        self.results.get_by_role("button", name="Altri passaggi").click()
+        expect(self.results.get_by_role("link")).to_have_count(21)
+        expect(self.results.get_by_text("Voce 20", exact=True)).to_be_visible()
+        expect(self.results.get_by_role("button", name="Altri passaggi")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
