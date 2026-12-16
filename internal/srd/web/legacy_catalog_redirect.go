@@ -43,7 +43,8 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			return
 		}
 		title, err := titleLookup(r.Context(), collection, source, legacySlug)
-		if err != nil || strings.TrimSpace(title) == "" {
+		name := normalizeCatalogName(title)
+		if err != nil || name == "" {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}
@@ -61,7 +62,7 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			if result.ResourceType != resourceType || result.Slug == "" {
 				continue
 			}
-			if normalizeCatalogName(result.Name) != normalizeCatalogName(title) {
+			if normalizeCatalogName(result.Name) != name {
 				continue
 			}
 			if match != nil {
@@ -76,7 +77,8 @@ func LegacyCatalogDetailHandler(searchers map[string]CatalogSearcher, details ma
 			return
 		}
 		detail, err := detailReader.GetDetail(r.Context(), resourceType, match.Slug, "")
-		if err != nil || !detail.Complete || detail.Slug != match.Slug || detail.ResourceType != match.ResourceType {
+		if err != nil || !detail.Complete || detail.Slug != match.Slug || detail.ResourceType != match.ResourceType ||
+			normalizeCatalogName(detail.Name) != name {
 			serveLegacyCatalogFallback(w, r, fallback)
 			return
 		}

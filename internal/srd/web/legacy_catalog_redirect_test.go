@@ -100,3 +100,36 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 		})
 	}
 }
+
+func TestUnverifiedCatalogMatchesStayEmbedded(t *testing.T) {
+	hit := catalog.SearchResult{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco"}
+	page := make([]catalog.SearchResult, 20)
+	page[0] = hit
+	valid := catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true}
+	for _, tc := range []struct {
+		reason  string
+		results []catalog.SearchResult
+		detail  catalog.Detail
+	}{
+		{"ambiguous name", []catalog.SearchResult{hit, hit}, valid},
+		{"truncated search", page, valid},
+		{"changed title", []catalog.SearchResult{hit}, catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Luce", Complete: true}},
+		{"changed slug", []catalog.SearchResult{hit}, catalog.Detail{ResourceType: "spells", Slug: "light", Name: "Palla di fuoco", Complete: true}},
+		{"partial detail", []catalog.SearchResult{hit}, catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco"}},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{hit.Name: tc.results}}
+			reader := legacyCatalogDetailReader{hit.Slug: tc.detail}
+			lookup := func(context.Context, string, string, string) (string, error) { return hit.Name, nil }
+			fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			mux := http.NewServeMux()
+			mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+				map[string]CatalogSearcher{"5e": searcher}, map[string]CatalogDetailReader{"5e": reader}, lookup, fallback))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/srd/incantesimi/5e/palla-di-fuoco", nil))
+			if response.Code != http.StatusNoContent {
+				t.Fatalf("unverified redirect to %q", response.Header().Get("Location"))
+			}
+		})
+	}
+}
