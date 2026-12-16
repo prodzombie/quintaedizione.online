@@ -18,7 +18,7 @@ import (
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/languages/v1"
 	magicitemsv1 "github.com/prodzombie/quintaedizione.api/api/proto/magicitems/v1"
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
-	_ "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
+	poisonsv1 "github.com/prodzombie/quintaedizione.api/api/proto/poisons/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/proficiencies/v1"
 	_ "github.com/prodzombie/quintaedizione.api/api/proto/rules/v1"
 	spellsv1 "github.com/prodzombie/quintaedizione.api/api/proto/spells/v1"
@@ -42,7 +42,6 @@ var detailMethods = map[string]struct {
 	"damage-types":   {"damagetypes.v1.DamageTypesService", "GetDamageType", "damagetypes.v1.GetDamageTypeRequest", "damagetypes.v1.GetDamageTypeResponse", "damageType"},
 	"languages":      {"languages.v1.LanguagesService", "GetLanguage", "languages.v1.GetLanguageRequest", "languages.v1.GetLanguageResponse", "language"},
 	"monsters":       {"monsters.v1.MonstersService", "GetMonster", "monsters.v1.GetMonsterRequest", "monsters.v1.GetMonsterResponse", "monster"},
-	"poisons":        {"poisons.v1.PoisonsService", "GetPoison", "poisons.v1.GetPoisonRequest", "poisons.v1.GetPoisonResponse", "poison"},
 	"proficiencies":  {"proficiencies.v1.ProficienciesService", "GetProficiency", "proficiencies.v1.GetProficiencyRequest", "proficiencies.v1.GetProficiencyResponse", "proficiency"},
 	"rules":          {"rules.v1.RulesService", "GetRule", "rules.v1.GetRuleRequest", "rules.v1.GetRuleResponse", "rule"},
 	"skills":         {"abilities.v1.AbilitiesService", "GetSkill", "abilities.v1.GetSkillRequest", "abilities.v1.GetSkillResponse", "skill"},
@@ -157,6 +156,9 @@ func (c *SearchClient) catalogResource(ctx context.Context, resourceType, slug, 
 	case "equipment-categories":
 		response, err := equipmentv1.NewEquipmentServiceClient(c.connection).GetEquipmentCategory(ctx, &equipmentv1.GetEquipmentCategoryRequest{Slug: slug})
 		return response.GetCategory(), err
+	case "poisons":
+		response, err := poisonsv1.NewPoisonsServiceClient(c.connection).GetPoison(ctx, &poisonsv1.GetPoisonRequest{Slug: slug})
+		return response.GetPoison(), err
 	default:
 		return nil, fmt.Errorf("catalog detail type %q is unsupported", resourceType)
 	}
