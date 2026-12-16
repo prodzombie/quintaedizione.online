@@ -177,7 +177,8 @@
                     results.append(resultLink({ item, passage: hit }));
                 }
             }
-            status.remove();
+            if (!matches.length && !data.items.length) status.textContent = 'Nessun risultato';
+            else status.remove();
         } catch {
             if (!request.signal.aborted) status.textContent = 'Ricerca nel testo non disponibile';
         }
@@ -198,6 +199,7 @@
         const matches = matchNames(text);
         renderNames(matches);
         if (Array.from(text).length >= 3) passages(text, matches);
+        else if (!matches.length) results.textContent = 'Nessun risultato';
     }
 
     query.removeAttribute('minlength');

@@ -379,6 +379,16 @@ class Dashboard(unittest.TestCase):
         requests[3].fulfill(status=503)
         expect(self.results).to_be_empty()
 
+    def test_T05_empty_only_after_server_response(self):
+        requests = []
+        self.page.route("**/dashboard/passages?*", lambda route: requests.append(route))
+        self.lookup()
+        self.query.fill("zzzzz")
+        expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_visible()
+        expect(self.results.get_by_text("Nessun risultato")).to_have_count(0)
+        requests[0].fulfill(json={"items": []})
+        expect(self.results.get_by_text("Nessun risultato")).to_be_visible()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
