@@ -20,7 +20,17 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const li = document.createElement('li');
         const label = document.createElement('span');
         label.textContent = item.name + ' · ' + (edition === '5e' ? '2014' : '2024');
-        li.append(label);
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.setAttribute('aria-label', 'Ripristina ' + item.name);
+        restore.textContent = 'Ripristina';
+        restore.addEventListener('click', () => {
+            storage.delete(item.href);
+            li.remove();
+            describeDrawer();
+            pin(item, edition, record.passage, record.offset);
+        });
+        li.append(label, restore);
         drawer.querySelector('ul').append(li);
         describeDrawer();
     }
@@ -106,7 +116,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
 
-    function pin(item, edition, passage) {
+    function pin(item, edition, passage, offset) {
         dismiss();
         const existing = pins.get(item.href);
         if (existing) {
@@ -123,7 +133,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const toggle = card.querySelector('.desk-expand');
         const reading = card.querySelector('.desk-card-reading');
         const compact = card.querySelector('.desk-card-compact');
-        const state = { item, edition, passage, card, toggle, reading };
+        const state = { item, edition, passage, offset, card, toggle, reading };
         toggle.setAttribute('aria-expanded', 'false');
         toggle.addEventListener('click', () => {
             if (toggle.getAttribute('aria-expanded') === 'false') {

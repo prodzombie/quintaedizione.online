@@ -958,6 +958,30 @@ class Dashboard(unittest.TestCase):
         expect(item).to_contain_text("2024")
         self.assertEqual(len(requests), 1)
 
+    def test_W02_restore_scroll_after_fetching_again(self):
+        requests = []
+
+        def entry(route):
+            requests.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        first, second = self.pin_names("Prono", "Vantaggio")
+        first.get_by_role("button", name="Espandi").click()
+        expect(first.locator("[data-passage]")).to_be_in_viewport()
+        reading = first.locator(".desk-card-reading")
+        reading.evaluate("el => el.scrollTop = 320")
+        first.get_by_role("button", name="Metti da parte").click()
+        expect(second).to_be_focused()
+        self.drawer().locator("summary").click()
+        self.drawer().get_by_role("button", name="Ripristina Prono").click()
+        expect(first).to_be_focused()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Vantaggio", "Prono"])
+        first.get_by_role("button", name="Espandi").click()
+        expect(first.locator("[data-passage]")).to_be_attached()
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 320)
+        self.assertEqual(len(requests), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
