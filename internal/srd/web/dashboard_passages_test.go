@@ -143,8 +143,11 @@ func TestP06ShortTrimmedQuerySkipsSnapshotReads(t *testing.T) {
 }
 
 func TestP07ActionHeadingReturnsItsFullBonusAction(t *testing.T) {
-	store := loadActualSRDStore(t)
-	handler := DashboardPassagesHandler(nil, "5.5e", NewStoreEmbeddedPassages(store))
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero",
+		Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua l'azione di Disimpegno o Nascondersi."}},
+	}}}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
 	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("Fuga agile"), nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -157,15 +160,13 @@ func TestP07ActionHeadingReturnsItsFullBonusAction(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range payload.Items {
-		if strings.Contains(item.Href, "goblin-guerriero") && item.Heading == "Goblin guerriero" && strings.Contains(item.Match, "Fuga agile") {
-			if !strings.Contains(item.Match, "Il goblin effettua l'azione di Disimpegno") || !strings.Contains(item.Match, "Nascondersi") {
-				t.Fatalf("bonus action context = %#v", item)
-			}
-			return
-		}
+	if len(payload.Items) != 1 {
+		t.Fatalf("action heading matches = %#v", payload.Items)
 	}
-	t.Fatalf("Goblin guerriero bonus action not found: %#v", payload.Items)
+	item := payload.Items[0]
+	if item.Href != "/catalog/monsters/5.5e/goblin-guerriero" || item.Heading != "Azione bonus" || item.Match != "Fuga agile" || item.After != "Il goblin effettua l'azione di Disimpegno o Nascondersi." {
+		t.Fatalf("bonus action preview = %#v", item)
+	}
 }
 
 func loadActualSRDStore(t *testing.T) *datastore.Store {

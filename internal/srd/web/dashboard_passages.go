@@ -40,6 +40,7 @@ type passageLocator struct {
 	Start    int    `json:"b"`
 	End      int    `json:"e"`
 	Digest   string `json:"d"`
+	Heading  bool   `json:"x,omitempty"`
 }
 
 type passageSection struct {
@@ -142,6 +143,16 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	}
 	matches := make([]DashboardPassageItem, 0)
 	for _, section := range sections {
+		if strings.HasPrefix(section.id, "bonus-actions/") && strings.Contains(foldPassageText(section.heading).text, needle) {
+			matches = append(matches, DashboardPassageItem{
+				Href: section.href, Heading: "Azione bonus", Match: section.heading, After: section.text,
+				At: makePassageHeadingLocator(revision, section),
+			})
+			if len(matches) > dashboardPassagePageSize {
+				break
+			}
+			continue
+		}
 		searchText := section.folded
 		from := 0
 		for from <= len(searchText)-len(needle) {
@@ -156,9 +167,6 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			if start >= len(section.text) || end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
 				from = start + 1
 				continue
-			}
-			if actionEnd := markedActionSentenceEnd(section.text, end); actionEnd > end {
-				end = actionEnd
 			}
 			beforeStart := start - 80
 			if beforeStart < 0 {
@@ -175,7 +183,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				afterEnd--
 			}
 			matches = append(matches, DashboardPassageItem{
-				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: strings.ReplaceAll(section.text[start:end], "***", ""), After: section.text[end:afterEnd],
+				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
 				At: makePassageLocator(revision, section, start, end),
 			})
 			from = foldedEnd
@@ -185,19 +193,6 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		matches = matches[:dashboardPassagePageSize]
 	}
 	return DashboardPassagesResponse{Items: matches, Next: ""}, nil
-}
-
-func markedActionSentenceEnd(text string, end int) int {
-	const marker = ".*** "
-	if end >= len(text) || !strings.HasPrefix(text[end:], marker) {
-		return end
-	}
-	textStart := end + len(marker)
-	period := strings.IndexByte(text[textStart:], '.')
-	if period < 0 {
-		return end
-	}
-	return textStart + period + 1
 }
 
 type foldedPassageText struct {
@@ -258,8 +253,16 @@ func (index *DashboardPassageIndex) edition(edition string) *passageEdition {
 }
 
 func makePassageLocator(revision string, section passageSection, start, end int) string {
+	return encodePassageLocator(revision, section, start, end, false)
+}
+
+func makePassageHeadingLocator(revision string, section passageSection) string {
+	return encodePassageLocator(revision, section, 0, 0, true)
+}
+
+func encodePassageLocator(revision string, section passageSection, start, end int, heading bool) string {
 	digest := sha256.Sum256([]byte(section.text))
-	data, _ := json.Marshal(passageLocator{Revision: revision, Href: section.href, Section: section.id, Start: start, End: end, Digest: base64.RawURLEncoding.EncodeToString(digest[:8])})
+	data, _ := json.Marshal(passageLocator{Revision: revision, Href: section.href, Section: section.id, Start: start, End: end, Digest: base64.RawURLEncoding.EncodeToString(digest[:8]), Heading: heading})
 	return base64.RawURLEncoding.EncodeToString(data)
 }
 
