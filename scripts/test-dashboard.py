@@ -1836,5 +1836,23 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_role("region", name="Anteprima di Concentrazione")).to_be_visible()
 
 
+    def test_M05_late_passage_updates_the_open_touch_sheet(self):
+        self.touch_page()
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda r: held.append(r))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"match": "Definizione."}))
+        href = "/catalog/conditions/5.5e/prone"
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": href})
+        with self.page.expect_request("**/dashboard/passages?*"):
+            self.query.fill("prono")
+        self.results.get_by_role("button", name="Anteprima di Prono").tap()
+        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(sheet).to_contain_text("Definizione.")
+        held[0].fulfill(json={"items": [{"href": href, "match": "prono", "after": ", puoi strisciare.", "at": "p"}]})
+        expect(sheet).to_contain_text("prono, puoi strisciare.")
+        sheet.get_by_role("button", name="Fissa", exact=True).tap()
+        expect(self.page.locator(".desk-card-compact")).to_contain_text("prono, puoi strisciare.")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

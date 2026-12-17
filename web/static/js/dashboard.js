@@ -239,7 +239,7 @@
 
     function showPassage(link, passage) {
         link.append(passageExcerpt(passage, link.classList.contains('desk-result')));
-        if (inspection?.trigger === link) {
+        if (inspection?.hit.link === link) {
             inspection.controller.abort();
             inspection.passage = passage;
             const body = inspection.panel.querySelector('.desk-preview-text');
