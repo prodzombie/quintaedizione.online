@@ -199,7 +199,7 @@
         panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);
 
-        const box = trigger.getBoundingClientRect();
+        const box = (trigger.closest('.desk-hit') || trigger).getBoundingClientRect();
         const rightEdge = innerWidth - panel.offsetWidth - 8;
         const beside = results.contains(trigger) && desk.querySelector('.desk-card') ? rightEdge : box.right + 8;
         panel.style.left = Math.max(8, Math.min(beside, rightEdge)) + 'px';

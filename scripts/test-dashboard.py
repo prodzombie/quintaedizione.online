@@ -688,6 +688,8 @@ class Dashboard(unittest.TestCase):
         icon = save.locator("svg use")
         expect(icon).to_be_visible()
         expect(self.page.locator(".desk-empty " + icon.get_attribute("href"))).to_be_visible()
+        self.results.get_by_role("link").focus()
+        expect(self.page.get_by_role("region", name="Anteprima di Palla di fuoco")).to_be_visible()
         save.click()
         card = self.page.get_by_role("article", name="Palla di fuoco")
         expect(card).to_have_count(1)
