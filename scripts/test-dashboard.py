@@ -543,6 +543,7 @@ class Dashboard(unittest.TestCase):
         expect(preview).to_contain_text("almeno metà dei danni subiti in un colpo")
 
     def test_I08_hover_bridge_for_text_selection(self):
+        self.page.clock.install()
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Testo da leggere.", "at": "p"}))
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("pr")
@@ -550,6 +551,8 @@ class Dashboard(unittest.TestCase):
         preview = self.page.get_by_role("region", name="Anteprima di Prono")
         body = preview.get_by_text("Testo da leggere.")
         expect(body).to_be_visible()
+        self.results.get_by_role("button", name="Fissa Prono").hover()
+        self.page.clock.fast_forward(500)
         body.hover()
         body.evaluate("node => window.getSelection().selectAllChildren(node)")
         self.assertEqual(self.page.evaluate("getSelection().toString()"), "Testo da leggere.")

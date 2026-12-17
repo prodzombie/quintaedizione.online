@@ -119,13 +119,13 @@
         }
     }
 
-    function bindReference(link, hit) {
+    function bindReference(link, hit, hoverArea = link) {
         references.set(link, hit);
         link.addEventListener('focus', () => inspect(link, hit));
         link.addEventListener('pointerenter', event => {
             if (event.pointerType === 'mouse') inspect(link, hit);
         });
-        link.addEventListener('pointerleave', leavePreview);
+        hoverArea.addEventListener('pointerleave', leavePreview);
     }
 
     function linkedItem(href, name, sourceEdition) {
@@ -289,9 +289,9 @@
         }
         if (passage) showPassage(link, passage);
         hit.link = link;
-        bindReference(link, hit);
         const row = document.createElement('div');
         row.className = 'desk-hit';
+        bindReference(link, hit, row);
         const save = pinTemplate.cloneNode(true);
         save.setAttribute('aria-label', 'Fissa ' + item.name);
         save.addEventListener('click', () => pin(item, edition.value, hit.passage));
