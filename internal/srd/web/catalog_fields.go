@@ -23,7 +23,7 @@ var catalogResourceLabels = map[string]string{
 var catalogFieldLabels = map[string]string{
 	"level": "Livello", "school": "Scuola", "casting": "Lancio", "time": "Tempo di lancio",
 	"ritual": "Rituale", "components": "Componenti", "codes": "Sigle", "material": "Materiale",
-	"targeting": "Bersaglio", "range": "Gittata", "areaOfEffect": "Area di effetto",
+	"targeting": "Bersaglio", "range": "Gittata", "areaOfEffect": "Area di effetto", "measurement": "Misura",
 	"duration": "Durata", "text": "Testo", "concentration": "Concentrazione", "effects": "Effetti",
 	"higherLevel": "Ai livelli superiori", "attackType": "Tipo di attacco",
 	"savingThrow": "Tiro salvezza", "damage": "Danni", "damageType": "Tipo di danno",
@@ -65,7 +65,7 @@ var catalogFieldLabels = map[string]string{
 	"personalityTraits": "Tratti caratteriali", "ideals": "Ideali", "bonds": "Legami", "flaws": "Difetti",
 	"equipment": "Equipaggiamento", "equipmentCategory": "Categoria di equipaggiamento",
 	"equipmentCategories": "Categorie di equipaggiamento", "startingEquipment": "Equipaggiamento iniziale",
-	"cost": "Costo", "money": "Denaro", "unit": "Unità", "quantity": "Quantità", "weight": "Peso",
+	"cost": "Costo", "costUnit": "Unità di costo", "money": "Denaro", "unit": "Unità", "quantity": "Quantità", "weight": "Peso",
 	"gear": "Equipaggiamento", "gearCategory": "Categoria", "weapon": "Arma", "armor": "Armatura",
 	"tool": "Strumento", "vehicle": "Veicolo", "properties": "Proprietà", "special": "Speciale",
 	"item": "Elemento", "items": "Elementi", "contents": "Contenuto", "capacity": "Capacità",

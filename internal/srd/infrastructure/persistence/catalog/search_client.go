@@ -27,6 +27,33 @@ type MonsterSummary struct {
 	Name string
 }
 
+type SearchDocument struct {
+	ResourceType           string
+	Slug                   string
+	ClassSlug              string
+	Name                   string
+	EnglishName            string
+	SpellLevel             *int32
+	SpellRange             string
+	SpellCastingTime       string
+	MonsterArmorClass      *int32
+	MonsterHitPoints       *int32
+	MonsterChallengeRating *float64
+	QuickFacts             []SearchQuickFact
+	Sections               []SearchSection
+}
+
+type SearchQuickFact struct {
+	Label string
+	Value string
+}
+
+type SearchSection struct {
+	ID      string
+	Heading string
+	Text    string
+}
+
 type SearchClient struct {
 	connection *grpc.ClientConn
 	service    searchv1.SearchServiceClient
@@ -90,6 +117,49 @@ func (c *SearchClient) ListMonsters(ctx context.Context) ([]MonsterSummary, erro
 		pageToken = response.GetNextPageToken()
 		if pageToken == "" {
 			return summaries, nil
+		}
+	}
+}
+
+func (c *SearchClient) ListSearchDocuments(ctx context.Context) ([]SearchDocument, string, error) {
+	ctx = metadataForCatalog(ctx, c.apiKey)
+	var documents []SearchDocument
+	pageToken := ""
+	revision := ""
+	for {
+		response, err := c.service.ListSearchDocuments(ctx, &searchv1.ListSearchDocumentsRequest{PageSize: 100, PageToken: pageToken})
+		if err != nil {
+			return nil, "", err
+		}
+		revision = response.GetRevision()
+		for _, item := range response.GetItems() {
+			facts := make([]SearchQuickFact, 0, len(item.GetQuickFacts()))
+			for _, fact := range item.GetQuickFacts() {
+				facts = append(facts, SearchQuickFact{Label: fact.GetLabel(), Value: fact.GetValue()})
+			}
+			sections := make([]SearchSection, 0, len(item.GetSections()))
+			for _, section := range item.GetSections() {
+				sections = append(sections, SearchSection{ID: section.GetSectionId(), Heading: section.GetHeading(), Text: section.GetText()})
+			}
+			documents = append(documents, SearchDocument{
+				ResourceType:           item.GetResourceType(),
+				Slug:                   item.GetSlug(),
+				ClassSlug:              item.GetClassSlug(),
+				Name:                   item.GetName(),
+				EnglishName:            item.GetEnglishName(),
+				SpellLevel:             item.SpellLevel,
+				SpellRange:             item.GetSpellRange(),
+				SpellCastingTime:       item.GetSpellCastingTime(),
+				MonsterArmorClass:      item.MonsterArmorClass,
+				MonsterHitPoints:       item.MonsterHitPoints,
+				MonsterChallengeRating: item.MonsterChallengeRating,
+				QuickFacts:             facts,
+				Sections:               sections,
+			})
+		}
+		pageToken = response.GetNextPageToken()
+		if pageToken == "" {
+			return documents, revision, nil
 		}
 	}
 }
