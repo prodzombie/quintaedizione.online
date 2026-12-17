@@ -190,6 +190,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-cards {
   --card-gap: 14px;
   --columns: 1;
+  container-type: size;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -206,6 +207,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   flex: none;
   min-width: 0;
   max-height: 100%;
+  /* WebKit can lose the percentage cap while wrapping a long entry. */
+  max-height: 100cqh;
   border: 1px solid var(--color-border-strong);
   border-radius: 10px;
   background: var(--color-bg);
