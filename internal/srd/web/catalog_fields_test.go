@@ -282,3 +282,20 @@ func TestRuleChoicesRetainContentWithoutTheOptionTag(t *testing.T) {
 		}
 	}
 }
+
+func TestEquipmentUnitsKeepTheirOriginalMagnitude(t *testing.T) {
+	for _, tc := range []struct{ kind, code, display string }{
+		{"equipment", "ft/round", "piedi per round"},
+		{"equipment", "mph", "miglia all’ora"},
+		{"backgrounds", "gp", "mo"},
+	} {
+		fields := catalogPage{kind: tc.kind}.fields(map[string]any{"unit": tc.code}, false)
+		if len(fields) != 1 || fields[0].Value != tc.display {
+			t.Errorf("wrong Italian unit for %s: %+v", tc.kind, fields)
+		}
+	}
+	money := catalogPage{kind: "classes"}.value("", map[string]any{"optionType": "money", "unit": "gp", "count": 7})
+	if money.Value != "7 mo" {
+		t.Errorf("wrong Italian unit for class money: %+v", money)
+	}
+}

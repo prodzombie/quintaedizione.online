@@ -122,7 +122,7 @@ var catalogEnumLabels = map[string]map[string]map[string]string{
 		"ability-scores": "Punteggi di caratteristica", "epic-boon": "Dono epico",
 		"fighting-style": "Stile di combattimento", "general": "Generale", "origin": "di origine",
 	}},
-	"equipment": {"successType": successfulSaveLabels},
+	"equipment": {"successType": successfulSaveLabels, "unit": {"ft/round": "piedi per round", "mph": "miglia all’ora"}},
 	"monsters": {
 		"successType": successfulSaveLabels,
 		"type": {
@@ -136,11 +136,12 @@ var catalogEnumLabels = map[string]map[string]map[string]string{
 		},
 		"size": catalogSizeLabels,
 	},
-	"races":      {"size": catalogSizeLabels},
-	"species":    {"size": catalogSizeLabels, "type": {"Humanoid": "Umanoide"}},
-	"classes":    {"type": classRequirementLabels},
-	"subclasses": {"type": classRequirementLabels},
-	"poisons":    {"type": {"contact": "Contatto", "ingested": "Ingestione", "inhaled": "Inalazione", "injury": "Ferimento"}},
+	"races":       {"size": catalogSizeLabels},
+	"species":     {"size": catalogSizeLabels, "type": {"Humanoid": "Umanoide"}},
+	"backgrounds": {"unit": {"gp": "mo"}},
+	"classes":     {"type": classRequirementLabels, "unit": {"gp": "mo"}},
+	"subclasses":  {"type": classRequirementLabels},
+	"poisons":     {"type": {"contact": "Contatto", "ingested": "Ingestione", "inhaled": "Inalazione", "injury": "Ferimento"}},
 }
 
 func translateCatalogEnum(kind, field, value string) string {
@@ -347,7 +348,7 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 			return field
 		case "money":
 			if count := v["count"]; count != nil {
-				field.Value = fmt.Sprint(count) + " " + fmt.Sprint(v["unit"])
+				field.Value = fmt.Sprint(count) + " " + translateCatalogEnum(d.kind, "unit", fmt.Sprint(v["unit"]))
 			}
 			return field
 		case "multiple":
