@@ -912,6 +912,37 @@ class Dashboard(unittest.TestCase):
         self.assertLess(card.bounding_box()["x"], 400)
         expect(self.results.get_by_role("button", name="Colonna 1")).to_be_visible()
 
+    def test_D03_reorder_an_expanded_card_without_reflowing_other_columns(self):
+        requests = []
+
+        def entry(route):
+            requests.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        self.move_by_key(self.results, "Drago bianco", "ArrowRight")
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        white = self.page.get_by_role("article", name="Drago bianco")
+        right = white.bounding_box()
+        green.get_by_role("button", name="Espandi").click()
+        expect(green.locator("[data-passage]")).to_be_in_viewport()
+        reading = green.locator(".desk-card-reading")
+        reading.evaluate("el => el.scrollTop = 320")
+        self.assertAlmostEqual(red.bounding_box()["x"], green.bounding_box()["x"], delta=1)
+        self.assertEqual(right, white.bounding_box())
+        self.move_by_key(green, "Drago verde", "ArrowUp")
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago verde", "Drago rosso", "Drago bianco"])
+        self.assertEqual(right, white.bounding_box())
+        self.move_by_key(green, "Drago verde", "ArrowRight")
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 320)
+        self.assertEqual(len(requests), 1)
+        self.assertAlmostEqual(right["x"], green.bounding_box()["x"], delta=1)
+        expect(green).to_be_in_viewport(ratio=0.99)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
@@ -1000,13 +1031,13 @@ class Dashboard(unittest.TestCase):
         expect(first).to_be_in_viewport(ratio=0.99)
         self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
 
-    def test_C14_cards_keep_reading_actions_without_move_buttons(self):
+    def test_C14_cards_keep_reading_actions_beside_one_handle(self):
         first, second = self.pin_names("Prono", "Attacco")
         for card in (first, second):
             buttons = card.get_by_role("button")
             self.assertEqual(buttons.evaluate_all(
                 "els => els.map(el => el.getAttribute('aria-label') || el.textContent.trim())"
-            ), ["Chiudi", "Espandi", "Metti da parte"])
+            ), ["Sposta " + card.get_attribute("aria-label"), "Chiudi", "Espandi", "Metti da parte"])
             expect(card.get_by_role("link", name="Apri pagina")).to_be_visible()
         self.query.press("ArrowDown")
         expect(self.results.get_by_role("link").first).to_be_focused()

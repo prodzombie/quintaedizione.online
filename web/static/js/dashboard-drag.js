@@ -15,24 +15,29 @@ function dashboardDrag(desk, cards, references, dismiss) {
 
     function start(grip) {
         dismiss();
-        const hit = references.get(grip);
+        const hit = references.get(grip) || cards.record(grip.closest('[data-ref]').dataset.ref);
         const groups = cards.columns();
-        const column = groups.findIndex(group => group.some(card => card.dataset.ref === hit.item.href));
-        move = { grip, hit, groups, column: Math.max(column, 0) };
+        const card = cards.record(hit.item.href)?.card;
+        const column = Math.max(0, groups.findIndex(group => group.includes(card)));
+        const group = groups[column];
+        const index = card ? group.indexOf(card) : group.length;
+        if (card) group.splice(index, 1);
+        move = { grip, hit, groups, column, index };
         status.classList.remove('sr-only');
         describe();
     }
 
     function describe() {
-        status.textContent = move.hit.item.name + ' · Colonna ' + (move.column + 1) + ' · Invio per confermare, Esc per annullare';
+        status.textContent = move.hit.item.name + ' · Colonna ' + (move.column + 1) +
+            ' · Posizione ' + (move.index + 1) + ' · Invio per confermare, Esc per annullare';
     }
 
     function finish(confirm) {
-        const { grip, hit, column } = move;
+        const { grip, hit, groups, column, index } = move;
         move = null;
         status.classList.add('sr-only');
         if (confirm) {
-            cards.pin(hit.item, hit.edition, hit.passage, { column });
+            cards.pin(hit.item, hit.edition, hit.passage, { column, before: groups[column][index] });
             status.textContent = hit.item.name + ' · Colonna ' + (column + 1);
         } else {
             grip.focus();
@@ -55,6 +60,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         if (event.key === 'Enter') return finish(true);
         if (event.key === 'ArrowLeft' && move.column > 0) move.column--;
         if (event.key === 'ArrowRight' && move.column + 1 < move.groups.length) move.column++;
+        if (event.key === 'ArrowUp') move.index--;
+        if (event.key === 'ArrowDown') move.index++;
+        move.index = Math.min(move.groups[move.column].length, Math.max(0, move.index));
         describe();
     }, true);
 }

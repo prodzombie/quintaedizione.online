@@ -309,6 +309,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
             row.append(card);
             return;
         }
+        // Moving an element between parents can reset its nested scroll position.
+        const readers = manual() ? [card.querySelector('.desk-card-reading')] : row.querySelectorAll('.desk-card-reading');
+        const offsets = Array.from(readers, reader => [reader, reader.scrollTop]);
         if (!manual()) {
             const groups = restoring ? [] : columns();
             for (const group of groups) addColumn(group);
@@ -316,6 +319,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const column = target?.column ?? row.childElementCount - 1;
         while (row.childElementCount <= column) addColumn();
         row.children[column].insertBefore(card, target?.before || null);
+        for (const [reader, top] of offsets) reader.scrollTop = top;
     }
 
     function locationLabel(href) {
@@ -359,6 +363,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const card = template.content.firstElementChild.cloneNode(true);
         card.dataset.ref = item.href;
         card.setAttribute('aria-label', item.name);
+        card.querySelector('.desk-card-head').prepend(dashboardGrip(item.name));
         card.querySelector('h2').textContent = item.name;
         card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         card.querySelector('.desk-card-facts').textContent = item.facts || '';
@@ -394,5 +399,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     }
 
     restoreWorkspace();
-    return { pin, locationLabel, locate, columns };
+    function record(href) {
+        return pins.get(href) || storage.get(href);
+    }
+
+    return { pin, locationLabel, locate, columns, record };
 }
