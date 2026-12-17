@@ -255,21 +255,50 @@ func catalogSubclassProgression(fields map[string]any, edition string) *models.C
 	features, _ := fields["features"].([]any)
 	levels := map[int][]models.CatalogClassFeature{}
 	var details []models.CatalogSubclassFeature
-	for index, raw := range features {
+	seen := map[string]bool{}
+	progression, _ := fields["progression"].(map[string]any)
+	progressionLevels, _ := progression["levels"].([]any)
+	for _, rawLevel := range progressionLevels {
+		levelFields, ok := rawLevel.(map[string]any)
+		if !ok {
+			continue
+		}
+		level, err := strconv.Atoi(fmt.Sprint(levelFields["level"]))
+		if err != nil {
+			continue
+		}
+		levelFeatures, _ := levelFields["features"].([]any)
+		for featureIndex, rawFeature := range levelFeatures {
+			feature, ok := rawFeature.(map[string]any)
+			if !ok {
+				continue
+			}
+			name, _ := feature["name"].(string)
+			if name == "" {
+				continue
+			}
+			slug, _ := feature["slug"].(string)
+			anchor := "subclass-feature-" + slug
+			if slug == "" {
+				anchor = fmt.Sprintf("subclass-feature-%d-%d", level, featureIndex)
+			}
+			description := readableDescriptionParagraphs(feature["description"])
+			levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
+			details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})
+			seen[fmt.Sprintf("%d\x00%s", level, name)] = true
+		}
+	}
+	for featureIndex, raw := range features {
 		feature, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		level, err := strconv.Atoi(fmt.Sprint(feature["level"]))
 		name, _ := feature["name"].(string)
-		slug, _ := feature["slug"].(string)
-		if err != nil || name == "" {
+		if err != nil || name == "" || seen[fmt.Sprintf("%d\x00%s", level, name)] {
 			continue
 		}
-		anchor := "subclass-feature-" + slug
-		if slug == "" {
-			anchor = fmt.Sprintf("subclass-feature-%d-%d", level, index)
-		}
+		anchor := fmt.Sprintf("subclass-feature-%d-%d", level, featureIndex)
 		description := readableDescriptionParagraphs(feature["description"])
 		levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
 		details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})

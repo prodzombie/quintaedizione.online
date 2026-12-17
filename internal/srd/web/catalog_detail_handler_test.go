@@ -608,7 +608,7 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5e/barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Benefici automatici", "Benefici di sottoclasse", "Scelte", "Ira", "Difesa senza armatura", "Scegli 2 abilità tra Atletica e Sopravvivenza", `<a href="/catalog/subclasses/5e/path-of-the-berserker?class_slug=barbarian#subclass-feature-berserker-frenzy">Cammino del berserker: Frenesia</a>`, "Descrizione della frenesia."}
+	ordered := []string{"Benefici automatici", "Benefici di sottoclasse", "Scelte", "Ira", "Difesa senza armatura", "Scegli 2 abilità tra Atletica e Sopravvivenza", `<a href="/catalog/subclasses/5e/path-of-the-berserker?class_slug=barbarian#subclass-feature-berserker-frenzy">Cammino del berserker: Frenesia</a>`}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -621,11 +621,20 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 		t.Fatalf("choice must appear once regardless of automatic grants: %s", article)
 	}
 	subclass := catalogSubclassProgression(map[string]any{
-		"class":    map[string]any{"slug": "barbarian", "name": "Barbaro"},
-		"features": []any{map[string]any{"slug": "berserker-frenzy", "name": "Frenesia", "level": 3, "description": []any{"Descrizione della frenesia."}}},
-	}, "5e")
-	if subclass == nil || len(subclass.Features) != 1 || subclass.Features[0].Slug != "subclass-feature-berserker-frenzy" {
+		"class": map[string]any{"slug": "barbarian", "name": "Barbaro"},
+		"features": []any{
+			map[string]any{"name": "Frenesia", "level": 3, "description": "Descrizione della frenesia."},
+			map[string]any{"name": "Privilegio sorgente non incluso nella progressione", "level": 8, "description": "Testo sorgente conservato."},
+		},
+		"progression": map[string]any{"levels": []any{
+			map[string]any{"level": 3, "features": []any{map[string]any{"slug": "berserker-frenzy", "name": "Frenesia", "description": []any{"Descrizione della frenesia."}}}},
+		}},
+	}, "5.5e")
+	if subclass == nil || len(subclass.Features) != 2 || subclass.Features[0].Slug != "subclass-feature-berserker-frenzy" || !strings.Contains(subclass.Features[0].DescriptionHTML, "Descrizione della frenesia.") {
 		t.Fatalf("subclass feature anchor does not match class grant link: %#v", subclass)
+	}
+	if subclass.Features[1].Name != "Privilegio sorgente non incluso nella progressione" || !strings.Contains(subclass.Features[1].DescriptionHTML, "Testo sorgente conservato.") {
+		t.Fatalf("source feature absent from progression was lost: %#v", subclass.Features)
 	}
 	for _, technical := range []string{"skill_proficiencies", "athletics", "survival", ">barbarian-rage<", ">berserker-frenzy<", "<nil>"} {
 		if strings.Contains(article, technical) {
