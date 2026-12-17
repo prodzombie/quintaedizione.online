@@ -87,7 +87,7 @@ var catalogFieldLabels = map[string]string{
 	"isVariant": "Variante", "long": "Lunga", "mastery": "Maestria", "maxBonus": "Bonus massimo",
 	"maximumUses": "Utilizzi massimi", "minValue": "Valore minimo", "modifier": "Modificatore",
 	"multiattackType": "Tipo di multiattacco", "normal": "Normale", "optionSetType": "Tipo di insieme",
-	"optionType": "Tipo di opzione", "pool": "Gruppo di opzioni", "prerequisiteOptions": "Prerequisiti a scelta",
+	"ofKind": "Tipo di riferimento", "optionType": "Tipo di opzione", "pool": "Gruppo di opzioni", "prerequisiteOptions": "Prerequisiti a scelta",
 	"race": "Razza", "racialTraits": "Tratti razziali", "recovery": "Recupero", "resource": "Risorsa",
 	"resourceListUrl": "Elenco delle risorse", "rest": "Riposo", "restTypes": "Tipi di riposo",
 	"restriction": "Restrizione", "scales": "Progressione per livello", "slots": "Slot", "species": "Specie",
@@ -312,7 +312,11 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 				field.Value = name
 			}
 			if slug, _ := ref["slug"].(string); slug != "" {
-				field.Href = d.referenceURL("equipment", slug)
+				target := "equipment"
+				if v["ofKind"] == "equipment-categories" {
+					target = "equipment-categories"
+				}
+				field.Href = d.referenceURL(target, slug)
 			}
 			return field
 		case "money":

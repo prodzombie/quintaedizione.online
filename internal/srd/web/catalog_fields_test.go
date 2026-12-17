@@ -201,3 +201,21 @@ func TestBackgroundEquipmentCategoryChoiceHasOneLink(t *testing.T) {
 		}
 	}
 }
+
+func TestBackgroundReferenceKindDeterminesTheDestination(t *testing.T) {
+	page := catalogPage{kind: "backgrounds", edition: "5.5e"}
+	for _, tc := range []struct{ kind, slug, name, collection string }{
+		{"equipment-categories", "holy-symbols", "Simboli sacri", "equipment-categories"},
+		{"equipment", "spear", "Lancia", "equipment"},
+		{"", "spear", "Lancia", "equipment"},
+	} {
+		source := map[string]any{"count": 1, "optionType": "counted_reference", "of": map[string]any{"name": tc.name, "slug": tc.slug}}
+		if tc.kind != "" {
+			source["ofKind"] = tc.kind
+		}
+		got := page.value("", source)
+		if got.Value != "1 × "+tc.name || got.Href != "/catalog/"+tc.collection+"/5.5e/"+tc.slug || len(got.Fields) != 0 {
+			t.Errorf("wrong link for %s: %+v", tc.name, got)
+		}
+	}
+}

@@ -8,7 +8,7 @@ require (
 	github.com/gomarkdown/markdown v0.0.0-20250810172220-2e2c11897d1a
 	github.com/joho/godotenv v1.5.1
 	github.com/lithammer/fuzzysearch v1.1.8
-	github.com/prodzombie/quintaedizione.api v0.0.0-20261217060527-54a8b5389f1e
+	github.com/prodzombie/quintaedizione.api v0.0.0-20261217065422-34ec6539d5b8
 	golang.org/x/net v0.48.0
 	golang.org/x/text v0.32.0
 	golang.org/x/time v0.12.0
