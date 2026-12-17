@@ -1796,5 +1796,23 @@ class Dashboard(unittest.TestCase):
             self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), width)
 
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_T09_short_result_keeps_the_ruling_in_preview_and_on_pin(self):
+        self.home("?edition=5.5e")
+        self.ready()
+        self.query.fill("prono")
+        link = self.page.locator('#landing-search-results a[href="/catalog/conditions/5.5e/prone"]')
+        expect(link.locator("mark")).to_have_text("prono")
+        excerpt = link.locator(".desk-excerpt")
+        expect(excerpt).to_contain_text("…")
+        self.assertLessEqual(len(excerpt.inner_text()), 125)
+        link.focus()
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        ruling = "metà della sua velocità (arrotondata per difetto) per rialzarsi"
+        expect(preview).to_contain_text(ruling)
+        link.press("Shift+Enter")
+        expect(self.page.locator(".desk-card-compact")).to_contain_text(ruling)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

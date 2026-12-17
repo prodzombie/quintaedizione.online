@@ -218,7 +218,7 @@
         }
     }
 
-    function showPassage(link, passage) {
+    function passageExcerpt(passage, brief = false) {
         const excerpt = document.createElement('span');
         excerpt.className = 'desk-excerpt';
         if (passage.heading) {
@@ -228,12 +228,21 @@
         }
         const mark = document.createElement('mark');
         mark.textContent = passage.match;
-        excerpt.append(passage.before || '', mark, passage.after || '');
-        link.append(excerpt);
+        let { before = '', after = '' } = passage;
+        if (brief) {
+            if (before.length > 50) before = '… ' + (before.match(/\s(.{1,50})$/su)?.[1] || '');
+            if (after.length > 50) after = (after.match(/^(.{1,50})\s/su)?.[1] || '') + '…';
+        }
+        excerpt.append(before, mark, after);
+        return excerpt;
+    }
+
+    function showPassage(link, passage) {
+        link.append(passageExcerpt(passage, link.classList.contains('desk-result')));
         if (inspection?.trigger === link) {
             inspection.controller.abort();
             inspection.passage = passage;
-            inspection.panel.querySelector('.desk-preview-text').replaceChildren(excerpt.cloneNode(true));
+            inspection.panel.querySelector('.desk-preview-text').replaceChildren(passageExcerpt(passage));
         }
     }
 
