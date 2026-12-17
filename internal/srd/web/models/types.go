@@ -166,6 +166,7 @@ type CatalogDetailData struct {
 	Description           string
 	DescriptionHTML       string
 	SpellResolution       *CatalogSpellResolution
+	SpellArea             string
 	MonsterCombat         *CatalogMonsterCombat
 	MonsterTurn           *CatalogMonsterTurn
 	ClassProgression      *CatalogClassProgression

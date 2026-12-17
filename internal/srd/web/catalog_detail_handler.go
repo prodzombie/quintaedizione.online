@@ -106,8 +106,10 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
+		data.SpellArea = catalogSpellArea(detail.Fields)
+		displayFields = withoutRawSpellArea(displayFields)
 		if data.SpellResolution != nil {
-			displayFields = withoutSpellResolutionFields(detail.Fields)
+			displayFields = withoutSpellResolutionFields(displayFields)
 		}
 	}
 	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(displayFields, true)
@@ -526,6 +528,43 @@ func withoutSpellResolutionFields(fields map[string]any) map[string]any {
 		copy["effects"] = effectsCopy
 	}
 	return copy
+}
+
+func withoutRawSpellArea(fields map[string]any) map[string]any {
+	copy := make(map[string]any, len(fields))
+	for key, value := range fields {
+		copy[key] = value
+	}
+	targeting, ok := copy["targeting"].(map[string]any)
+	if !ok {
+		return copy
+	}
+	targetingCopy := make(map[string]any, len(targeting))
+	for key, value := range targeting {
+		if key != "areaOfEffect" {
+			targetingCopy[key] = value
+		}
+	}
+	copy["targeting"] = targetingCopy
+	return copy
+}
+
+func catalogSpellArea(fields map[string]any) string {
+	targeting, _ := fields["targeting"].(map[string]any)
+	area, _ := targeting["areaOfEffect"].(map[string]any)
+	measurement, _ := area["measurement"].(map[string]any)
+	kind, _ := measurement["kind"].(string)
+	unit, _ := measurement["unit"].(string)
+	value := measurement["value"]
+	if kind == "" || unit == "" || value == nil || strings.TrimSpace(fmt.Sprint(value)) == "" {
+		return ""
+	}
+	labels := map[string]string{"radius": "Raggio", "diameter": "Diametro", "cone": "Cono", "cube": "Cubo", "line": "Linea", "sphere": "Sfera"}
+	label := labels[kind]
+	if label == "" {
+		return ""
+	}
+	return label + " " + fmt.Sprint(value) + " " + unit
 }
 
 func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolution {

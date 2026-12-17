@@ -192,6 +192,58 @@ func TestR07FireballResolutionPrecedesCastingInstructions(t *testing.T) {
 	}
 }
 
+func TestR08VerifiedAreaIsSeparateFromRangeAndUnverifiedSizeStaysHidden(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		area         map[string]any
+		wantArea     string
+		wantOriginal string
+	}{
+		{
+			name:     "verified radius",
+			area:     map[string]any{"type": "radius", "size": 20, "measurement": map[string]any{"kind": "radius", "value": 6, "unit": "m"}},
+			wantArea: "Raggio 6 m",
+		},
+		{
+			name:         "unverified size",
+			area:         map[string]any{"type": "radius", "size": 20},
+			wantOriginal: "L'area segue la formulazione originale.",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "area-test", Name: "Prova dell'area", Complete: true,
+				Fields: map[string]any{
+					"targeting":   map[string]any{"range": "45 metri", "areaOfEffect": tc.area},
+					"description": []any{tc.wantOriginal},
+				}}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/area-test", nil))
+			responseBody := response.Body.String()
+			article, _, _ := strings.Cut(responseBody, "<pre id=")
+			if !strings.Contains(responseBody, `&#34;size&#34;: 20`) {
+				t.Errorf("original area size missing from the JSON export: %s", responseBody)
+			}
+			if !strings.Contains(article, "45 metri") {
+				t.Errorf("spell range missing: %s", article)
+			}
+			if tc.wantArea != "" {
+				if !strings.Contains(article, tc.wantArea) {
+					t.Errorf("verified spell area %q missing: %s", tc.wantArea, article)
+				}
+			} else {
+				if !strings.Contains(article, tc.wantOriginal) {
+					t.Errorf("original wording missing when area measurement is absent: %s", article)
+				}
+				if strings.Contains(article, "Area di effetto") || strings.Contains(article, ">20<") {
+					t.Errorf("unverified area size was exposed: %s", article)
+				}
+			}
+		})
+	}
+}
+
 func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
 		Fields: map[string]any{

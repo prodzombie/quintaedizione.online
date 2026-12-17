@@ -31,17 +31,24 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					if data.SpellResolution.SuccessDetails != "" {
 						<p>{ data.SpellResolution.SuccessDetails }</p>
 					}
-					if len(data.SpellResolution.DamageByLevel) > 0 {
-						<h3>Progressione per livello dello slot</h3>
-						<table>
-							<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
-							<tbody>
-								for _, row := range data.SpellResolution.DamageByLevel {
-									<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
-								}
-							</tbody>
-						</table>
-					}
+				</section>
+			}
+			if data.SpellArea != "" {
+				<section class="catalog-spell-area" aria-label="Area di effetto">
+					<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
+				</section>
+			}
+			if data.SpellResolution != nil && len(data.SpellResolution.DamageByLevel) > 0 {
+				<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
+					<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
+					<table>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
+						<tbody>
+							for _, row := range data.SpellResolution.DamageByLevel {
+								<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
+							}
+						</tbody>
+					</table>
 				</section>
 			}
 			if data.MonsterCombat != nil {
