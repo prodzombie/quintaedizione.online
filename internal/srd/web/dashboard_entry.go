@@ -57,7 +57,6 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			return
 		}
 		data := dashboardCatalogEntryData(detail, edition)
-		passageName := ""
 		if encoded := r.URL.Query().Get("at"); encoded != "" {
 			_, sections, err := passages.Sections(r.Context(), edition)
 			_, section, match := resolvePassage(sections, ref, encoded)
@@ -65,11 +64,10 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 				return
 			}
-			passageName = match
 			markDashboardPassage(&data, match, *section)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := siteTemplates.CatalogDetailFragment(data, passageName).Render(r.Context(), w); err != nil {
+		if err := siteTemplates.CatalogDetailFragment(data).Render(r.Context(), w); err != nil {
 			http.Error(w, "catalog entry render failed", http.StatusInternalServerError)
 		}
 	})
@@ -116,17 +114,12 @@ func markDashboardPassage(data *models.CatalogDetailData, match string, section 
 	}
 	if label := passageSectionFieldLabel(group); label != "" {
 		for index := range data.Fields {
-			if data.Fields[index].Label == label {
-				if markNamedDashboardField(&data.Fields[index], section.heading, match) {
-					return true
-				}
+			if data.Fields[index].Label == label && markNamedDashboardField(&data.Fields[index], section.heading, match) {
+				return true
 			}
 		}
 	}
-	if markDashboardFieldPassage(data.Fields, match) {
-		return true
-	}
-	return false
+	return markDashboardFieldPassage(data.Fields, match)
 }
 
 func passageSectionFieldLabel(group string) string {
@@ -178,7 +171,6 @@ func markDashboardFieldPassage(fields []models.CatalogDetailField, match string)
 			field.PassageStart = start
 			field.PassageEnd = start + len(match)
 			field.PassageSelected = true
-			fields[index] = *field
 			return true
 		}
 		if markDashboardFieldPassage(field.Fields, match) || markDashboardFieldPassage(field.Items, match) {
