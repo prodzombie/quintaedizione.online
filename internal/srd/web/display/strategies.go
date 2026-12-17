@@ -521,5 +521,9 @@ func extractClassHitDie(rawContent string) string {
 	if matches := re.FindStringSubmatch(rawContent); len(matches) > 1 {
 		return matches[1]
 	}
+	legacy := regexp.MustCompile(`(?i)\*\*Dadi Vita:\*\*\s*\d*(d\d+)`)
+	if matches := legacy.FindStringSubmatch(rawContent); len(matches) > 1 {
+		return strings.ToLower(matches[1])
+	}
 	return ""
 }

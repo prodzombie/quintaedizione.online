@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
@@ -163,6 +164,29 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {
+		if d.kind == "proficiencies" && (keys[i] == "subject" || keys[j] == "subject") {
+			return keys[i] == "subject"
+		}
+		if d.kind == "equipment-categories" && (keys[i] == "equipment" || keys[j] == "equipment") {
+			return keys[i] == "equipment"
+		}
+		if d.kind == "backgrounds" || d.kind == "feats" {
+			priority := map[string]int{"prerequisites": 0, "eligibility": 0, "benefits": 1, "choices": 2, "choice": 2, "startingEquipment": 3, "equipment": 4, "repeatable": 5, "notes": 6}
+			a, aok := priority[keys[i]]
+			b, bok := priority[keys[j]]
+			if aok != bok {
+				return aok
+			}
+			if aok && a != b {
+				return a < b
+			}
+		}
+		if (keys[i] == "required" || keys[i] == "options") && (keys[j] == "required" || keys[j] == "options") {
+			return keys[i] == "required"
+		}
+		if d.kind == "languages" && (keys[i] == "type" || keys[j] == "type") {
+			return keys[i] == "type"
+		}
 		// Slot and character levels run from 1 to 20.
 		a, errA := strconv.Atoi(keys[i])
 		b, errB := strconv.Atoi(keys[j])
@@ -173,10 +197,34 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 	})
 	fields := make([]models.CatalogDetailField, 0, len(keys))
 	for _, key := range keys {
-		field := d.value(referenceTypes[key], values[key])
+		if values[key] == nil {
+			continue
+		}
+		var field models.CatalogDetailField
+		if d.kind == "magic-items" && key == "attunement" {
+			attunement, _ := values[key].(map[string]any)
+			if required, ok := attunement["required"].(bool); ok && required {
+				field.Value = "Richiede sintonia"
+			} else {
+				field.Value = "Non richiede sintonia"
+			}
+			if restriction, ok := attunement["restriction"].(string); ok && restriction != "" {
+				field.Value += ": " + restriction
+			}
+		} else {
+			field = d.value(referenceTypes[key], values[key])
+		}
+		if d.kind == "monsters" && key == "value" && values["proficiency"] != nil && field.Value != "0" && !strings.HasPrefix(field.Value, "-") {
+			field.Value = "+" + field.Value
+		}
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)
+		}
+		if d.kind == "feats" && key == "type" {
+			if value, ok := values[key].(string); ok && value == "origin" {
+				field.Value = "di origine"
+			}
 		}
 		fields = append(fields, field)
 	}
@@ -187,6 +235,67 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
+		optionType, _ := v["optionType"].(string)
+		switch optionType {
+		case "counted_reference":
+			ref, _ := v["of"].(map[string]any)
+			name, _ := ref["name"].(string)
+			if name == "" {
+				name, _ = ref["slug"].(string)
+			}
+			if note, _ := ref["note"].(string); note != "" {
+				name += " (" + note + ")"
+			}
+			if count := v["count"]; count != nil {
+				field.Value = fmt.Sprint(count) + " × " + name
+			} else {
+				field.Value = name
+			}
+			if slug, _ := ref["slug"].(string); slug != "" {
+				field.Href = d.referenceURL("equipment", slug)
+			}
+			return field
+		case "money":
+			if count := v["count"]; count != nil {
+				field.Value = fmt.Sprint(count) + " " + fmt.Sprint(v["unit"])
+			}
+			return field
+		case "multiple":
+			if items, ok := v["items"].([]any); ok {
+				for _, item := range items {
+					field.Items = append(field.Items, d.value("", item))
+				}
+			}
+			return field
+		case "score_prerequisite":
+			ability, _ := v["abilityScore"].(map[string]any)
+			name, _ := ability["name"].(string)
+			slug, _ := ability["slug"].(string)
+			if label := map[string]string{"str": "Forza", "dex": "Destrezza", "con": "Costituzione", "int": "Intelligenza", "wis": "Saggezza", "cha": "Carisma"}[slug]; label != "" {
+				name = label
+			}
+			if minimum := v["minimumScore"]; minimum != nil {
+				field.Value = name + " " + fmt.Sprint(minimum) + "+"
+			}
+			return field
+		}
+		if choose, hasCount := v["choose"]; hasCount {
+			from := v["from"]
+			options, ok := from.([]any)
+			if source, sourceOK := from.(map[string]any); sourceOK {
+				options, ok = source["options"].([]any)
+			}
+			if ok {
+				field.Value = "Scegli " + fmt.Sprint(choose)
+				if description, ok := v["description"].(string); ok && description != "" {
+					field.Value += ": " + description
+				}
+				for _, option := range options {
+					field.Items = append(field.Items, d.value("", option))
+				}
+				return field
+			}
+		}
 		if ref, ok := v["reference"].(map[string]any); ok {
 			target, _ := v["kind"].(string)
 			return d.value(target, ref)
@@ -207,6 +316,8 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 		if v {
 			field.Value = "Sì"
 		}
+	case string:
+		field.Value = v
 	default:
 		field.Value = fmt.Sprint(v)
 	}

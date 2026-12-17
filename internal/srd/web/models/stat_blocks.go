@@ -56,6 +56,7 @@ type MonsterStatBlock struct {
 
 // ClassFeature holds a class feature with its level.
 type ClassFeature struct {
+	Anchor          string
 	Name            string
 	Level           int
 	DescriptionHTML string
@@ -70,8 +71,10 @@ type Subclass struct {
 
 // ClassStatBlock holds the view model for rendering a class stat block.
 type ClassStatBlock struct {
+	HitDie            string
 	DescriptionHTML   string
 	ProficienciesHTML string
+	Progression       []ClassFeature
 	Features          []ClassFeature
 	Subclasses        []Subclass
 }

@@ -164,6 +164,16 @@ type CatalogDetailData struct {
 	Slug                  string
 	Name                  string
 	Description           string
+	DescriptionHTML       string
+	SpellResolution       *CatalogSpellResolution
+	SpellArea             string
+	MonsterCombat         *CatalogMonsterCombat
+	MonsterTurn           *CatalogMonsterTurn
+	ClassProgression      *CatalogClassProgression
+	ClassHitDie           string
+	SubclassProgression   *CatalogSubclassProgression
+	ItemSummary           *CatalogItemSummary
+	AncestrySummary       []CatalogDetailField
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -173,6 +183,82 @@ type CatalogDetailData struct {
 	PassageStart          int
 	PassageEnd            int
 	PassageSelected       bool
+}
+
+type CatalogSpellResolution struct {
+	Ability        string
+	Failure        string
+	Success        string
+	SuccessDetails string
+	DamageByLevel  []CatalogSpellDamageLevel
+}
+
+type CatalogSpellDamageLevel struct {
+	Level  string
+	Damage string
+}
+
+type CatalogMonsterCombat struct {
+	ArmorClass      string
+	ArmorClassHTML  string
+	HitPoints       string
+	Speed           string
+	ChallengeRating string
+}
+
+type CatalogMonsterTurn struct {
+	Actions      []CatalogMonsterTurnAction
+	BonusActions []CatalogMonsterTurnAction
+	Reactions    []CatalogMonsterTurnAction
+	Skills       []string
+}
+
+type CatalogMonsterTurnAction struct {
+	Name            string
+	DescriptionHTML string
+	Fields          []CatalogDetailField
+}
+
+type CatalogClassProgression struct {
+	Rows     []CatalogClassProgressionRow
+	Features []CatalogClassFeature
+}
+
+type CatalogClassProgressionRow struct {
+	Level      int
+	Features   []CatalogClassFeature
+	Subclasses []CatalogClassSubclassGrant
+	Choices    []string
+}
+
+type CatalogClassSubclassGrant struct {
+	Href    string
+	Name    string
+	Feature CatalogClassFeature
+}
+
+type CatalogClassFeature struct {
+	Slug            string
+	Name            string
+	DescriptionHTML string
+}
+
+type CatalogSubclassProgression struct {
+	ParentName string
+	ParentHref string
+	Rows       []CatalogClassProgressionRow
+	Features   []CatalogSubclassFeature
+}
+
+type CatalogSubclassFeature struct {
+	Slug            string
+	Name            string
+	DescriptionHTML string
+}
+
+type CatalogItemSummary struct {
+	DescriptionHTML string
+	Cost            string
 }
 
 type CatalogDetailField struct {

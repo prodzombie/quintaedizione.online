@@ -117,6 +117,39 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 	}
 }
 
+func TestLegacyServicesKeepTheirExistingReader(t *testing.T) {
+	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{
+		"Nome storico": {{ResourceType: "equipment", Slug: "new", Name: "Nome storico"}},
+	}}
+	reader := legacyCatalogDetailReader{"new": {ResourceType: "equipment", Slug: "new", Name: "Nome storico", Complete: true}}
+	lookup := func(context.Context, string, string, string) (string, error) { return "Nome storico", nil }
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("services legacy reader")) })
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5e": searcher}, map[string]CatalogDetailReader{"5e": reader}, lookup, fallback))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/srd/servizi/5e/old", nil))
+	if response.Code != http.StatusOK || response.Header().Get("Location") != "" || response.Body.String() != "services legacy reader" {
+		t.Fatalf("services detail returned %d, Location %q, body %q; want its existing reader", response.Code, response.Header().Get("Location"), response.Body.String())
+	}
+}
+
+func TestR27Unmatched2014MagoKeepsItsEmbeddedAddress(t *testing.T) {
+	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{}}
+	lookup := func(context.Context, string, string, string) (string, error) { return "Mago", nil }
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("Mago embedded reader")) })
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5e": searcher},
+		map[string]CatalogDetailReader{"5e": legacyCatalogDetailReader{}}, lookup, fallback))
+	response := httptest.NewRecorder()
+	path := "/srd/classi/5e/mago"
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	if response.Code != http.StatusOK || response.Header().Get("Location") != "" || response.Body.String() != "Mago embedded reader" {
+		t.Fatalf("GET %s returned %d, Location %q, body %q; want embedded 2014 reader at the existing address", path, response.Code, response.Header().Get("Location"), response.Body.String())
+	}
+}
+
 type unavailableLegacyCatalog struct{}
 
 func (unavailableLegacyCatalog) Search(context.Context, string) ([]catalog.SearchResult, error) {

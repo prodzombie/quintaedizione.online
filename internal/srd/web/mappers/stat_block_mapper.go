@@ -1,6 +1,9 @@
 package mappers
 
 import (
+	"sort"
+	"strconv"
+
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
@@ -112,33 +115,43 @@ func buildMonsterStatBlock(doc *domain.Document) *models.MonsterStatBlock {
 
 func buildClassStatBlock(doc *domain.Document) *models.ClassStatBlock {
 	c := &models.ClassStatBlock{
+		HitDie:            getStr(doc, "hit_die"),
 		DescriptionHTML:   getStr(doc, "description_html"),
 		ProficienciesHTML: getStr(doc, "proficiencies_html"),
 	}
 
 	// Features
 	if features, ok := doc.Fields["features"].([]map[string]any); ok {
-		for _, f := range features {
+		for index, f := range features {
 			level, _ := f["level"].(int)
-			c.Features = append(c.Features, models.ClassFeature{
+			feature := models.ClassFeature{
+				Anchor:          "class-feature-" + strconv.Itoa(index),
 				Name:            strFromMap(f, "name"),
 				Level:           level,
 				DescriptionHTML: strFromMap(f, "description_html"),
-			})
+			}
+			c.Features = append(c.Features, feature)
+			if level > 0 {
+				c.Progression = append(c.Progression, feature)
+			}
 		}
 	}
+	sort.SliceStable(c.Progression, func(i, j int) bool {
+		return c.Progression[i].Level < c.Progression[j].Level
+	})
 
 	// Subclasses
 	if subclasses, ok := doc.Fields["subclasses"].([]map[string]any); ok {
-		for _, sc := range subclasses {
+		for subclassIndex, sc := range subclasses {
 			sub := models.Subclass{
 				Name:            strFromMap(sc, "name"),
 				DescriptionHTML: strFromMap(sc, "description_html"),
 			}
 			if scFeatures, ok := sc["features"].([]map[string]any); ok {
-				for _, f := range scFeatures {
+				for index, f := range scFeatures {
 					level, _ := f["level"].(int)
 					sub.Features = append(sub.Features, models.ClassFeature{
+						Anchor:          "subclass-feature-" + strconv.Itoa(subclassIndex) + "-" + strconv.Itoa(index),
 						Name:            strFromMap(f, "name"),
 						Level:           level,
 						DescriptionHTML: strFromMap(f, "description_html"),

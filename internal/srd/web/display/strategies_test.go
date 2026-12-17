@@ -66,3 +66,11 @@ func TestTalentiDisplayStrategyUsesStructuredCategory(t *testing.T) {
 		t.Fatalf("category display = %q, want %q", got["category"], "Origine")
 	}
 }
+
+func TestClassStrategyReadsHitDieFrom2014MagoSource(t *testing.T) {
+	doc := &domain.Document{RawContent: domain.MarkdownContent("Punti Ferita**\n\n**Dadi Vita:**1d6 per ogni livello da mago\n\n#table\nMago | Livello | Bonus di competenza")}
+	elements := (&ClassiDisplayStrategy{}).GetElements(doc)
+	if got := valuesByType(elements)["hit_die"]; got != "d6" {
+		t.Fatalf("class hit die = %q, want d6 from the supplied heading", got)
+	}
+}
