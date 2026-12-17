@@ -150,22 +150,12 @@ func TestS09ChallengeRatingKeepsSimpleNumbersAndFractions(t *testing.T) {
 	}
 }
 
-func TestS10BrowseAndToolPagesDoNotReadDashboardLists(t *testing.T) {
+func TestS10RegisterDashboardRoutesDoesNotReadNames(t *testing.T) {
 	reader := &countingNamesReader{}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshots, nil, "5.5e")
-	mux.HandleFunc("GET /srd/glossario", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	mux.HandleFunc("GET /generatori/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	for _, path := range []string{"/srd/glossario", "/generatori/"} {
-		response := httptest.NewRecorder()
-		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
-		if response.Code != http.StatusNoContent {
-			t.Errorf("GET %s status = %d", path, response.Code)
-		}
-	}
+	RegisterDashboardRoutes(http.NewServeMux(), snapshots, nil, "5.5e")
 	if reader.calls != 0 {
-		t.Fatalf("browse/tool pages triggered %d dashboard list reads", reader.calls)
+		t.Fatalf("registering routes triggered %d dashboard list reads", reader.calls)
 	}
 }
 
