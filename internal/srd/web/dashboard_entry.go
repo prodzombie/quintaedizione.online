@@ -42,7 +42,7 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 		resource, routeEdition, slug, classSlug, catalogRef := catalogReference(ref)
 		if !catalogRef {
 			if len(embeddedReaders) > 0 && embeddedReaders[0] != nil {
-				serveEmbeddedDashboardEntry(w, r, ref, edition, names, passages, embeddedReaders[0])
+				serveEmbeddedDashboardEntry(w, r, ref, edition, known, passages, embeddedReaders[0])
 				return
 			}
 			http.NotFound(w, r)
@@ -205,34 +205,24 @@ func markDashboardFieldPassage(fields []models.CatalogDetailField, match string)
 	return false
 }
 
-func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, names *DashboardNameIndex, passages *DashboardPassageIndex, reader *StoreEmbeddedPassages) {
+func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, known DashboardNamesResponse, passages *DashboardPassageIndex, reader *StoreEmbeddedPassages) {
 	collection, slug, ok := embeddedReference(ref)
 	if !ok || reader.store == nil {
 		http.NotFound(w, r)
 		return
 	}
-	items, _ := reader.store.Query(collection, nil, 0, 0)
-	var body, title string
-	for _, item := range items {
-		source, _ := item["_source_short"].(string)
-		itemSlug, _ := item["_id"].(string)
-		if source != edition || itemSlug != slug {
-			continue
-		}
-		title, _ = item["title"].(string)
-		body, _ = item["content"].(string)
-		if body == "" {
-			body, _ = item["raw_content"].(string)
-		}
-		break
-	}
-	if body == "" {
+	item, err := reader.store.Get(collection, edition+"/"+slug)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	known, err := names.Read(r.Context(), edition)
-	if err != nil {
-		http.Error(w, "catalog names unavailable", http.StatusServiceUnavailable)
+	title, _ := item["title"].(string)
+	body, _ := item["content"].(string)
+	if body == "" {
+		body, _ = item["raw_content"].(string)
+	}
+	if body == "" {
+		http.NotFound(w, r)
 		return
 	}
 	knownLinks := make(map[string]struct{}, len(known.Items))
@@ -269,7 +259,7 @@ func embeddedReference(ref string) (collection, slug string, ok bool) {
 		return "", "", false
 	}
 	collection, edition, slug := parts[1], parts[2], parts[3]
-	if edition != "5e" && edition != "5.5e" || embeddedHref(collection, edition, slug) != ref {
+	if embeddedHref(collection, edition, slug) != ref {
 		return "", "", false
 	}
 	return collection, slug, true
