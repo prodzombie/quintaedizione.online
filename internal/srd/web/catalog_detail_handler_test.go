@@ -1160,3 +1160,17 @@ func TestCatalogReferenceDestinations(t *testing.T) {
 		})
 	}
 }
+
+func TestMonsterImagePathOnlyBelongsToTheExport(t *testing.T) {
+	const path = "/api/images/monsters/goblin-warrior-NYI.png"
+	detail := catalog.Detail{ResourceType: "monsters", Slug: "goblin-warrior", Complete: true, Fields: map[string]any{"image": path, "xp": 50}}
+	page := catalogDetailPageData(detail, "5.5e")
+	if !strings.Contains(page.JSON, path) || !strings.Contains(page.Markdown, path) {
+		t.Error("lost the original image metadata in an export")
+	}
+	for _, row := range page.Fields {
+		if row.Value == path {
+			t.Errorf("the reader displays a raw API path under %q", row.Label)
+		}
+	}
+}

@@ -158,7 +158,7 @@ func (d catalogPage) referenceURL(kind, slug string) string {
 func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDetailField {
 	keys := make([]string, 0, len(values))
 	for key := range values {
-		if key == "slug" || key == "name" || root && (key == "description" || key == "descriptionParagraphs") {
+		if key == "slug" || key == "name" || root && (key == "description" || key == "descriptionParagraphs" || key == "image") {
 			continue
 		}
 		keys = append(keys, key)
