@@ -1593,6 +1593,24 @@ class Dashboard(unittest.TestCase):
             expect(selected.first).to_be_in_viewport()
             self.assertEqual("".join(selected.all_inner_texts()), phrase)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyAliases_distinguish_same_name_and_rarity(self):
+        self.home("?edition=5e")
+        self.ready()
+        self.query.fill("pietra di ioun")
+        results = self.page.locator("#landing-search-results a")
+        for slug, description in (("absorption", "Ioun Stone of Absorption"), ("agility", "Ioun Stone of Agility")):
+            link = self.page.locator(f'#landing-search-results a[href$="/ioun-stone-of-{slug}"]')
+            expect(link).to_contain_text("Rarità Molto raro")
+            expect(link).to_contain_text(description)
+        self.assertEqual(len(set(results.all_inner_texts())), results.count())
+        self.page.locator("#landing-search-edition").select_option("5.5e")
+        self.ready()
+        self.query.fill("scudo")
+        for kind in ("equipment", "magic-items", "spells"):
+            href = f"/catalog/{kind}/5.5e/shield"
+            expect(self.page.locator(f'#landing-search-results a[href="{href}"]')).to_have_count(1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

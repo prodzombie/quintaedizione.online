@@ -253,9 +253,14 @@
             facts.textContent = item.facts;
             link.append(facts);
         }
-        if (english || score === 4) {
+        if (english || (item.ambiguous && item.alias)) {
+            const alias = document.createElement('small');
+            alias.textContent = 'Nome inglese · ' + item.alias;
+            link.append(alias);
+        }
+        if (!english && score === 4) {
             const hint = document.createElement('small');
-            hint.textContent = english ? 'Nome inglese · ' + item.alias : 'Nome simile';
+            hint.textContent = 'Nome simile';
             link.append(hint);
         }
         if (passage) showPassage(link, passage);
@@ -517,9 +522,14 @@
             if (request.signal.aborted) return;
             // Fold each short title once. Neither token arrays nor passage text
             // belong in the local index.
+            const firstByLabel = new Map();
             for (const item of data.items) {
                 item.nameKey = fold(item.name);
                 item.aliasKey = item.alias ? fold(item.alias) : '';
+                const label = [item.nameKey, item.kind, item.facts].join('\0');
+                const first = firstByLabel.get(label);
+                if (first) first.ambiguous = item.ambiguous = true;
+                else firstByLabel.set(label, item);
                 names.set(item.href, item);
             }
             count.textContent = names.size === 1 ? '1 voce' : names.size + ' voci';
