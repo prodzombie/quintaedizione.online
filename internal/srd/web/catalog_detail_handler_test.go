@@ -1002,7 +1002,7 @@ func TestCatalogPageRendersNestedValuesAsItalianFields(t *testing.T) {
 	}
 }
 
-func TestCatalogReferenceDestinations(t *testing.T) {
+func TestS04CatalogReferenceDestinations(t *testing.T) {
 	ref := map[string]any{"slug": "target", "name": "Nome <locale>", "note": "Nota editoriale"}
 	for _, tc := range []struct {
 		kind, field string
