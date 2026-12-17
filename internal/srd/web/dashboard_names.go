@@ -147,29 +147,15 @@ var dashboardRedirects = func() map[string]string {
 	return redirects
 }()
 
-func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders ...EmbeddedPassageReader) {
-	registerDashboardRoutes(mux, snapshots, embedded, defaultEdition, passageReaders, nil)
-}
-
-func RegisterDashboardRoutesWithDetails(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReader EmbeddedPassageReader, readers map[string]CatalogDetailReader) {
-	registerDashboardRoutes(mux, snapshots, embedded, defaultEdition, []EmbeddedPassageReader{passageReader}, readers)
-}
-
-func registerDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders []EmbeddedPassageReader, readers map[string]CatalogDetailReader) {
+func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReader *StoreEmbeddedPassages, readers map[string]CatalogDetailReader) {
 	names := NewDashboardNameIndex(snapshots, embedded)
-	passages := NewDashboardPassageIndex(snapshots, passageReaders...)
+	passages := NewDashboardPassageIndex(snapshots, passageReader)
 	passages.names = names
-	mux.Handle("GET /dashboard/names", dashboardNamesIndexHandler(names, defaultEdition))
-	mux.Handle("GET /dashboard/passages", dashboardPassagesIndexHandler(passages, defaultEdition))
+	mux.Handle("GET /dashboard/names", DashboardNamesHandler(names, defaultEdition))
+	mux.Handle("GET /dashboard/passages", DashboardPassagesHandler(passages, defaultEdition))
 	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
 	if readers != nil {
-		var embedded []*StoreEmbeddedPassages
-		for _, reader := range passageReaders {
-			if storeReader, ok := reader.(*StoreEmbeddedPassages); ok {
-				embedded = append(embedded, storeReader)
-			}
-		}
-		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages, embedded...))
+		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages))
 	}
 }
 
@@ -218,11 +204,7 @@ func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, editio
 	return result, "embedded-" + edition, nil
 }
 
-func DashboardNamesHandler(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) http.Handler {
-	return dashboardNamesIndexHandler(NewDashboardNameIndex(snapshots, embedded), defaultEdition)
-}
-
-func dashboardNamesIndexHandler(index *DashboardNameIndex, defaultEdition string) http.Handler {
+func DashboardNamesHandler(index *DashboardNameIndex, defaultEdition string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {

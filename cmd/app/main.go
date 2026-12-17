@@ -182,7 +182,7 @@ func main() {
 		catalogSearchers[edition] = client
 		catalogDetailReaders[edition] = client
 	}
-	web.RegisterDashboardRoutesWithDetails(mux, dashboardSnapshots, web.NewStoreEmbeddedNames(store, monsterReader), defaultSourceShort, web.NewStoreEmbeddedPassages(store), catalogDetailReaders)
+	web.RegisterDashboardRoutes(mux, dashboardSnapshots, web.NewStoreEmbeddedNames(store, monsterReader), defaultSourceShort, web.NewStoreEmbeddedPassages(store), catalogDetailReaders)
 	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultSourceShort))
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", web.CatalogDetailByEditionHandler(catalogDetailReaders, defaultSourceShort))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)

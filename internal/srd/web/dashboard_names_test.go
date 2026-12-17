@@ -70,7 +70,7 @@ func TestS09DashboardNamesReturnsOneEditionCompactNames(t *testing.T) {
 		"5e": namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "spells", Slug: "fireball", Name: "Fireball"}}},
 	})
 	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshot, embeddedNamesFixture{}, "5.5e")
+	RegisterDashboardRoutes(mux, snapshot, embeddedNamesFixture{}, "5.5e", nil, nil)
 	handler := webpkg.CompressionMiddleware(mux)
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/dashboard/names?edition=5.5e", nil)
@@ -153,7 +153,7 @@ func TestS09ChallengeRatingKeepsSimpleNumbersAndFractions(t *testing.T) {
 func TestS10RegisterDashboardRoutesDoesNotReadNames(t *testing.T) {
 	reader := &countingNamesReader{}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	RegisterDashboardRoutes(http.NewServeMux(), snapshots, nil, "5.5e")
+	RegisterDashboardRoutes(http.NewServeMux(), snapshots, nil, "5.5e", nil, nil)
 	if reader.calls != 0 {
 		t.Fatalf("registering routes triggered %d dashboard list reads", reader.calls)
 	}
@@ -161,7 +161,7 @@ func TestS10RegisterDashboardRoutesDoesNotReadNames(t *testing.T) {
 
 func TestS10DashboardNamesRemainAvailableWithoutCatalogEndpoints(t *testing.T) {
 	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, nil, embeddedNamesFixture{}, "5.5e")
+	RegisterDashboardRoutes(mux, nil, embeddedNamesFixture{}, "5.5e", nil, nil)
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/names", nil))
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"revision":"embedded-r7"`) || !strings.Contains(response.Body.String(), "Concentrazione") {

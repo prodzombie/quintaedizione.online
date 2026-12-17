@@ -15,7 +15,7 @@ import (
 	htmlparser "golang.org/x/net/html"
 )
 
-func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]CatalogDetailReader, passages *DashboardPassageIndex, embeddedReaders ...*StoreEmbeddedPassages) http.Handler {
+func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]CatalogDetailReader, passages *DashboardPassageIndex) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ref := r.URL.Query().Get("ref")
 		edition, ok := referenceEdition(ref)
@@ -41,11 +41,7 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 		}
 		resource, routeEdition, slug, classSlug, catalogRef := catalogReference(ref)
 		if !catalogRef {
-			if len(embeddedReaders) > 0 && embeddedReaders[0] != nil {
-				serveEmbeddedDashboardEntry(w, r, ref, edition, known, passages, embeddedReaders[0])
-				return
-			}
-			http.NotFound(w, r)
+			serveEmbeddedDashboardEntry(w, r, ref, edition, known, passages)
 			return
 		}
 		if routeEdition != edition {
@@ -205,13 +201,13 @@ func markDashboardFieldPassage(fields []models.CatalogDetailField, match string)
 	return false
 }
 
-func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, known DashboardNamesResponse, passages *DashboardPassageIndex, reader *StoreEmbeddedPassages) {
+func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, known DashboardNamesResponse, passages *DashboardPassageIndex) {
 	collection, slug, ok := embeddedReference(ref)
-	if !ok || reader.store == nil {
+	if !ok || passages.embedded == nil || passages.embedded.store == nil {
 		http.NotFound(w, r)
 		return
 	}
-	item, err := reader.store.Get(collection, edition+"/"+slug)
+	item, err := passages.embedded.store.Get(collection, edition+"/"+slug)
 	if err != nil {
 		http.NotFound(w, r)
 		return

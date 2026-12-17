@@ -61,18 +61,14 @@ type passageEdition struct {
 
 type DashboardPassageIndex struct {
 	snapshots *catalog.SearchSnapshots
-	embedded  EmbeddedPassageReader
+	embedded  *StoreEmbeddedPassages
 	names     *DashboardNameIndex
 	mu        sync.Mutex
 	editions  map[string]*passageEdition
 }
 
-func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded ...EmbeddedPassageReader) *DashboardPassageIndex {
-	index := &DashboardPassageIndex{snapshots: snapshots, editions: make(map[string]*passageEdition)}
-	if len(embedded) > 0 {
-		index.embedded = embedded[0]
-	}
-	return index
+func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded *StoreEmbeddedPassages) *DashboardPassageIndex {
+	return &DashboardPassageIndex{snapshots: snapshots, embedded: embedded, editions: make(map[string]*passageEdition)}
 }
 
 func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) []DashboardPreviewLink {
@@ -418,11 +414,7 @@ func passageSectionDigest(section passageSection) [32]byte {
 	return sha256.Sum256([]byte(section.heading + "\x00" + section.text))
 }
 
-func DashboardPassagesHandler(snapshots *catalog.SearchSnapshots, defaultEdition string, embedded ...EmbeddedPassageReader) http.Handler {
-	return dashboardPassagesIndexHandler(NewDashboardPassageIndex(snapshots, embedded...), defaultEdition)
-}
-
-func dashboardPassagesIndexHandler(index *DashboardPassageIndex, defaultEdition string) http.Handler {
+func DashboardPassagesHandler(index *DashboardPassageIndex, defaultEdition string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {

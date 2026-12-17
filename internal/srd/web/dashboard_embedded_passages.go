@@ -18,10 +18,6 @@ type EmbeddedPassageSection struct {
 	Links   []DashboardPreviewLink
 }
 
-type EmbeddedPassageReader interface {
-	ListDashboardPassages(context.Context, string) ([]EmbeddedPassageSection, string, error)
-}
-
 type StoreEmbeddedPassages struct {
 	store *datastore.Store
 }
