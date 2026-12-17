@@ -18,6 +18,7 @@ type searchServer struct {
 	lang                  string
 	key                   string
 	pageRequests          []string
+	failSecondPage        bool
 	emptyRevision         bool
 	secondRevision        string
 	repeatSecondPageToken bool
@@ -58,6 +59,10 @@ func (s *searchServer) ListSearchDocuments(ctx context.Context, req *searchv1.Li
 		}
 		return &searchv1.ListSearchDocumentsResponse{Revision: revision, NextPageToken: "page-2", Items: []*searchv1.SearchDocument{{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", QuickFacts: []*searchv1.QuickFact{{Label: "Livello", Value: "3"}}, Sections: []*searchv1.SearchSection{{SectionId: "higher-level", Heading: "Ai livelli superiori", Text: "1d6"}}}}}, nil
 	case "page-2":
+		if s.failSecondPage {
+			s.failSecondPage = false
+			return nil, fmt.Errorf("interrupted page")
+		}
 		revision, next := "rev-55-it", ""
 		if s.secondRevision != "" {
 			revision = s.secondRevision
@@ -99,6 +104,36 @@ func TestS02InvalidCatalogPaginationDiscardsEveryPage(t *testing.T) {
 				t.Fatalf("invalid snapshot returned revision=%q docs=%#v error=%v", revision, documents, err)
 			}
 		})
+	}
+}
+
+func TestS02FailedSnapshotReturnsNoPartialListAndRetriesFromFirstPage(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &searchServer{failSecondPage: true}
+	grpcServer := grpc.NewServer()
+	searchv1.RegisterSearchServiceServer(grpcServer, server)
+	go grpcServer.Serve(listener)
+	defer grpcServer.Stop()
+
+	client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	partial, _, err := client.ListSearchDocuments(context.Background())
+	if err == nil || partial != nil {
+		t.Fatalf("interrupted read returned documents=%#v error=%v", partial, err)
+	}
+	complete, revision, err := client.ListSearchDocuments(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(complete) != 2 || revision != "rev-55-it" || !reflect.DeepEqual(server.pageRequests, []string{"", "page-2", "", "page-2"}) {
+		t.Fatalf("retry revision=%q docs=%#v page requests=%v", revision, complete, server.pageRequests)
 	}
 }
 
