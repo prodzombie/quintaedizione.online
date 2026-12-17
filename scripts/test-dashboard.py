@@ -868,6 +868,20 @@ class Dashboard(unittest.TestCase):
             self.results.get_by_role("button", name="Fissa " + name, exact=True).click()
         return [self.page.get_by_role("article", name=name, exact=True) for name in names]
 
+    def test_D01_find_the_same_card_on_the_table_and_in_the_drawer(self):
+        card, = self.pin_names("Prono")
+        self.query.fill("p")
+        self.results.get_by_role("button", name="Colonna 1").click()
+        expect(card).to_be_focused()
+        card.get_by_role("button", name="Metti da parte").click()
+        self.results.get_by_role("button", name="Nel cassetto").click()
+        restore = self.drawer().get_by_role("button", name="Ripristina Prono")
+        expect(restore).to_be_focused()
+        self.drawer().get_by_role("button", name="Chiudi Prono").click()
+        expect(self.results.get_by_text("Nel cassetto")).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        expect(self.query).to_have_value("p")
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

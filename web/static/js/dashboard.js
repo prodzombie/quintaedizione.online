@@ -13,7 +13,8 @@
 
     const results = document.querySelector('#landing-search-results');
     const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
-    const pin = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks);
+    const cards = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks, updateLocations);
+    const { pin } = cards;
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -261,6 +262,16 @@
         }
     }
 
+    function updateLocation(button) {
+        const label = cards.locationLabel(button.dataset.ref);
+        if (button.textContent !== label) button.textContent = label;
+        button.hidden = !label;
+    }
+
+    function updateLocations() {
+        results.querySelectorAll('.desk-location').forEach(updateLocation);
+    }
+
     function resultLink(hit) {
         const { item, english, score, passage } = hit;
         const link = document.createElement('a');
@@ -301,7 +312,13 @@
         preview.textContent = 'Anteprima';
         preview.setAttribute('aria-label', 'Anteprima di ' + item.name);
         preview.addEventListener('click', () => inspect(preview, hit));
-        row.append(link, save, preview);
+        const location = document.createElement('button');
+        location.type = 'button';
+        location.className = 'desk-location';
+        location.dataset.ref = item.href;
+        location.addEventListener('click', () => cards.locate(item.href));
+        updateLocation(location);
+        row.append(link, save, preview, location);
         return row;
     }
 

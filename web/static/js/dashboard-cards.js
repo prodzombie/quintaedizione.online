@@ -1,5 +1,5 @@
 // Pins are independent of the current search. A card holds only its own reference.
-function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
+function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     'use strict';
     const row = desk.querySelector('.desk-cards');
     const pins = new Map();
@@ -21,6 +21,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
 
     function persist() {
         if (restoring) return;
+        onChange();
         const workspace = {
             version: 1,
             row: Array.from(row.children, node => savedReference(pins.get(node.dataset.ref))),
@@ -218,10 +219,12 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const visible = row.children[Math.round(row.scrollLeft / step)];
         if (visible && visible !== current) select(visible);
     });
-    new ResizeObserver(() => {
+    const sizes = new ResizeObserver(() => {
+        onChange();
         const focused = row.querySelector('.desk-card:focus-within');
         if (focused) reveal(focused);
-    }).observe(row);
+    });
+    sizes.observe(row);
     narrow.addEventListener('change', () => {
         select(row.querySelector('.desk-card:focus-within') || current);
         if (current) reveal(current);
@@ -239,6 +242,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         state.request?.abort();
         state.refresh?.abort();
         state.html = undefined;
+        sizes.unobserve(card);
         card.remove();
         pins.delete(item.href);
         updateOrder();
@@ -249,6 +253,29 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         select(card);
         card.focus({ preventScroll: true });
         reveal(card);
+    }
+
+    function columnOf(card) {
+        const step = card.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap);
+        return Math.round((card.offsetLeft - row.firstElementChild.offsetLeft) / step);
+    }
+
+    function locationLabel(href) {
+        if (storage.has(href)) return 'Nel cassetto';
+        const state = pins.get(href);
+        if (!state) return '';
+        return (narrow.matches ? 'Scheda ' : 'Colonna ') + (columnOf(state.card) + 1);
+    }
+
+    function locate(href) {
+        dismiss();
+        const stored = storage.get(href);
+        if (stored) {
+            drawer.open = true;
+            stored.li.querySelector('button').focus();
+        } else {
+            focusPin(pins.get(href).card);
+        }
     }
 
     function pin(item, edition, passage, offset) {
@@ -297,10 +324,11 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         pins.set(item.href, state);
         row.append(card);
+        sizes.observe(card);
         updateOrder();
         if (!restoring) focusPin(card);
     }
 
     restoreWorkspace();
-    return pin;
+    return { pin, locationLabel, locate };
 }
