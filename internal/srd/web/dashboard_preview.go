@@ -69,7 +69,7 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 			end := previewEnd(section.text, 180)
 			preview.Heading = section.heading
 			preview.Match = section.text[:end]
-			preview.At = makePassageLocator(revision, *section, 0, end)
+			preview.At = encodePassageLocator(revision, *section, passageLocator{End: end, Opening: true})
 		} else {
 			writePreview(w, http.StatusOK, preview)
 			return
@@ -158,7 +158,9 @@ func restorePassage(preview *DashboardPreview, sections []passageSection, href, 
 	preview.Heading = section.heading
 	preview.Before = section.text[beforeStart:start]
 	preview.Match = section.text[start:end]
-	preview.After = section.text[end:afterEnd]
+	if !locator.Opening {
+		preview.After = section.text[end:afterEnd]
+	}
 	return true
 }
 

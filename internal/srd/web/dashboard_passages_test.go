@@ -650,3 +650,27 @@ func TestExpandedEmbeddedCardMarksTheSelectedWordsAcrossInlineElements(t *testin
 		t.Fatalf("the selected words should be the only scroll target: %s", body)
 	}
 }
+
+func TestPinnedDefinitionRestoresOnlyTheInspectedExcerpt(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "conditions", Slug: "prone", Name: "Prono",
+		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: strings.Repeat("Il movimento è limitato. ", 16)}},
+	}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots))
+	preview := func(at string) DashboardPreview {
+		request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref=/catalog/conditions/5.5e/prone&at="+url.QueryEscape(at), nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		var p DashboardPreview
+		if err := json.Unmarshal(response.Body.Bytes(), &p); err != nil || !p.Available || p.At == "" || p.Match == "" {
+			t.Fatalf("preview = %s, error = %v", response.Body, err)
+		}
+		return p
+	}
+	opening := preview("")
+	saved := preview(opening.At)
+	if saved.Match != opening.Match || saved.Before != opening.Before || saved.After != opening.After {
+		t.Fatalf("restored extra context %q or %q around pinned definition", saved.Before, saved.After)
+	}
+}

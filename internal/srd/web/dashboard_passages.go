@@ -42,6 +42,7 @@ type passageLocator struct {
 	End      int    `json:"e"`
 	Digest   string `json:"d"`
 	Heading  bool   `json:"x,omitempty"`
+	Opening  bool   `json:"o,omitempty"`
 }
 
 type passageSection struct {
@@ -392,16 +393,18 @@ func (index *DashboardPassageIndex) edition(edition string) *passageEdition {
 }
 
 func makePassageLocator(revision string, section passageSection, start, end int) string {
-	return encodePassageLocator(revision, section, start, end, false)
+	return encodePassageLocator(revision, section, passageLocator{Start: start, End: end})
 }
 
 func makePassageHeadingLocator(revision string, section passageSection, start, end int) string {
-	return encodePassageLocator(revision, section, start, end, true)
+	return encodePassageLocator(revision, section, passageLocator{Start: start, End: end, Heading: true})
 }
 
-func encodePassageLocator(revision string, section passageSection, start, end int, heading bool) string {
+func encodePassageLocator(revision string, section passageSection, locator passageLocator) string {
 	digest := passageSectionDigest(section)
-	data, _ := json.Marshal(passageLocator{Revision: revision, Href: section.href, Section: section.id, Start: start, End: end, Digest: base64.RawURLEncoding.EncodeToString(digest[:8]), Heading: heading})
+	locator.Revision, locator.Href, locator.Section = revision, section.href, section.id
+	locator.Digest = base64.RawURLEncoding.EncodeToString(digest[:8])
+	data, _ := json.Marshal(locator)
 	return base64.RawURLEncoding.EncodeToString(data)
 }
 
