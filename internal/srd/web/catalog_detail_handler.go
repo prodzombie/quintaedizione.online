@@ -6,6 +6,7 @@ import (
 	"fmt"
 	stdhtml "html"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -113,15 +114,17 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 			displayFields = withoutSubclassProgressionFields(detail.Fields)
 		}
 	}
+	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
 		displayFields = withoutRawSpellArea(displayFields)
+		data.SpellCasting, displayFields = page.spellCasting(displayFields)
 		if data.SpellResolution != nil {
 			displayFields = withoutSpellResolutionFields(displayFields)
 		}
 	}
-	data.Fields = catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}.fields(displayFields, true)
+	data.Fields = page.fields(displayFields, true)
 	if detail.Complete {
 		data.Markdown = catalogDetailMarkdown(data.Name, data.Description, detail.Fields)
 		if encoded, err := json.MarshalIndent(detail.Fields, "", "  "); err == nil {
@@ -729,6 +732,63 @@ func withoutRawSpellArea(fields map[string]any) map[string]any {
 	}
 	copy["targeting"] = targetingCopy
 	return copy
+}
+
+// Move the displayed casting facts out of the generic groups. Work on
+// copies to keep the original nested fields intact for both exports.
+func (d catalogPage) spellCasting(fields map[string]any) ([]models.CatalogDetailField, map[string]any) {
+	remaining := maps.Clone(fields)
+	group := func(parent map[string]any, key string) map[string]any {
+		child, ok := parent[key].(map[string]any)
+		if !ok {
+			return nil
+		}
+		child = maps.Clone(child)
+		parent[key] = child
+		return child
+	}
+	var facts []models.CatalogDetailField
+	take := func(from map[string]any, key, label string) {
+		if from[key] == nil {
+			return
+		}
+		field := d.value(referenceTypes[key], from[key])
+		field.Label = catalogFieldLabels[label]
+		if field.Value != "" || len(field.Items) > 0 || len(field.Fields) > 0 {
+			facts = append(facts, field)
+		}
+		delete(from, key)
+	}
+	take(remaining, "level", "level")
+	take(remaining, "school", "school")
+	take(group(remaining, "targeting"), "range", "range")
+	casting := group(remaining, "casting")
+	take(casting, "time", "time")
+	components := group(casting, "components")
+	codes, _ := components["codes"].([]any)
+	var parts []string
+	for _, code := range codes {
+		parts = append(parts, fmt.Sprint(code))
+	}
+	line := strings.Join(parts, ", ")
+	if material, _ := components["material"].(string); material != "" {
+		if line != "" {
+			line += " (" + material + ")"
+		} else {
+			line = material
+		}
+	}
+	if line != "" {
+		facts = append(facts, models.CatalogDetailField{Label: "Componenti", Value: line})
+		delete(components, "codes")
+		delete(components, "material")
+	}
+	duration := group(remaining, "duration")
+	take(duration, "text", "duration")
+	take(duration, "concentration", "concentration")
+	take(casting, "ritual", "ritual")
+	take(remaining, "classes", "classes")
+	return facts, remaining
 }
 
 func catalogSpellArea(fields map[string]any) string {

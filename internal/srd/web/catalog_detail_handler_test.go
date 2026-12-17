@@ -1184,3 +1184,44 @@ func TestReaderOmitsEmptyVariantGroups(t *testing.T) {
 		t.Errorf("expected only the supplied count and requirement, got %#v", fields)
 	}
 }
+
+func TestStandaloneSpellShowsResolutionThenCompactCastingDetails(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
+		Fields: map[string]any{
+			"level": 3, "school": map[string]any{"slug": "evocation", "name": "Invocazione"}, "targeting": map[string]any{"range": "45 metri"},
+			"casting":  map[string]any{"time": "azione", "ritual": false, "components": map[string]any{"codes": []any{"V", "S", "M"}, "material": "un batuffolo di zolfo", "note": "dato extra"}, "extra": "dato mantenuto"},
+			"duration": map[string]any{"text": "istantanea", "concentration": false, "note": "nota sulla durata"},
+			"classes":  []any{map[string]any{"name": "Mago"}}, "description": "Il testo completo dell'incantesimo.",
+			"effects": map[string]any{
+				"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES"}, "dcSuccess": "half"},
+				"damage":      []any{map[string]any{"damageType": map[string]any{"name": "Fuoco"}, "damageAtSlotLevel": map[string]any{"3": "8d6"}}},
+			},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Risoluzione", "<h2 id=\"spell-casting-title\">Lancio</h2>", "Livello", ">3<", "Invocazione", "Gittata", "45 metri", "Tempo di lancio", "<dd><span>azione</span>", "Componenti", "V, S, M", "un batuffolo di zolfo", "Durata", "istantanea", "Concentrazione", "No", "Rituale", "Il testo completo dell'incantesimo."}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("casting detail %q missing or out of order: %s", part, article)
+		}
+		last = index
+	}
+	for _, legacy := range []string{"Sigle", "Bersaglio"} {
+		if strings.Contains(article, legacy) {
+			t.Errorf("legacy nested spell layout %q remains", legacy)
+		}
+	}
+	for _, extra := range []string{"dato extra", "dato mantenuto", "nota sulla durata"} {
+		if !strings.Contains(article, extra) {
+			t.Errorf("unconsumed API detail %q was dropped", extra)
+		}
+	}
+	if !strings.Contains(article, "Classi") || !strings.Contains(article, "Mago") {
+		t.Error("spell class references were lost")
+	}
+}

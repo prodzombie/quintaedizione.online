@@ -53,6 +53,12 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					</table>
 				</section>
 			}
+			if len(data.SpellCasting) > 0 {
+				<section class="catalog-spell-casting" aria-labelledby="spell-casting-title">
+					<h2 id="spell-casting-title">Lancio</h2>
+					@catalogFields(data.SpellCasting)
+				</section>
+			}
 			if data.MonsterCombat != nil {
 				<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
 					<h2 id="monster-combat-title">Statistiche di combattimento</h2>
