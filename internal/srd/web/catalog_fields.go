@@ -159,6 +159,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 				return a < b
 			}
 		}
+		if (keys[i] == "required" || keys[i] == "options") && (keys[j] == "required" || keys[j] == "options") {
+			return keys[i] == "required"
+		}
 		if d.kind == "languages" && (keys[i] == "type" || keys[j] == "type") {
 			return keys[i] == "type"
 		}
@@ -183,6 +186,11 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)
 		}
+		if d.kind == "feats" && key == "type" {
+			if value, ok := values[key].(string); ok && value == "origin" {
+				field.Value = "di origine"
+			}
+		}
 		fields = append(fields, field)
 	}
 	return fields
@@ -192,6 +200,50 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
+		optionType, _ := v["optionType"].(string)
+		switch optionType {
+		case "counted_reference":
+			ref, _ := v["of"].(map[string]any)
+			name, _ := ref["name"].(string)
+			if name == "" {
+				name, _ = ref["slug"].(string)
+			}
+			if note, _ := ref["note"].(string); note != "" {
+				name += " (" + note + ")"
+			}
+			if count := v["count"]; count != nil {
+				field.Value = fmt.Sprint(count) + " × " + name
+			} else {
+				field.Value = name
+			}
+			if slug, _ := ref["slug"].(string); slug != "" {
+				field.Href = d.referenceURL("equipment", slug)
+			}
+			return field
+		case "money":
+			if count := v["count"]; count != nil {
+				field.Value = fmt.Sprint(count) + " " + fmt.Sprint(v["unit"])
+			}
+			return field
+		case "multiple":
+			if items, ok := v["items"].([]any); ok {
+				for _, item := range items {
+					field.Items = append(field.Items, d.value("", item))
+				}
+			}
+			return field
+		case "score_prerequisite":
+			ability, _ := v["abilityScore"].(map[string]any)
+			name, _ := ability["name"].(string)
+			slug, _ := ability["slug"].(string)
+			if label := map[string]string{"str": "Forza", "dex": "Destrezza", "con": "Costituzione", "int": "Intelligenza", "wis": "Saggezza", "cha": "Carisma"}[slug]; label != "" {
+				name = label
+			}
+			if minimum := v["minimumScore"]; minimum != nil {
+				field.Value = name + " " + fmt.Sprint(minimum) + "+"
+			}
+			return field
+		}
 		if choose, hasCount := v["choose"]; hasCount {
 			from := v["from"]
 			options, ok := from.([]any)
@@ -200,6 +252,9 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 			}
 			if ok {
 				field.Value = "Scegli " + fmt.Sprint(choose)
+				if description, ok := v["description"].(string); ok && description != "" {
+					field.Value += ": " + description
+				}
 				for _, option := range options {
 					field.Items = append(field.Items, d.value("", option))
 				}

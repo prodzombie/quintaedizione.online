@@ -181,7 +181,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					}
 				</section>
 			}
-			if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "spells" {
+			if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "spells" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 				@catalogFields(data.Fields)
 				if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
 					<div class="item-description">

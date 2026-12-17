@@ -628,21 +628,61 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 }
 
 func TestR20BackgroundAndFeatLeadWithEligibilityAndBenefits(t *testing.T) {
+	startingEquipment := map[string]any{"options": []any{
+		map[string]any{
+			"choose":      1,
+			"description": "A scelta tra A e B: opzioni equipaggiamento; o monete",
+			"from": map[string]any{"optionSetType": "options_array", "options": []any{
+				map[string]any{"items": []any{
+					map[string]any{"count": 1, "of": map[string]any{"name": "Scorte da calligrafo", "slug": "calligraphers-supplies"}, "optionType": "counted_reference"},
+					map[string]any{"count": 1, "of": map[string]any{"name": "Libro", "note": "Preghiere", "slug": "book"}, "optionType": "counted_reference"},
+					map[string]any{"count": 1, "of": map[string]any{"name": "Simboli sacri", "slug": "holy-symbols"}, "optionType": "counted_reference"},
+					map[string]any{"count": 10, "of": map[string]any{"name": "Pergamena", "slug": "parchment"}, "optionType": "counted_reference"},
+					map[string]any{"count": 1, "of": map[string]any{"name": "Tunica", "slug": "robe"}, "optionType": "counted_reference"},
+					map[string]any{"count": 8, "optionType": "money", "unit": "mo"},
+				}, "optionType": "multiple"},
+				map[string]any{"count": 50, "optionType": "money", "unit": "mo"},
+			}},
+		},
+	}}
 	cases := []struct {
 		kind, slug, name string
 		fields           map[string]any
 		order            []string
+		forbidden        []string
 	}{
-		{"backgrounds", "acolyte", "Accolito", map[string]any{
-			"startingEquipment": []any{"abito comune"},
-			"benefits":          []any{"Riconosciuto nei templi."},
-			"eligibility":       map[string]any{"prerequisites": []any{"nessuno"}, "prerequisiteOptions": map[string]any{"choose": 1}},
-		}, []string{"Prerequisiti", "nessuno", "Benefici", "Riconosciuto nei templi", "Equipaggiamento iniziale"}},
-		{"feats", "alert", "Allerta", map[string]any{
-			"repeatable":    false,
-			"benefits":      []any{"Non puoi essere sorpreso."},
-			"prerequisites": []any{map[string]any{"abilityScore": map[string]any{"slug": "dex", "name": "Destrezza"}, "minimumScore": 13}},
-		}, []string{"Prerequisiti", "Destrezza", "Benefici", "Non puoi essere sorpreso", "Ripetibile"}},
+		{
+			kind: "backgrounds", slug: "acolyte", name: "Accolito",
+			fields: map[string]any{
+				"benefits": map[string]any{
+					"abilityScores": []any{map[string]any{"name": "INT", "slug": "int"}, map[string]any{"name": "SAG", "slug": "wis"}, map[string]any{"name": "CAR", "slug": "cha"}},
+					"feat":          map[string]any{"name": "Iniziato alla magia", "note": "Chierico", "slug": "magic-initiate"},
+					"proficiencies": []any{map[string]any{"name": "Abilità: Intuizione", "slug": "skill-insight"}, map[string]any{"name": "Abilità: Religione", "slug": "skill-religion"}, map[string]any{"name": "Strumento: Scorte da calligrafo", "slug": "tool-calligraphers-supplies"}},
+				},
+				"startingEquipment": startingEquipment,
+			},
+			order:     []string{"Accolito", "Benefici", "Iniziato alla magia", "Equipaggiamento iniziale", "Scegli 1", "1 × Scorte da calligrafo", "Libro (Preghiere)", "10 × Pergamena", "8 mo", "50 mo"},
+			forbidden: []string{"counted_reference", "optionType", "optionSetType", "Numero", "Di", "money", "multiple"},
+		},
+		{
+			kind: "feats", slug: "alert", name: "Allerta",
+			fields: map[string]any{"description": []any{"Il personaggio ottiene i seguenti benefici. **Competenza in iniziativa.** Quando tiri per l'iniziativa, puoi aggiungere il bonus di competenza del personaggio al risultato del tiro."}, "type": "origin"},
+			order:  []string{"Allerta", "Tipo", "di origine", "Il personaggio ottiene i seguenti benefici"}, forbidden: []string{"<span>origin</span>"},
+		},
+		{
+			kind: "feats", slug: "grappler", name: "Lottatore",
+			fields: map[string]any{
+				"prerequisites": map[string]any{
+					"required": []any{map[string]any{"minimumLevel": 4}},
+					"options": map[string]any{"choose": 1, "description": "Forza o Destrezza 13+", "from": map[string]any{"optionSetType": "options_array", "options": []any{
+						map[string]any{"abilityScore": map[string]any{"name": "FOR", "slug": "str"}, "minimumScore": 13, "optionType": "score_prerequisite"},
+						map[string]any{"abilityScore": map[string]any{"name": "DES", "slug": "dex"}, "minimumScore": 13, "optionType": "score_prerequisite"},
+					}}, "type": "ability-scores"},
+				},
+				"description": []any{"Il personaggio ottiene i seguenti benefici. Incremento dei punteggi di caratteristica."},
+			},
+			order: []string{"Lottatore", "Prerequisiti", "Livello minimo", "Scegli 1: Forza o Destrezza 13+", "Il personaggio ottiene i seguenti benefici"}, forbidden: []string{"score_prerequisite", "Tipo di opzione"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
@@ -659,6 +699,14 @@ func TestR20BackgroundAndFeatLeadWithEligibilityAndBenefits(t *testing.T) {
 					t.Fatalf("eligibility/benefits order %q missing or out of order: %s", part, article)
 				}
 				last = index
+			}
+			for _, technical := range tc.forbidden {
+				if strings.Contains(article, technical) {
+					t.Errorf("technical choice/prerequisite label %q leaked: %s", technical, article)
+				}
+			}
+			if tc.slug == "grappler" && !strings.Contains(article, "<li><span>Forza 13+</span></li><li><span>Destrezza 13+</span></li>") {
+				t.Errorf("feat prerequisite alternatives are not distinct readable choices: %s", article)
 			}
 		})
 	}
