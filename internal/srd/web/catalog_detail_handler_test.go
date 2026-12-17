@@ -315,20 +315,21 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true,
 		Fields: map[string]any{
-			"armorClass": []any{map[string]any{"value": 15, "armor": []any{map[string]any{"name": "Armatura di cuoio"}}}},
+			"armorClass": []any{map[string]any{"value": 15, "armor": []any{map[string]any{"slug": "leather-armor", "name": "Armatura di cuoio"}, map[string]any{"slug": "shield", "name": "Scudo"}}}},
 			"hitPoints":  map[string]any{"value": 10, "dice": "3d6"}, "speed": map[string]any{"walk": "9 m"}, "challengeRating": 0.25,
-			"actions":           []any{map[string]any{"name": "Scimitarra", "description": []any{"Attacca con la scimitarra."}}},
-			"bonusActions":      []any{map[string]any{"name": "Fuga agile", "description": []any{"Disimpegno o Nascondersi."}}},
-			"proficiencies":     []any{map[string]any{"value": 6, "proficiency": map[string]any{"name": "Abilità: Furtività"}}},
-			"damageResistances": []any{"Nessuna"},
-			"description":       "Il goblin tiene posizione.",
+			"actions": []any{
+				map[string]any{"name": "Scimitarra", "description": []any{"Tiro per colpire in mischia: +4, portata 1,5 m. Colpito: 5 (1d6 + 2) danni taglienti, più 2 (1d4) danni taglienti se il tiro per colpire è stato effettuato con vantaggio."}, "attackBonus": 4, "damage": []any{map[string]any{"damageDice": "1d6+2", "damageType": map[string]any{"slug": "slashing", "name": "Tagliente"}}, map[string]any{"damageDice": "1d4", "damageType": map[string]any{"slug": "slashing", "name": "Tagliente"}}}},
+				map[string]any{"name": "Arco corto", "description": []any{"Tiro per colpire a distanza: +4, gittata 24/96 m. Colpito: 5 (1d6 + 2) danni perforanti, più 2 (1d4) danni perforanti se il tiro per colpire è stato effettuato con vantaggio."}, "attackBonus": 4},
+			},
+			"bonusActions":  []any{map[string]any{"name": "Fuga agile", "description": []any{"Il goblin effettua l'azione di Disimpegno o Nascondersi."}}},
+			"proficiencies": []any{map[string]any{"value": 6, "proficiency": map[string]any{"slug": "skill-stealth", "name": "Abilità: Furtività"}}},
 		}}}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", "Scimitarra", "Attacca con la scimitarra.", "Azione bonus", "Fuga agile", "Disimpegno o Nascondersi.", "Furtività +6", "Resistenze ai danni", "Il goblin tiene posizione."}
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", "Scimitarra", "1d6+2", "Arco corto", "Azione bonus", "Fuga agile", "Il goblin effettua l'azione di Disimpegno o Nascondersi.", "Furtività +6"}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -337,8 +338,41 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 		}
 		last = index
 	}
-	if strings.Count(article, "Disimpegno o Nascondersi.") != 1 {
+	if strings.Count(article, "Il goblin effettua l'azione di Disimpegno o Nascondersi.") != 1 {
 		t.Fatal("bonus action body should appear once")
+	}
+}
+
+func TestR11LongMonsterKeepsChoicesAndFullTextInReadingOrder(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "prova", Name: "Mostro di prova", Complete: true,
+		Fields: map[string]any{
+			"armorClass":        []any{map[string]any{"value": 14}},
+			"hitPoints":         map[string]any{"value": 22, "dice": "4d8+4"},
+			"speed":             map[string]any{"walk": "9 m"},
+			"specialAbilities":  []any{map[string]any{"name": "Tratto di prova", "description": []any{"Dettaglio completo del tratto."}}},
+			"damageResistances": []any{"Fuoco"},
+			"actions":           []any{map[string]any{"name": "Azione di prova", "description": []any{"Testo completo dell'azione di prova."}, "attackBonus": 7}},
+			"bonusActions":      []any{map[string]any{"name": "Azione bonus di prova", "description": []any{"Testo completo dell'azione bonus."}}},
+			"reactions":         []any{map[string]any{"name": "Reazione di prova", "description": []any{"Quando si verifica la condizione di prova, reagisce. Eccezione di prova."}}},
+			"proficiencies":     []any{map[string]any{"value": -1, "proficiency": map[string]any{"slug": "skill-stealth", "name": "Abilità: Furtività"}}},
+			"description":       []any{"Primo paragrafo descrittivo.", "Secondo paragrafo descrittivo."},
+		}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/prova", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione di prova", "Testo completo dell'azione di prova.", "Azione bonus di prova", "Testo completo dell'azione bonus.", "Reazione di prova", "Quando si verifica la condizione di prova, reagisce.", "Furtività -1", "Resistenze ai danni", "Tratto di prova", "Primo paragrafo descrittivo.", "Secondo paragrafo descrittivo."}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("monster reading order item %q missing or out of order: %s", part, article)
+		}
+		last = index
+	}
+	if strings.Count(article, "Testo completo dell'azione di prova.") != 1 || strings.Count(article, "Testo completo dell'azione bonus.") != 1 {
+		t.Fatal("full action bodies should appear once in their timing groups")
 	}
 }
 
