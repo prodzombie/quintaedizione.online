@@ -605,6 +605,25 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 	}
 }
 
+func TestR24MagicItemEffectAndAttunementPrecedeRarity(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "magic-items", Slug: "ring", Name: "Anello", Complete: true,
+		Fields: map[string]any{"description": "Protegge chi lo indossa.", "attunement": "richiede sintonia", "rarity": "raro", "variants": []any{map[string]any{"name": "Variante"}}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/magic-items/5e/ring", nil))
+	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+	ordered := []string{"Protegge chi lo indossa.", "richiede sintonia", "Rarità", "raro", "Variante"}
+	last := -1
+	for _, part := range ordered {
+		index := strings.Index(article, part)
+		if index <= last {
+			t.Fatalf("magic item effect/restriction %q missing or out of order: %s", part, article)
+		}
+		last = index
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
