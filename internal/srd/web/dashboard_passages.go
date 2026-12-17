@@ -94,7 +94,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			continue
 		}
 		foldedHeading := foldPassageText(section.heading)
-		if section.heading != "" && section.id != "content" {
+		if section.heading != "" && section.id != "content" && !syntheticPassageHeading(foldedHeading.text) {
 			headingAt := strings.Index(foldedHeading.text, needle)
 			if headingAt >= 0 {
 				start := int(foldedHeading.toOriginal[headingAt])
@@ -162,6 +162,15 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		response.Items = matches[:dashboardPassagePageSize]
 	}
 	return response, nil
+}
+
+func syntheticPassageHeading(foldedHeading string) bool {
+	switch strings.TrimSpace(foldedHeading) {
+	case "descrizione", "description", "definizione", "definition":
+		return true
+	default:
+		return false
+	}
 }
 
 func passageTimingHeading(id, heading string) string {

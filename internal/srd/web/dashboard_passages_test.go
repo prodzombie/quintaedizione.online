@@ -492,6 +492,20 @@ func TestPassageHeadingMatchRestoresOnlyTheMatchedSubstring(t *testing.T) {
 	}
 }
 
+func TestPassageDoesNotSearchSyntheticDescriptionHeadings(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "rules", Slug: "example", Name: "Regola", Sections: []catalog.SearchSection{{ID: "description", Heading: "Descrizione", Text: "Questa frase parla di un'altra cosa."}}}}}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q=Descrizione", nil))
+	var payload DashboardPassagesResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Items) != 0 {
+		t.Fatalf("synthetic heading became a passage match: %#v", payload.Items)
+	}
+}
+
 type countedDetailReader struct {
 	detail catalog.Detail
 	calls  int
