@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -16,15 +17,11 @@ import (
 )
 
 type DashboardNameItem struct {
-	Href         string `json:"href"`
-	Name         string `json:"name"`
-	Kind         string `json:"kind"`
-	Alias        string `json:"alias,omitempty"`
-	Facts        string `json:"facts"`
-	ResourceType string `json:"-"`
-	Slug         string `json:"-"`
-	ClassSlug    string `json:"-"`
-	Embedded     bool   `json:"-"`
+	Href  string `json:"href"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Alias string `json:"alias,omitempty"`
+	Facts string `json:"facts"`
 }
 
 type DashboardNamesResponse struct {
@@ -80,7 +77,7 @@ func cloneDashboardNames(response DashboardNamesResponse) DashboardNamesResponse
 
 func (index *DashboardNameIndex) build(ctx context.Context, edition string) (DashboardNamesResponse, error) {
 	response := DashboardNamesResponse{Items: make([]DashboardNameItem, 0)}
-	catalogDocuments := make(map[string]catalog.SearchDocument)
+	catalogNames := make(map[string]string)
 	if index.snapshots != nil {
 		snapshot, err := index.snapshots.Read(ctx, edition)
 		if err != nil {
@@ -89,14 +86,14 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 		response.Revision = snapshot.Revision
 		response.Items = make([]DashboardNameItem, 0, len(snapshot.Items))
 		for _, document := range snapshot.Items {
-			catalogDocuments[catalogDocumentKey(document.ResourceType, document.Slug, document.ClassSlug)] = document
 			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
 			kind := catalogResourceLabels[document.ResourceType]
 			if href == "" || kind == "" || strings.TrimSpace(document.Name) == "" {
 				continue
 			}
+			catalogNames[href] = document.Name
 			response.Items = append(response.Items, DashboardNameItem{
-				Href: href, Name: document.Name, Kind: kind, Alias: document.EnglishName, Facts: dashboardFacts(document), ResourceType: document.ResourceType, Slug: document.Slug, ClassSlug: document.ClassSlug,
+				Href: href, Name: document.Name, Kind: kind, Alias: document.EnglishName, Facts: dashboardFacts(document),
 			})
 		}
 	}
@@ -105,24 +102,19 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 		if err != nil {
 			return DashboardNamesResponse{}, err
 		}
-		for i := range embeddedItems {
-			embeddedItems[i].Embedded = true
+		for _, item := range embeddedItems {
+			// A title or a shared slug cannot prove that a legacy detail redirects.
+			// Require an observed route and the same destination in this snapshot.
+			target := dashboardRedirects[item.Href]
+			if name, ok := catalogNames[target]; ok && normalizeCatalogName(name) == normalizeCatalogName(item.Name) {
+				continue
+			}
+			response.Items = append(response.Items, item)
 		}
-		response.Items = append(response.Items, embeddedItems...)
 		if response.Revision == "" {
 			response.Revision = embeddedRevision
 		} else {
 			response.Revision = fmt.Sprintf("%s|%s", response.Revision, embeddedRevision)
-		}
-	}
-	for i := range response.Items {
-		item := &response.Items[i]
-		if !item.Embedded {
-			continue
-		}
-		if document, ok := catalogDocuments[catalogDocumentKey(item.ResourceType, item.Slug, item.ClassSlug)]; ok && normalizeCatalogName(document.Name) == normalizeCatalogName(item.Name) {
-			item.Href = catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-			item.Kind = catalogResourceLabels[document.ResourceType]
 		}
 	}
 	seen := make(map[string]struct{}, len(response.Items))
@@ -139,9 +131,22 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 	return response, nil
 }
 
-func catalogDocumentKey(resourceType, slug, classSlug string) string {
-	return resourceType + "/" + slug + "/" + classSlug
-}
+// Generated from actual Location headers by TestDashboardReferenceCoverage.
+// Monsters use the application's live alias resolver instead. Keeping the
+// verified route pairs here avoids an extra API round trip per old URL.
+//
+//go:embed dashboard_redirects.tsv
+var dashboardRedirectData string
+
+var dashboardRedirects = func() map[string]string {
+	redirects := make(map[string]string)
+	for line := range strings.SplitSeq(dashboardRedirectData, "\n") {
+		if from, to, ok := strings.Cut(line, "\t"); ok {
+			redirects[from] = to
+		}
+	}
+	return redirects
+}()
 
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders ...EmbeddedPassageReader) {
 	registerDashboardRoutes(mux, snapshots, embedded, defaultEdition, passageReaders, nil)
@@ -198,48 +203,15 @@ func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, editio
 			if href == "" {
 				continue
 			}
-			resourceType := embeddedResourceType(collection.String(), edition)
 			if collection == collections.Mostri && reader.monsterResolver != nil {
 				if canonical, found, err := reader.monsterResolver.CanonicalSlug(ctx, edition, slug); err == nil && found && canonical != "" {
-					slug = canonical
-					resourceType = "monsters"
-					href = catalogHref(edition, resourceType, slug, "")
+					href = catalogHref(edition, "monsters", canonical, "")
 				}
 			}
-			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabel(collection.String()), ResourceType: resourceType, Slug: slug})
+			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabel(collection.String())})
 		}
 	}
 	return result, "embedded-" + edition, nil
-}
-
-func embeddedResourceType(collection string, edition string) string {
-	switch collection {
-	case "incantesimi":
-		return "spells"
-	case "mostri":
-		return "monsters"
-	case "classi":
-		return "classes"
-	case "backgrounds":
-		return "backgrounds"
-	case "talenti":
-		return "feats"
-	case "equipaggiamenti":
-		return "equipment"
-	case "oggetti_magici":
-		return "magic-items"
-	case "specie":
-		if edition == "5e" {
-			return "races"
-		}
-		return "species"
-	case "glossario":
-		return "conditions"
-	case "regole":
-		return "rules"
-	default:
-		return ""
-	}
 }
 
 func embeddedKindLabel(collection string) string {

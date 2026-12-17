@@ -54,7 +54,7 @@ type countedEmbeddedNames struct {
 
 func (r *countedEmbeddedNames) ListDashboardNames(_ context.Context, edition string) ([]DashboardNameItem, string, error) {
 	r.calls[edition]++
-	return []DashboardNameItem{{Href: embeddedHref("glossario", edition, "term"), Name: "Termine", Kind: "Glossario", Embedded: true}}, "embedded-" + edition, nil
+	return []DashboardNameItem{{Href: embeddedHref("glossario", edition, "term"), Name: "Termine", Kind: "Glossario"}}, "embedded-" + edition, nil
 }
 
 func TestS09DashboardNamesReturnsOneEditionCompactNames(t *testing.T) {
@@ -179,7 +179,7 @@ func TestS07EmbeddedMonsterAliasUsesVerifiedCatalogIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || items[0].Href != "/catalog/monsters/5.5e/werewolf-human" || items[0].Slug != "werewolf-human" {
+	if len(items) != 1 || items[0].Href != "/catalog/monsters/5.5e/werewolf-human" {
 		t.Fatalf("verified alias item = %#v", items)
 	}
 }
@@ -219,5 +219,34 @@ func TestOlderEmbeddedTitleSurvivesItsNamesakeInTheNewEdition(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Href != "/srd/classi/5e/mago" || items[0].Name != "Mago" {
 		t.Fatalf("2014 dashboard titles = %#v", items)
+	}
+}
+
+func TestDashboardCollapsesOnlyTheObservedLegacyRedirect(t *testing.T) {
+	// Only the spell redirects. The legacy spell and the catalog item have
+	// different slugs, while the two unresolved records share both slug and title.
+	snapshot := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
+		"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{
+			{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", EnglishName: "Fireball"},
+			{ResourceType: "equipment", Slug: "scudo", Name: "Scudo"},
+		}},
+	})
+	store := datastore.NewStore(map[string][]map[string]any{
+		"incantesimi":     {{"_id": "palla-di-fuoco", "_source_short": "5.5e", "title": "Palla di fuoco"}},
+		"equipaggiamenti": {{"_id": "scudo", "_source_short": "5.5e", "title": "Scudo"}},
+	})
+	names := NewDashboardNameIndex(snapshot, NewStoreEmbeddedNames(store, nil))
+	got, err := names.Read(t.Context(), "5.5e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/catalog/equipment/5.5e/scudo", "/catalog/spells/5.5e/fireball", "/srd/equipaggiamenti/5.5e/scudo"}
+	if len(got.Items) != len(want) {
+		t.Fatalf("projected identities = %#v", got.Items)
+	}
+	for i, href := range want {
+		if got.Items[i].Href != href {
+			t.Errorf("row %d: got %q, want %q", i, got.Items[i].Href, href)
+		}
 	}
 }

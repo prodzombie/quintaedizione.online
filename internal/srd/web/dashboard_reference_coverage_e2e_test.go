@@ -28,6 +28,7 @@ import (
 var (
 	dashboardURL   = flag.String("dashboard-url", "", "live dashboard base URL; test skips when empty")
 	apiModuleDir   = flag.String("api-module-dir", "", "API module directory; resolved with go list when empty")
+	writeRedirects = flag.Bool("write-dashboard-redirects", false, "refresh dashboard_redirects.tsv from checked Location headers")
 	coverageReport = flag.String("coverage-report", "", "optional JSON output path for legacy route observations")
 )
 
@@ -185,6 +186,21 @@ func TestDashboardReferenceCoverage(t *testing.T) {
 			missing++
 		default:
 			other++
+		}
+	}
+	if missing == 0 && other == 0 && badDestination == 0 && direct == 380 && redirected == 1719 {
+		var table strings.Builder
+		for _, route := range observed {
+			if route.Status == http.StatusMovedPermanently && !strings.HasPrefix(route.Href, "/srd/mostri/") {
+				table.WriteString(route.Href + "\t" + route.Destination + "\n")
+			}
+		}
+		if *writeRedirects {
+			if err := os.WriteFile("dashboard_redirects.tsv", []byte(table.String()), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		} else if table.String() != dashboardRedirectData {
+			t.Error("dashboard redirects differ from the live routes; verify changes before refreshing with -write-dashboard-redirects")
 		}
 	}
 	if *coverageReport != "" {
