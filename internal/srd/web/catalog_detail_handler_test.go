@@ -847,6 +847,30 @@ func TestR24MagicItemEffectAndAttunementPrecedeRarity(t *testing.T) {
 	}
 }
 
+func TestR24AttunementKeepsFalseAndSuppliedRestrictionDistinct(t *testing.T) {
+	cases := []struct {
+		name, slug, expected string
+		attunement           map[string]any
+	}{
+		{"Oggetto senza sintonia", "without-attunement", "Non richiede sintonia", map[string]any{"required": false}},
+		{"Oggetto con requisito", "restricted-attunement", "Richiede sintonia: requisito specifico fornito", map[string]any{"required": true, "restriction": "requisito specifico fornito"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.slug, func(t *testing.T) {
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "magic-items", Slug: tc.slug, Name: tc.name, Complete: true,
+				Fields: map[string]any{"description": []any{"Un effetto fornito dal test."}, "attunement": tc.attunement, "rarity": map[string]any{"name": "Non comune"}}}}
+			mux := http.NewServeMux()
+			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/magic-items/5.5e/"+tc.slug, nil))
+			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+			if !strings.Contains(article, tc.expected) || strings.Contains(article, "<dt>Required</dt>") || strings.Contains(article, "<dt>Restriction</dt>") {
+				t.Fatalf("attunement state was lost or exposed technical fields: %s", article)
+			}
+		})
+	}
+}
+
 func TestR28NestedEquipmentDetailsUseReadableItalianLabels(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "equipment", Slug: "lance", Name: "Lancia", Complete: true,
 		Fields: map[string]any{"weapon": map[string]any{
