@@ -4,6 +4,7 @@ import (
 	stdhtml "html"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,23 +27,16 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			http.Error(w, "catalog names unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		found := false
-		for _, item := range known.Items {
-			if item.Href == ref {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !slices.ContainsFunc(known.Items, func(item DashboardNameItem) bool { return item.Href == ref }) {
 			http.NotFound(w, r)
 			return
 		}
-		resource, routeEdition, slug, classSlug, catalogRef := catalogReference(ref)
-		if !catalogRef {
+		if strings.HasPrefix(ref, "/srd/") {
 			serveEmbeddedDashboardEntry(w, r, ref, edition, known, passages)
 			return
 		}
-		if routeEdition != edition {
+		resource, slug, classSlug := referenceParts(ref)
+		if catalogHref(edition, resource, slug, classSlug) != ref {
 			http.NotFound(w, r)
 			return
 		}
@@ -52,7 +46,7 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			return
 		}
 		detail, err := reader.GetDetail(r.Context(), resource, slug, classSlug)
-		if err != nil || detail.Slug != slug || detail.ResourceType != resource {
+		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -181,8 +175,8 @@ func markDashboardFieldPassage(fields []models.CatalogDetailField, match string)
 }
 
 func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, known DashboardNamesResponse, passages *DashboardPassageIndex) {
-	collection, slug, ok := embeddedReference(ref)
-	if !ok || passages.embedded == nil || passages.embedded.store == nil {
+	collection, slug, _ := referenceParts(ref)
+	if embeddedHref(collection, edition, slug) != ref || passages.embedded == nil || passages.embedded.store == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -220,20 +214,16 @@ func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, ed
 	_, _ = w.Write([]byte("</article>"))
 }
 
-func embeddedReference(ref string) (collection, slug string, ok bool) {
+func referenceParts(ref string) (kind, slug, classSlug string) {
 	parsed, err := url.Parse(ref)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", "", false
+	if err != nil {
+		return "", "", ""
 	}
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	if len(parts) != 4 || parts[0] != "srd" {
-		return "", "", false
+	parts := strings.Split(parsed.Path, "/")
+	if len(parts) != 5 {
+		return "", "", ""
 	}
-	collection, edition, slug := parts[1], parts[2], parts[3]
-	if embeddedHref(collection, edition, slug) != ref {
-		return "", "", false
-	}
-	return collection, slug, true
+	return parts[2], parts[4], parsed.Query().Get("class_slug")
 }
 
 func sanitizeEmbeddedEntry(body, slug string, selection passageLocator, knownLinks map[string]struct{}) string {
@@ -348,26 +338,4 @@ func safeEmbeddedTag(tag string) bool {
 
 func isEmbeddedHeading(tag string) bool {
 	return tag == "h1" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
-}
-
-func catalogReference(ref string) (resource, edition, slug, classSlug string, ok bool) {
-	parsed, err := url.Parse(ref)
-	if err != nil || parsed.IsAbs() || parsed.Host != "" || parsed.Fragment != "" || parsed.RawQuery != "" && !strings.HasPrefix(parsed.RawQuery, "class_slug=") {
-		return "", "", "", "", false
-	}
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	if len(parts) != 4 || parts[0] != "catalog" {
-		return "", "", "", "", false
-	}
-	resource, edition, slug = parts[1], parts[2], parts[3]
-	if catalogResourceLabels[resource] == "" || slug == "" || edition != "5e" && edition != "5.5e" {
-		return "", "", "", "", false
-	}
-	if parsed.RawQuery != "" {
-		classSlug = parsed.Query().Get("class_slug")
-		if resource != "subclasses" || classSlug == "" || len(parsed.Query()) != 1 {
-			return "", "", "", "", false
-		}
-	}
-	return resource, edition, slug, classSlug, true
 }
