@@ -172,3 +172,48 @@ def measure_names(browser, base, edition, hold_ms):
                       worst_ms=round(samples[-1][0], 3), slowest_query=samples[-1][1])
         print("Name lookup", json.dumps(report, ensure_ascii=False), flush=True)
         return report
+
+
+def measure_waits(browser, base, hold_ms):
+    """Measure separate visible milestones on one cold, bandwidth-limited visit."""
+    with fresh_page(browser, slow=True) as (page, _):
+        for endpoint in ("names", "passages", "entry"):
+            hold_responses(page, "/dashboard/" + endpoint, hold_ms)
+        page.add_init_script("""(() => {
+            window.waits = {};
+            function timeToPaint(label, start, selector) {
+                function observe() {
+                    const target = document.querySelector(selector);
+                    const rect = target?.getBoundingClientRect();
+                    if (rect?.height && rect.top < innerHeight && rect.bottom > 0) {
+                        requestAnimationFrame(() => {
+                            window.waits[label] = Math.round(performance.now() - start);
+                        });
+                    } else requestAnimationFrame(observe);
+                }
+                requestAnimationFrame(observe);
+            }
+            timeToPaint("cold_names_ms", 0, '.desk[data-ready="true"] #desk-count');
+            addEventListener("input", e => {
+                if (e.target.id === "landing-search-query")
+                    timeToPaint("passage_ms", e.timeStamp, ".desk-result mark");
+            }, true);
+            addEventListener("click", e => {
+                if (e.target.matches(".desk-expand"))
+                    timeToPaint("first_expansion_ms", e.timeStamp, ".desk-card-entry [data-passage]");
+            }, true);
+        })()""")
+        page.goto(f"{base}/?edition=5.5e", wait_until="domcontentloaded")
+        page.wait_for_function("() => waits.cold_names_ms")
+        field = page.locator("#landing-search-query")
+        field.fill("meta dei danni subiti")
+        page.wait_for_function("() => waits.passage_ms")
+        expect(page.locator(".desk-result mark").first).to_have_text("metà dei danni subiti")
+        field.press("Shift+Enter")
+        card = page.get_by_role("article", name="Concentrazione", exact=True)
+        card.get_by_role("button", name="Espandi").click()
+        page.wait_for_function("() => waits.first_expansion_ms")
+        expect(card.locator(".desk-card-entry")).to_contain_text("metà dei danni subiti")
+        waits = page.evaluate("window.waits")
+        print("Waits", json.dumps({"hold_ms": hold_ms, **waits}), flush=True)
+        return waits

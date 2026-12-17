@@ -1391,6 +1391,16 @@ class Dashboard(unittest.TestCase):
                     report = measure_names(self.browser, self.base, edition, hold_ms)
                     self.assertLess(report["p95_ms"], 200, report)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V02_report_cold_and_network_dependent_waits(self):
+        from dashboard_metrics import measure_waits
+
+        waits = measure_waits(self.browser, self.base, hold_ms=500)
+        self.assertEqual(set(waits), {"cold_names_ms", "passage_ms", "first_expansion_ms"})
+        for point, elapsed in waits.items():
+            with self.subTest(point=point):
+                self.assertGreaterEqual(elapsed, 500)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
