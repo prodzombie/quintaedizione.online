@@ -20,7 +20,6 @@ import (
 
 	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	persistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
@@ -228,11 +227,11 @@ func oldEmbeddedDetailRoutes(t *testing.T) []string {
 	}
 	datastore.EnrichDescriptions(data)
 	store := datastore.NewStore(data)
-	index := search.NewFuzzySearchService(persistence.NewSearchRepository(store, ""))
+	index := persistence.NewSearchRepository(store, "")
 	seen := make(map[string]bool)
 	var routes []string
 	for _, collection := range collections.GetAllCollections() {
-		items, err := index.ListSearchableItems(t.Context(), collection.String())
+		items, err := index.GetSearchableItems(t.Context(), collection.String())
 		if err != nil {
 			t.Fatalf("list %s source items: %v", collection, err)
 		}

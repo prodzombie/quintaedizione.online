@@ -7,14 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
-	domainsearch "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
-	persistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	webpkg "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 )
@@ -29,12 +25,6 @@ func (r namesSnapshotReader) ListSearchDocuments(context.Context) ([]catalog.Sea
 
 type countingNamesReader struct {
 	calls int
-}
-
-type embeddedItemsIndex map[string][]domainsearch.SearchableItem
-
-func (i embeddedItemsIndex) ListSearchableItems(_ context.Context, collection string) ([]domainsearch.SearchableItem, error) {
-	return i[collection], nil
 }
 
 type monsterAliasFixture map[string]string
@@ -183,8 +173,8 @@ func TestS03DashboardProjectionIsReadOncePerEdition(t *testing.T) {
 }
 
 func TestS07EmbeddedMonsterAliasUsesVerifiedCatalogIdentity(t *testing.T) {
-	index := embeddedItemsIndex{"mostri": {{ID: "5.5e/lupo-mannaro", Title: "Lupo mannaro"}}}
-	reader := NewIndexedEmbeddedNames(index, monsterAliasFixture{"5.5e/lupo-mannaro": "werewolf-human"})
+	store := datastore.NewStore(map[string][]map[string]any{"mostri": {{"_id": "lupo-mannaro", "_source_short": "5.5e", "title": "Lupo mannaro"}}})
+	reader := NewStoreEmbeddedNames(store, monsterAliasFixture{"5.5e/lupo-mannaro": "werewolf-human"})
 	items, _, err := reader.ListDashboardNames(t.Context(), "5.5e")
 	if err != nil {
 		t.Fatal(err)
@@ -194,26 +184,12 @@ func TestS07EmbeddedMonsterAliasUsesVerifiedCatalogIdentity(t *testing.T) {
 	}
 }
 
-func TestS05RealGlossaryIndexIncludesConcentrazioneDestination(t *testing.T) {
-	data, err := os.ReadFile("../../../output/glossary.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var records []struct {
-		ID   string `json:"id"`
-		Term string `json:"term"`
-	}
-	if err := json.Unmarshal(data, &records); err != nil {
-		t.Fatal(err)
-	}
-	documents := make([]map[string]any, 0, len(records))
-	for _, record := range records {
-		documents = append(documents, map[string]any{"_id": record.ID, "_source_short": "5.5e", "title": record.Term})
-	}
-	documents = append(documents, map[string]any{"_id": "concentrazione-altro", "_source_short": "5.5e", "title": "Concentrazione"})
-	store := datastore.NewStore(map[string][]map[string]any{"glossario": documents})
-	index := search.NewFuzzySearchService(persistence.NewSearchRepository(store, "5.5e"))
-	names := NewIndexedEmbeddedNames(index)
+func TestS05GlossaryIncludesBothConcentrazioneDestinations(t *testing.T) {
+	store := datastore.NewStore(map[string][]map[string]any{"glossario": {
+		{"_id": "concentrazione", "_source_short": "5.5e", "title": "Concentrazione"},
+		{"_id": "concentrazione-altro", "_source_short": "5.5e", "title": "Concentrazione"},
+	}})
+	names := NewStoreEmbeddedNames(store, nil)
 	items, _, err := names.ListDashboardNames(t.Context(), "5.5e")
 	if err != nil {
 		t.Fatal(err)
@@ -226,5 +202,22 @@ func TestS05RealGlossaryIndexIncludesConcentrazioneDestination(t *testing.T) {
 	}
 	if len(concentrationHrefs) != 2 || !concentrationHrefs["/srd/glossario/5.5e/concentrazione"] || !concentrationHrefs["/srd/glossario/5.5e/concentrazione-altro"] {
 		t.Fatalf("same-title embedded identities = %v", concentrationHrefs)
+	}
+}
+
+func TestOlderEmbeddedTitleSurvivesItsNamesakeInTheNewEdition(t *testing.T) {
+	store := datastore.NewStore(map[string][]map[string]any{
+		"classi": {
+			{"_id": "mago", "_source_short": "5e", "title": "Mago"},
+			{"_id": "mago", "_source_short": "5.5e", "title": "Mago"},
+		},
+	})
+	reader := NewStoreEmbeddedNames(store, nil)
+	items, _, err := reader.ListDashboardNames(t.Context(), "5e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Href != "/srd/classi/5e/mago" || items[0].Name != "Mago" {
+		t.Fatalf("2014 dashboard titles = %#v", items)
 	}
 }

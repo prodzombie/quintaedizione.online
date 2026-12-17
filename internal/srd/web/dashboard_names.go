@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
-	domainsearch "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/search"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 )
 
@@ -168,38 +168,30 @@ func registerDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapsh
 	}
 }
 
-type EmbeddedSearchIndex interface {
-	ListSearchableItems(context.Context, string) ([]domainsearch.SearchableItem, error)
-}
-
-type IndexedEmbeddedNames struct {
-	index           EmbeddedSearchIndex
+type StoreEmbeddedNames struct {
+	store           *datastore.Store
 	monsterResolver MonsterSlugResolver
 }
 
-func NewIndexedEmbeddedNames(index EmbeddedSearchIndex, resolvers ...MonsterSlugResolver) *IndexedEmbeddedNames {
-	reader := &IndexedEmbeddedNames{index: index}
-	if len(resolvers) > 0 {
-		reader.monsterResolver = resolvers[0]
-	}
-	return reader
+func NewStoreEmbeddedNames(store *datastore.Store, resolver MonsterSlugResolver) *StoreEmbeddedNames {
+	return &StoreEmbeddedNames{store: store, monsterResolver: resolver}
 }
 
-func (reader *IndexedEmbeddedNames) ListDashboardNames(ctx context.Context, edition string) ([]DashboardNameItem, string, error) {
-	if reader == nil || reader.index == nil {
-		return nil, "", fmt.Errorf("embedded search index unavailable")
+func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, edition string) ([]DashboardNameItem, string, error) {
+	if reader == nil || reader.store == nil {
+		return nil, "", fmt.Errorf("embedded reference store unavailable")
 	}
-	collectionNames := collections.GetAllCollections()
-	sort.Slice(collectionNames, func(i, j int) bool { return collectionNames[i] < collectionNames[j] })
+	// The browse index deliberately suppresses older versions. The dashboard
+	// has a specific edition, so read that edition's titles at the source.
 	var result []DashboardNameItem
-	for _, collection := range collectionNames {
-		items, err := reader.index.ListSearchableItems(ctx, collection.String())
-		if err != nil {
-			return nil, "", err
-		}
+	for _, collection := range collections.GetAllCollections() {
+		items, _ := reader.store.Query(collection.String(), func(item map[string]any) bool {
+			return item["_source_short"] == edition
+		}, 0, 0)
 		for _, item := range items {
-			source, slug, ok := strings.Cut(item.ID, "/")
-			if !ok || source != edition {
+			slug, _ := item["_id"].(string)
+			title, _ := item["title"].(string)
+			if strings.TrimSpace(title) == "" {
 				continue
 			}
 			href := embeddedHref(collection.String(), edition, slug)
@@ -214,7 +206,7 @@ func (reader *IndexedEmbeddedNames) ListDashboardNames(ctx context.Context, edit
 					href = catalogHref(edition, resourceType, slug, "")
 				}
 			}
-			result = append(result, DashboardNameItem{Href: href, Name: item.Title, Kind: embeddedKindLabel(collection.String()), ResourceType: resourceType, Slug: slug})
+			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabel(collection.String()), ResourceType: resourceType, Slug: slug})
 		}
 	}
 	return result, "embedded-" + edition, nil

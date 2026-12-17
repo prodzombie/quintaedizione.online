@@ -12,9 +12,7 @@ import (
 
 	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	htmlparser "golang.org/x/net/html"
 )
@@ -374,8 +372,7 @@ func TestP12EmbeddedRuleEntryKeepsFullCoperturaSection(t *testing.T) {
 	if err != nil || len(found.Items) != 1 || found.Items[0].Heading != "Copertura" {
 		t.Fatalf("Copertura passage=%#v err=%v", found.Items, err)
 	}
-	searchIndex := search.NewFuzzySearchService(persistence.NewSearchRepository(store, "5.5e"))
-	names := NewDashboardNameIndex(nil, NewIndexedEmbeddedNames(searchIndex))
+	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
 	handler := DashboardEntryHandler(names, nil, passageIndex, embedded)
 	target := "/dashboard/entry?ref=" + url.QueryEscape(coverage.Href) + "&at=" + url.QueryEscape(found.Items[0].At)
 	response := httptest.NewRecorder()
@@ -509,8 +506,7 @@ func TestPassageDoesNotSearchSyntheticDescriptionHeadings(t *testing.T) {
 func TestEmbeddedPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
 	store := loadActualSRDStore(t)
 	embedded := NewStoreEmbeddedPassages(store)
-	searchIndex := search.NewFuzzySearchService(persistence.NewSearchRepository(store, "5.5e"))
-	names := NewDashboardNameIndex(nil, NewIndexedEmbeddedNames(searchIndex))
+	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
 	passages := NewDashboardPassageIndex(nil, embedded)
 	passages.SetNameIndex(names)
 	found, err := passages.Search(context.Background(), "5.5e", "metà dei danni subiti", "")
