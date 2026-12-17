@@ -217,6 +217,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		if d.kind == "monsters" && key == "value" && values["proficiency"] != nil && field.Value != "0" && !strings.HasPrefix(field.Value, "-") {
 			field.Value = "+" + field.Value
 		}
+		if strings.TrimSpace(field.Value) == "" && len(field.Fields) == 0 && len(field.Items) == 0 {
+			continue
+		}
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)

@@ -1174,3 +1174,13 @@ func TestMonsterImagePathOnlyBelongsToTheExport(t *testing.T) {
 		}
 	}
 }
+
+func TestReaderOmitsEmptyVariantGroups(t *testing.T) {
+	fields := (catalogPage{kind: "magic-items"}).fields(map[string]any{
+		"variants": []any{}, "note": " ", "details": map[string]any{"slug": ""},
+		"quantity": 0, "required": false,
+	}, true)
+	if len(fields) != 2 || fields[0].Value != "0" || fields[1].Value != "No" {
+		t.Errorf("expected only the supplied count and requirement, got %#v", fields)
+	}
+}
