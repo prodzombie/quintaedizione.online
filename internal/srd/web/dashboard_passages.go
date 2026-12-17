@@ -93,13 +93,26 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		if _, seen := seenReferences[section.href]; seen {
 			continue
 		}
-		if section.heading != "" && section.id != "content" && strings.Contains(foldPassageText(section.heading).text, needle) {
-			end := previewEnd(section.text, 180)
-			item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Match: section.heading, After: section.text[:end], At: makePassageHeadingLocator(revision, section)}
-			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
-				break
+		foldedHeading := foldPassageText(section.heading)
+		if section.heading != "" && section.id != "content" {
+			headingAt := strings.Index(foldedHeading.text, needle)
+			if headingAt >= 0 {
+				start := int(foldedHeading.toOriginal[headingAt])
+				end := int(foldedHeading.toOriginal[headingAt+len(needle)])
+				if start >= len(section.heading) || end > len(section.heading) || end <= start {
+					continue
+				}
+				headingAfter := section.heading[end:]
+				if headingAfter != "" && section.text != "" {
+					headingAfter += "\n"
+				}
+				headingAfter += section.text[:previewEnd(section.text, 180)]
+				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end)}
+				if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
+					break
+				}
+				continue
 			}
-			continue
 		}
 		searchText := section.folded
 		from := 0
@@ -326,8 +339,8 @@ func makePassageLocator(revision string, section passageSection, start, end int)
 	return encodePassageLocator(revision, section, start, end, false)
 }
 
-func makePassageHeadingLocator(revision string, section passageSection) string {
-	return encodePassageLocator(revision, section, 0, 0, true)
+func makePassageHeadingLocator(revision string, section passageSection, start, end int) string {
+	return encodePassageLocator(revision, section, start, end, true)
 }
 
 func encodePassageLocator(revision string, section passageSection, start, end int, heading bool) string {

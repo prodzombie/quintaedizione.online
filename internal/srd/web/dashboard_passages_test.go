@@ -470,6 +470,28 @@ func TestPassageFoldWhitespaceAndApostrophesPreservesSourceSpan(t *testing.T) {
 	}
 }
 
+func TestPassageHeadingMatchRestoresOnlyTheMatchedSubstring(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua l'azione di Disimpegno o Nascondersi."}}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	passages := NewDashboardPassageIndex(snapshots)
+	found, err := passages.Search(context.Background(), "5.5e", "fuga agi", "")
+	if err != nil || len(found.Items) != 1 {
+		t.Fatalf("heading search=%#v err=%v", found, err)
+	}
+	item := found.Items[0]
+	if item.Heading != "Azione bonus" || item.Before != "" || item.Match != "Fuga agi" || !strings.HasPrefix(item.After, "le") || !strings.Contains(item.After, "Il goblin effettua") {
+		t.Fatalf("partial heading match=%#v", item)
+	}
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), passages)
+	target := "/dashboard/preview?ref=" + url.QueryEscape(item.Href) + "&at=" + url.QueryEscape(item.At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	var restored DashboardPreview
+	if err := json.Unmarshal(response.Body.Bytes(), &restored); err != nil || response.Code != http.StatusOK || restored.Match != item.Match || restored.After != item.After || restored.Heading != item.Heading {
+		t.Fatalf("restored partial heading status=%d body=%s err=%v", response.Code, response.Body, err)
+	}
+}
+
 type countedDetailReader struct {
 	detail catalog.Detail
 	calls  int
