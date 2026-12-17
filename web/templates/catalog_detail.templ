@@ -36,6 +36,64 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 	}
 }
 
+templ CatalogDetailFragment(data models.CatalogDetailData, passage string) {
+	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
+		<p class="catalog-edition">{ data.ResourceLabel } · { data.Edition }</p>
+		<h2>{ data.Name }</h2>
+		if len(data.DescriptionParagraphs) > 0 {
+			<div class="item-description">
+				for _, paragraph := range data.DescriptionParagraphs {
+					<p>{ paragraph }</p>
+				}
+			</div>
+		}
+		@catalogFragmentFields(data.Fields, passage)
+		if !data.Complete {
+			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
+		}
+	</article>
+}
+
+templ catalogFragmentFields(fields []models.CatalogDetailField, passage string) {
+	if len(fields) > 0 {
+		<dl class="catalog-detail-fields">
+			for _, field := range fields {
+				@catalogFragmentField(field, passage)
+			}
+		</dl>
+	}
+}
+
+templ catalogFragmentField(field models.CatalogDetailField, passage string) {
+	if field.Value == passage && passage != "" {
+		<div data-passage>
+			<dt>{ field.Label }</dt>
+			<dd>@catalogFragmentFieldValue(field, passage)</dd>
+		</div>
+	} else {
+		<div>
+			<dt>{ field.Label }</dt>
+			<dd>@catalogFragmentFieldValue(field, passage)</dd>
+		</div>
+	}
+}
+
+templ catalogFragmentFieldValue(field models.CatalogDetailField, passage string) {
+	if field.Href != "" {
+		<a href={ field.Href }>{ field.Value }</a>
+	} else if field.Value != "" {
+		<span>{ field.Value }</span>
+	}
+	@catalogFragmentFields(field.Fields, passage)
+	if len(field.Items) > 0 {
+		<ul>
+			for _, item := range field.Items {
+				<li>@catalogFragmentField(item, passage)</li>
+			}
+		</ul>
+	}
+}
+
 templ catalogFields(fields []models.CatalogDetailField) {
 	if len(fields) > 0 {
 		<dl class="catalog-detail-fields">

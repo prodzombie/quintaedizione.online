@@ -144,11 +144,22 @@ func catalogDocumentKey(resourceType, slug, classSlug string) string {
 }
 
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders ...EmbeddedPassageReader) {
+	registerDashboardRoutes(mux, snapshots, embedded, defaultEdition, passageReaders, nil)
+}
+
+func RegisterDashboardRoutesWithDetails(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReader EmbeddedPassageReader, readers map[string]CatalogDetailReader) {
+	registerDashboardRoutes(mux, snapshots, embedded, defaultEdition, []EmbeddedPassageReader{passageReader}, readers)
+}
+
+func registerDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders []EmbeddedPassageReader, readers map[string]CatalogDetailReader) {
 	names := NewDashboardNameIndex(snapshots, embedded)
 	passages := NewDashboardPassageIndex(snapshots, passageReaders...)
 	mux.Handle("GET /dashboard/names", dashboardNamesIndexHandler(names, defaultEdition))
 	mux.Handle("GET /dashboard/passages", dashboardPassagesIndexHandler(passages, defaultEdition))
 	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
+	if readers != nil {
+		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages))
+	}
 }
 
 type EmbeddedSearchIndex interface {

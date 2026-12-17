@@ -168,8 +168,6 @@ func main() {
 	if len(searchDocumentReaders) > 0 {
 		dashboardSnapshots = catalogPersistence.NewSearchSnapshots(searchDocumentReaders)
 	}
-	web.RegisterDashboardRoutes(mux, dashboardSnapshots, web.NewIndexedEmbeddedNames(searchService, monsterReader), defaultSourceShort, web.NewStoreEmbeddedPassages(store))
-
 	// Landing page
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -183,6 +181,7 @@ func main() {
 		catalogSearchers[edition] = client
 		catalogDetailReaders[edition] = client
 	}
+	web.RegisterDashboardRoutesWithDetails(mux, dashboardSnapshots, web.NewIndexedEmbeddedNames(searchService, monsterReader), defaultSourceShort, web.NewStoreEmbeddedPassages(store), catalogDetailReaders)
 	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultSourceShort))
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", web.CatalogDetailByEditionHandler(catalogDetailReaders, defaultSourceShort))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)

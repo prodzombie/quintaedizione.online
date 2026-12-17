@@ -325,6 +325,30 @@ func TestP10KnownNameWithoutPassageStillReturnsFacts(t *testing.T) {
 	}
 }
 
+func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua l'azione di Disimpegno o Nascondersi."}}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	passages := NewDashboardPassageIndex(snapshots)
+	search, err := passages.Search(context.Background(), "5.5e", "Fuga agile", "")
+	if err != nil || len(search.Items) != 1 {
+		t.Fatalf("action search=%#v err=%v", search, err)
+	}
+	detail := catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true, Fields: map[string]any{
+		"armorClass": 15, "hitPoints": 10,
+		"bonusActions": []any{map[string]any{"name": "Fuga agile", "description": "Il goblin effettua l'azione di Disimpegno o Nascondersi."}},
+		"notes":        "<script>alert(1)</script>",
+	}}
+	handler := http.NewServeMux()
+	RegisterDashboardRoutesWithDetails(handler, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	target := "/dashboard/entry?ref=" + url.QueryEscape(search.Items[0].Href) + "&at=" + url.QueryEscape(search.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Nascondersi") || !strings.Contains(body, "<span>15</span>") || !strings.Contains(body, "<span>10</span>") || strings.Contains(body, "<script>") || strings.Contains(body, "catalog-json") || strings.Contains(body, "<html") {
+		t.Fatalf("entry fragment status=%d body=%s", response.Code, body)
+	}
+}
+
 type embeddedPassageFixture struct{ sections []EmbeddedPassageSection }
 
 func (reader *embeddedPassageFixture) ListDashboardPassages(context.Context, string) ([]EmbeddedPassageSection, string, error) {
