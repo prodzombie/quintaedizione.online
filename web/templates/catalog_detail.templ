@@ -156,12 +156,21 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					}
 				</section>
 			}
-			if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" && data.ItemSummary == nil {
-				<div class="item-description">
-					@templ.Raw(data.DescriptionHTML)
-				</div>
+			if data.ResourceType == "ability-scores" || data.ResourceType == "skills" {
+				@catalogFields(data.Fields)
+				if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
+					<div class="item-description">
+						@templ.Raw(data.DescriptionHTML)
+					</div>
+				}
+			} else {
+				if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" && data.ItemSummary == nil {
+					<div class="item-description">
+						@templ.Raw(data.DescriptionHTML)
+					</div>
+				}
+				@catalogFields(data.Fields)
 			}
-			@catalogFields(data.Fields)
 			if len(data.DescriptionParagraphs) > 0 && data.ResourceType == "monsters" {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)

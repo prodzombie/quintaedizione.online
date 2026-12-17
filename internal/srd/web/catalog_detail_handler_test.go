@@ -373,27 +373,30 @@ func TestR14HeadingOnlyRuleOpensWithChildSections(t *testing.T) {
 	}
 }
 
-func TestR15AbilityAndSkillExposeTheirRelationshipLinks(t *testing.T) {
+func TestR15AbilityAndSkillLeadWithTheirRelationship(t *testing.T) {
 	cases := []struct {
-		kind, slug string
-		fields     map[string]any
-		links      []string
+		kind, slug, name string
+		fields           map[string]any
+		ordered          []string
 	}{
-		{"ability-scores", "strength", map[string]any{"abbreviation": "FOR", "skills": []any{map[string]any{"slug": "athletics", "name": "Atletica"}}}, []string{`href="/catalog/skills/5e/athletics"`, "Atletica"}},
-		{"skills", "acrobatics", map[string]any{"abilityScore": map[string]any{"slug": "dexterity", "name": "Destrezza"}}, []string{`href="/catalog/ability-scores/5e/dexterity"`, "Destrezza"}},
+		{"ability-scores", "str", "Forza", map[string]any{"fullName": "Forza", "skills": []any{map[string]any{"slug": "athletics", "name": "Atletica"}}, "description": []any{"La Forza misura la potenza fisica."}}, []string{`<dt>Nome completo</dt><dd><span>Forza</span></dd>`, `href="/catalog/skills/5e/athletics"`, "Atletica", "La Forza misura la potenza fisica."}},
+		{"skills", "acrobatics", "Acrobazia", map[string]any{"abilityScore": map[string]any{"slug": "dex", "name": "Destrezza"}, "description": []any{"Una prova di Acrobazia mantiene l'equilibrio."}}, []string{`href="/catalog/ability-scores/5e/dex"`, "Destrezza", "Una prova di Acrobazia mantiene l'equilibrio."}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
-			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: "Forza", Complete: true, Fields: tc.fields}}
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true, Fields: tc.fields}}
 			mux := http.NewServeMux()
 			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			for _, expected := range tc.links {
-				if !strings.Contains(article, expected) {
-					t.Errorf("relationship target %q missing: %s", expected, article)
+			last := -1
+			for _, expected := range tc.ordered {
+				index := strings.Index(article, expected)
+				if index <= last {
+					t.Errorf("relationship or defining name %q missing or out of order: %s", expected, article)
 				}
+				last = index
 			}
 		})
 	}
