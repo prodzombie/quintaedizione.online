@@ -762,14 +762,15 @@ func TestR22ProficiencyScopeAndCategoryMembersLeadRelatedFacts(t *testing.T) {
 		kind, slug, name string
 		fields           map[string]any
 		links            []string
+		order            []string
 	}{
 		{"proficiencies", "light-armor", "Armature leggere", map[string]any{
 			"subject": map[string]any{"kind": "equipment-categories", "reference": map[string]any{"slug": "light-armor", "name": "Armature leggere"}},
 			"classes": []any{map[string]any{"slug": "fighter", "name": "Guerriero"}},
-		}, []string{`href="/catalog/equipment-categories/5.5e/light-armor">Armature leggere`, `href="/catalog/classes/5.5e/fighter">Guerriero`}},
+		}, []string{`href="/catalog/equipment-categories/5.5e/light-armor">Armature leggere`, `href="/catalog/classes/5.5e/fighter">Guerriero`}, []string{`<dt>Ambito</dt>`, `href="/catalog/equipment-categories/5.5e/light-armor"`, `<dt>Classi</dt>`, `href="/catalog/classes/5.5e/fighter"`}},
 		{"equipment-categories", "adventuring-gear", "Equipaggiamento d'avventura", map[string]any{
 			"equipment": []any{map[string]any{"slug": "acid", "name": "Acido"}, map[string]any{"slug": "backpack", "name": "Zaino"}},
-		}, []string{`href="/catalog/equipment/5.5e/acid">Acido`, `href="/catalog/equipment/5.5e/backpack">Zaino`}},
+		}, []string{`href="/catalog/equipment/5.5e/acid">Acido`, `href="/catalog/equipment/5.5e/backpack">Zaino`}, []string{`<dt>Equipaggiamento</dt>`, `href="/catalog/equipment/5.5e/acid"`, `href="/catalog/equipment/5.5e/backpack"`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
@@ -783,6 +784,14 @@ func TestR22ProficiencyScopeAndCategoryMembersLeadRelatedFacts(t *testing.T) {
 				if !strings.Contains(article, link) {
 					t.Errorf("missing related catalog link %q", link)
 				}
+			}
+			last := -1
+			for _, part := range tc.order {
+				index := strings.Index(article, part)
+				if index <= last {
+					t.Fatalf("scope/member reading order %q missing or out of order", part)
+				}
+				last = index
 			}
 		})
 	}
