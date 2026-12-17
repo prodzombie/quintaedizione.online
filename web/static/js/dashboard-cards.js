@@ -186,7 +186,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         if (state.card.matches(':focus-within')) reveal(state.card);
     }
 
-    const narrow = matchMedia('(max-width: 1150px)');
+    const narrow = matchMedia('(max-width: 640px)');
     const switcher = desk.querySelector('.desk-switch');
     const [previous, next] = switcher.querySelectorAll('button');
     let current;

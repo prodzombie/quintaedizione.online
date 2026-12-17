@@ -1753,6 +1753,21 @@ class Dashboard(unittest.TestCase):
         )
         self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
 
+    def test_C17_a_single_visible_column_still_fills_vertically(self):
+        self.page.set_viewport_size({"width": 1024, "height": 740})
+        cards = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga")
+        first, second = cards[:2]
+        self.assertAlmostEqual(first.bounding_box()["x"], second.bounding_box()["x"], delta=1)
+        self.assertGreater(second.bounding_box()["y"], first.bounding_box()["y"] + first.bounding_box()["height"])
+        deck = self.page.locator(".desk-cards")
+        self.assertGreater(deck.evaluate("el => el.scrollLeft"), 0)
+        expect(cards[-1]).to_be_in_viewport(ratio=0.99)
+        expect(self.page.get_by_role("group", name="Cambia scheda")).to_have_count(0)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        expect(self.page.get_by_role("group", name="Cambia scheda")).to_contain_text("5 / 5")
+        expect(cards[-1]).to_be_in_viewport(ratio=0.99)
+        expect(cards[-2]).not_to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
