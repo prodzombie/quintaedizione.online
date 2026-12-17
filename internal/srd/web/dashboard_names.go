@@ -87,13 +87,12 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 		response.Items = make([]DashboardNameItem, 0, len(snapshot.Items))
 		for _, document := range snapshot.Items {
 			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-			kind := catalogResourceLabels[document.ResourceType]
-			if href == "" || kind == "" || strings.TrimSpace(document.Name) == "" {
+			if href == "" || strings.TrimSpace(document.Name) == "" {
 				continue
 			}
 			catalogNames[href] = document.Name
 			response.Items = append(response.Items, DashboardNameItem{
-				Href: href, Name: document.Name, Kind: kind, Alias: document.EnglishName, Facts: dashboardFacts(document),
+				Href: href, Name: document.Name, Kind: catalogResourceLabels[document.ResourceType], Alias: document.EnglishName, Facts: dashboardFacts(document),
 			})
 		}
 	}
@@ -213,39 +212,10 @@ func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, editio
 					href = catalogHref(edition, "monsters", canonical, "")
 				}
 			}
-			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabel(collection.String())})
+			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabels[collection.String()]})
 		}
 	}
 	return result, "embedded-" + edition, nil
-}
-
-func embeddedKindLabel(collection string) string {
-	switch collection {
-	case "glossario":
-		return "Glossario"
-	case "regole":
-		return "Regola"
-	case "incantesimi":
-		return "Incantesimo"
-	case "classi":
-		return "Classe"
-	case "backgrounds":
-		return "Background"
-	case "talenti":
-		return "Talento"
-	case "equipaggiamenti":
-		return "Equipaggiamento"
-	case "servizi":
-		return "Servizio"
-	case "oggetti_magici":
-		return "Oggetto magico"
-	case "mostri":
-		return "Mostro"
-	case "specie":
-		return "Specie"
-	default:
-		return ""
-	}
 }
 
 func DashboardNamesHandler(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) http.Handler {
@@ -312,8 +282,6 @@ func dashboardFacts(document catalog.SearchDocument) string {
 		field := dashboardFactEnumField(document.ResourceType, label)
 		value = translateCatalogEnum(document.ResourceType, field, value)
 		facts = append(facts, label+" "+value)
-	}
-	if len(facts) == 0 {
 	}
 	return strings.Join(facts, " · ")
 }

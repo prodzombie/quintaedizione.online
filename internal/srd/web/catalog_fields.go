@@ -23,6 +23,13 @@ var catalogResourceLabels = map[string]string{
 	"spells": "Incantesimo",
 }
 
+var embeddedKindLabels = map[string]string{
+	"glossario": "Glossario", "regole": "Regola", "incantesimi": "Incantesimo",
+	"classi": "Classe", "backgrounds": "Background", "talenti": "Talento",
+	"equipaggiamenti": "Equipaggiamento", "servizi": "Servizio", "oggetti_magici": "Oggetto magico",
+	"mostri": "Mostro", "specie": "Specie",
+}
+
 var catalogFieldLabels = map[string]string{
 	"level": "Livello", "school": "Scuola", "casting": "Lancio", "time": "Tempo di lancio",
 	"ritual": "Rituale", "components": "Componenti", "codes": "Sigle", "material": "Materiale",
@@ -188,12 +195,7 @@ func catalogHref(edition, kind, slug, classSlug string) string {
 }
 
 func embeddedHref(collection, edition, slug string) string {
-	if edition != "5e" && edition != "5.5e" || slug == "" {
-		return ""
-	}
-	switch collection {
-	case "glossario", "regole", "incantesimi", "classi", "backgrounds", "talenti", "equipaggiamenti", "servizi", "oggetti_magici", "mostri", "specie":
-	default:
+	if embeddedKindLabels[collection] == "" || edition != "5e" && edition != "5.5e" || slug == "" {
 		return ""
 	}
 	return "/srd/" + collection + "/" + url.PathEscape(edition) + "/" + url.PathEscape(slug)
