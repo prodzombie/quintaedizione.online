@@ -236,7 +236,7 @@ func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, ed
 	for _, item := range known.Items {
 		knownLinks[item.Href] = struct{}{}
 	}
-	selectedID := ""
+	var locator passageLocator
 	if encoded := r.URL.Query().Get("at"); encoded != "" {
 		_, sections, err := passages.Sections(r.Context(), edition)
 		var selected DashboardPreview
@@ -244,21 +244,15 @@ func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, ed
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 			return
 		}
-		var locator passageLocator
 		decoded, decodeErr := base64.RawURLEncoding.DecodeString(encoded)
 		if decodeErr != nil || json.Unmarshal(decoded, &locator) != nil {
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 			return
 		}
-		selectedID = locator.Section
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte("<article class=\"embedded-entry\""))
-	if selectedID == "content" {
-		_, _ = w.Write([]byte(" data-passage"))
-	}
-	_, _ = w.Write([]byte("><h2>" + stdhtml.EscapeString(title) + "</h2>"))
-	_, _ = w.Write([]byte(sanitizeEmbeddedEntry(body, slug, selectedID, knownLinks)))
+	_, _ = w.Write([]byte(`<article class="embedded-entry"><h2>` + stdhtml.EscapeString(title) + "</h2>"))
+	_, _ = w.Write([]byte(sanitizeEmbeddedEntry(body, slug, locator, knownLinks)))
 	_, _ = w.Write([]byte("</article>"))
 }
 
@@ -278,17 +272,47 @@ func embeddedReference(ref string) (collection, slug string, ok bool) {
 	return collection, slug, true
 }
 
-func sanitizeEmbeddedEntry(body, slug, selectedID string, knownLinks map[string]struct{}) string {
+func sanitizeEmbeddedEntry(body, slug string, selection passageLocator, knownLinks map[string]struct{}) string {
 	root, err := htmlparser.Parse(strings.NewReader(body))
 	if err != nil {
 		return ""
 	}
+	type span struct{ start, end int }
+	var marks map[*htmlparser.Node]span
+	if selection.Section != "" && !selection.Heading {
+		marks = make(map[*htmlparser.Node]span)
+		readEmbeddedSections(root, "", "", slug, func(node *htmlparser.Node, section string, offset int, value string) {
+			if section != selection.Section {
+				return
+			}
+			start, end := max(selection.Start-offset, 0), min(selection.End-offset, len(value))
+			if start < end {
+				leading := strings.Index(node.Data, value)
+				marks[node] = span{leading + start, leading + end}
+			}
+		})
+	}
 	var out strings.Builder
+	anchored := false
 	var visit func(*htmlparser.Node)
 	sectionNumber := 0
 	visit = func(node *htmlparser.Node) {
 		if node.Type == htmlparser.TextNode {
-			out.WriteString(stdhtml.EscapeString(node.Data))
+			mark, matched := marks[node]
+			if !matched {
+				out.WriteString(stdhtml.EscapeString(node.Data))
+				return
+			}
+			out.WriteString(stdhtml.EscapeString(node.Data[:mark.start]))
+			if anchored {
+				out.WriteString("<mark>")
+			} else {
+				out.WriteString("<mark data-passage>")
+				anchored = true
+			}
+			out.WriteString(stdhtml.EscapeString(node.Data[mark.start:mark.end]))
+			out.WriteString("</mark>")
+			out.WriteString(stdhtml.EscapeString(node.Data[mark.end:]))
 			return
 		}
 		if node.Type != htmlparser.ElementNode {
@@ -319,7 +343,8 @@ func sanitizeEmbeddedEntry(body, slug, selectedID string, knownLinks map[string]
 		}
 		out.WriteByte('<')
 		out.WriteString(node.Data)
-		if selectedID != "" && id != "" && id == selectedID {
+		if selection.Heading && id != "" && id == selection.Section && !anchored {
+			anchored = true
 			out.WriteString(" data-passage")
 		}
 		if node.Data == "a" {

@@ -64,6 +64,12 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 	if err != nil {
 		return nil
 	}
+	return readEmbeddedSections(doc, href, title, slug, nil)
+}
+
+// Use the same byte positions when indexing visible text and highlighting a
+// saved range. Inline markup may split the selected phrase across text nodes.
+func readEmbeddedSections(doc *html.Node, href, title, slug string, visitText func(*html.Node, string, int, string)) []EmbeddedPassageSection {
 	var sections []EmbeddedPassageSection
 	currentHeading := title
 	currentID := "content"
@@ -139,6 +145,9 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 			// punctuation or follows an apostrophe in the Italian text.
 			if current.Len() > 0 && (space || !strings.HasPrefix(node.Data, value)) {
 				current.WriteByte(' ')
+			}
+			if visitText != nil {
+				visitText(node, currentID, current.Len(), value)
 			}
 			current.WriteString(value)
 			space = !strings.HasSuffix(node.Data, value)

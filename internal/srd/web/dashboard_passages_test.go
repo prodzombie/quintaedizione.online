@@ -626,3 +626,27 @@ func TestEmbeddedPassagePunctuationFollowsVisibleInlineText(t *testing.T) {
 		t.Fatalf("reading order and punctuation = %#v", sections)
 	}
 }
+
+func TestExpandedEmbeddedCardMarksTheSelectedWordsAcrossInlineElements(t *testing.T) {
+	store := datastore.NewStore(map[string][]map[string]any{
+		"glossario": {{
+			"_id": "testo", "_source_short": "5.5e", "title": "Testo",
+			"content": "<p>Una prima frase. A ogni turno si perde <strong>metà</strong> dei danni subiti.</p>",
+		}},
+	})
+	embedded := NewStoreEmbeddedPassages(store)
+	passages := NewDashboardPassageIndex(nil, embedded)
+	hits, err := passages.Search(t.Context(), "5.5e", "meta dei danni subiti", "")
+	if err != nil || len(hits.Items) != 1 {
+		t.Fatalf("embedded match = %v, %v", hits.Items, err)
+	}
+	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
+	handler := DashboardEntryHandler(names, nil, passages, embedded)
+	request := "/dashboard/entry?ref=" + url.QueryEscape(hits.Items[0].Href) + "&at=" + url.QueryEscape(hits.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, request, nil))
+	body := response.Body.String()
+	if strings.Count(body, "data-passage") != 1 || !strings.Contains(body, "si perde <strong><mark data-passage>metà</mark></strong> <mark>dei danni subiti</mark>.") {
+		t.Fatalf("the selected words should be the only scroll target: %s", body)
+	}
+}
