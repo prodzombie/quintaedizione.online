@@ -454,6 +454,22 @@ func TestP11NestedActionPhraseIsAnchoredInItsOwnField(t *testing.T) {
 	}
 }
 
+func TestPassageFoldWhitespaceAndApostrophesPreservesSourceSpan(t *testing.T) {
+	const source = "L’azione\t di\n  prova è completa."
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "rules", Slug: "combat", Name: "Combattimento", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Definizione", Text: source}}}}}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader}), "5.5e")
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("l'azione di prova"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	var payload DashboardPassagesResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Items) != 1 || payload.Items[0].Match != "L’azione\t di\n  prova" {
+		t.Fatalf("folded source span = %#v", payload.Items)
+	}
+}
+
 type countedDetailReader struct {
 	detail catalog.Detail
 	calls  int

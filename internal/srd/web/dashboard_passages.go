@@ -257,14 +257,30 @@ type foldedPassageText struct {
 func foldPassageText(value string) foldedPassageText {
 	var folded strings.Builder
 	positions := []uint32{0}
+	lastWasSpace := false
 	for start, r := range value {
 		end := start + utf8.RuneLen(r)
+		if unicode.IsSpace(r) {
+			if folded.Len() == 0 {
+				positions[len(positions)-1] = uint32(end)
+			} else if lastWasSpace {
+				positions[len(positions)-1] = uint32(end)
+			} else {
+				folded.WriteByte(' ')
+				positions = append(positions, uint32(end))
+			}
+			lastWasSpace = true
+			continue
+		}
+		lastWasSpace = false
 		if unicode.Is(unicode.Mn, r) {
 			positions[len(positions)-1] = uint32(end)
 			continue
 		}
 		piece := ""
-		if r < utf8.RuneSelf {
+		if r == '’' || r == '‘' || r == 'ʼ' {
+			piece = "'"
+		} else if r < utf8.RuneSelf {
 			piece = string(unicode.ToLower(r))
 		} else {
 			piece = strings.ToLower(norm.NFD.String(string(r)))
