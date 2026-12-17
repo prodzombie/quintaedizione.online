@@ -219,3 +219,21 @@ func TestBackgroundReferenceKindDeterminesTheDestination(t *testing.T) {
 		}
 	}
 }
+
+func TestRemainingDetailTypesUseItalianGameTerms(t *testing.T) {
+	for _, tc := range []struct{ kind, code, display string }{
+		{"monsters", "per day", "Al giorno"}, {"monsters", "at will", "A volontà"},
+		{"monsters", "recharge on roll", "Ricarica con tiro di dado"}, {"monsters", "recharge after rest", "Ricarica dopo un riposo"},
+		{"monsters", "damage", "Danni"}, {"monsters", "swarm of Tiny beasts", "Sciame di bestie Minuscole"},
+		{"species", "Humanoid", "Umanoide"},
+		{"classes", "level", "Livello"}, {"classes", "feature", "Privilegio"},
+		{"subclasses", "level", "Livello"}, {"subclasses", "feature", "Privilegio"},
+		{"poisons", "ingested", "Ingestione"}, {"poisons", "inhaled", "Inalazione"},
+		{"poisons", "injury", "Ferimento"}, {"poisons", "contact", "Contatto"},
+	} {
+		fields := catalogPage{kind: tc.kind}.fields(map[string]any{"type": tc.code}, false)
+		if len(fields) != 1 || fields[0].Value != tc.display {
+			t.Errorf("wrong term for %s %s: %+v", tc.kind, tc.code, fields)
+		}
+	}
+}

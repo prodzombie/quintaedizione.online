@@ -104,6 +104,8 @@ var catalogSizeLabels = map[string]string{
 	"Huge": "Enorme", "Gargantuan": "Mastodontica",
 }
 
+var classRequirementLabels = map[string]string{"level": "Livello", "feature": "Privilegio"}
+
 var catalogEnumLabels = map[string]map[string]map[string]string{
 	"proficiencies": {"type": {
 		"Armor": "Armature", "Artisan's Tools": "Strumenti da artigiano", "Gaming Sets": "Set da gioco",
@@ -121,12 +123,17 @@ var catalogEnumLabels = map[string]map[string]map[string]string{
 			"dragon": "Drago", "elemental": "Elementale", "fey": "Fatato", "fiend": "Immondo", "giant": "Gigante",
 			"humanoid": "Umanoide", "monstrosity": "Mostruosità", "ooze": "Melma", "plant": "Vegetale",
 			"swarm of tiny beasts": "Sciame di bestie Minuscole", "swarm of tiny undead": "Sciame di non morti Minuscoli",
-			"undead": "Non morto",
+			"swarm of Tiny beasts": "Sciame di bestie Minuscole", "undead": "Non morto",
+			"at will": "A volontà", "per day": "Al giorno", "recharge on roll": "Ricarica con tiro di dado",
+			"recharge after rest": "Ricarica dopo un riposo", "damage": "Danni",
 		},
 		"size": catalogSizeLabels,
 	},
-	"races":   {"size": catalogSizeLabels},
-	"species": {"size": catalogSizeLabels},
+	"races":      {"size": catalogSizeLabels},
+	"species":    {"size": catalogSizeLabels, "type": {"Humanoid": "Umanoide"}},
+	"classes":    {"type": classRequirementLabels},
+	"subclasses": {"type": classRequirementLabels},
+	"poisons":    {"type": {"contact": "Contatto", "ingested": "Ingestione", "inhaled": "Inalazione", "injury": "Ferimento"}},
 }
 
 func translateCatalogEnum(kind, field, value string) string {
