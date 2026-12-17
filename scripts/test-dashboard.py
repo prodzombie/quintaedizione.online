@@ -1010,6 +1010,47 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_have_count(1)
         self.assertEqual(self.page.url, before)
 
+    def point(self, locator, x=0.5, y=0.5):
+        box = locator.bounding_box()
+        return box["x"] + box["width"] * x, box["y"] + box["height"] * y
+
+    def drag(self, source, name, target, x=0.5, y=0.5):
+        grip = source.get_by_role("button", name="Sposta " + name, exact=True)
+        grip.scroll_into_view_if_needed()
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.point(target, x, y), steps=8)
+        self.page.mouse.up()
+
+    def test_D07_drag_a_dragon_through_the_workspace(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        self.dragons()
+        table = self.page.locator(".desk-table")
+        summary = self.drawer().locator("summary")
+        red = self.page.get_by_role("article", name="Drago rosso")
+        self.drag(self.results, "Drago rosso", table, x=0.75)
+        expect(red).to_be_visible()
+        self.assertGreater(red.bounding_box()["x"], 800)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.assertGreater(red.bounding_box()["x"], 800)
+        red.get_by_role("button", name="Espandi").click()
+        expect(red.locator("[data-passage]")).to_be_in_viewport()
+        self.drag(red, "Drago rosso", summary)
+        expect(summary).to_contain_text("Cassetto (1)")
+        expect(self.drawer().locator("ul")).to_be_hidden()
+        expect(self.results.get_by_role("button", name="Nel cassetto")).to_be_visible()
+        self.drag(self.results, "Drago rosso", table, x=0.25)
+        expect(summary).to_contain_text("Cassetto (0)")
+        expect(red).to_have_count(1)
+        self.assertLess(red.bounding_box()["x"], 400)
+        self.drag(red, "Drago rosso", self.results)
+        expect(red).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(3)
+        expect(self.query).to_have_value("drago")
+        expect(self.results.locator(".desk-location:visible")).to_have_count(0)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

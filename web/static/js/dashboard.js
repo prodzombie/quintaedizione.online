@@ -161,7 +161,7 @@
 
     async function inspect(trigger, hit) {
         clearTimeout(leaveTimer);
-        if (returningFocus || inspection?.trigger === trigger) return;
+        if (returningFocus || desk.classList.contains('desk-moving') || inspection?.trigger === trigger) return;
         let parent = inspection;
         while (parent && !parent.panel.contains(trigger)) parent = parent.parent;
         dismiss(parent);

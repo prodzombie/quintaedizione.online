@@ -201,7 +201,12 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   color: var(--desk-muted);
   background: none;
   cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
+.desk-moving, .desk-moving * { cursor: grabbing !important; user-select: none; }
+.desk-drawer.desk-receiving { outline: 2px dashed var(--desk-accent); outline-offset: -3px; }
 .desk-grip::before {
   content: "";
   width: 12px;
