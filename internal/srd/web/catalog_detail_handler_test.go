@@ -608,7 +608,7 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5e/barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Benefici automatici", "Benefici di sottoclasse", "Scelte", "Ira", "Difesa senza armatura", "Scegli 2 abilità tra Atletica e Sopravvivenza", `<a href="/catalog/subclasses/5e/path-of-the-berserker?class_slug=barbarian#berserker-frenzy">Cammino del berserker: Frenesia</a>`}
+	ordered := []string{"Benefici automatici", "Benefici di sottoclasse", "Scelte", "Ira", "Difesa senza armatura", "Scegli 2 abilità tra Atletica e Sopravvivenza", `<a href="/catalog/subclasses/5e/path-of-the-berserker?class_slug=barbarian#subclass-feature-berserker-frenzy">Cammino del berserker: Frenesia</a>`, "Descrizione della frenesia."}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -619,6 +619,13 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 	}
 	if strings.Count(article, "Scegli 2 abilità tra Atletica e Sopravvivenza") != 1 {
 		t.Fatalf("choice must appear once regardless of automatic grants: %s", article)
+	}
+	subclass := catalogSubclassProgression(map[string]any{
+		"class":    map[string]any{"slug": "barbarian", "name": "Barbaro"},
+		"features": []any{map[string]any{"slug": "berserker-frenzy", "name": "Frenesia", "level": 3, "description": []any{"Descrizione della frenesia."}}},
+	}, "5e")
+	if subclass == nil || len(subclass.Features) != 1 || subclass.Features[0].Slug != "subclass-feature-berserker-frenzy" {
+		t.Fatalf("subclass feature anchor does not match class grant link: %#v", subclass)
 	}
 	for _, technical := range []string{"skill_proficiencies", "athletics", "survival", ">barbarian-rage<", ">berserker-frenzy<", "<nil>"} {
 		if strings.Contains(article, technical) {

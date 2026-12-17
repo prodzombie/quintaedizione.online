@@ -140,6 +140,11 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 											} else {
 												{ subclass.Name }: { subclass.Feature.Name }
 											}
+							if subclass.Feature.DescriptionHTML != "" {
+								<div class="class-subclass-feature-copy">
+									@templ.Raw(subclass.Feature.DescriptionHTML)
+								</div>
+							}
 										</li>
 									}
 								</ul></td><td><ul>

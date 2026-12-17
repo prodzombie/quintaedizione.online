@@ -262,10 +262,14 @@ func catalogSubclassProgression(fields map[string]any, edition string) *models.C
 		}
 		level, err := strconv.Atoi(fmt.Sprint(feature["level"]))
 		name, _ := feature["name"].(string)
+		slug, _ := feature["slug"].(string)
 		if err != nil || name == "" {
 			continue
 		}
-		anchor := fmt.Sprintf("subclass-feature-%d-%d", level, index)
+		anchor := "subclass-feature-" + slug
+		if slug == "" {
+			anchor = fmt.Sprintf("subclass-feature-%d-%d", level, index)
+		}
 		description := readableDescriptionParagraphs(feature["description"])
 		levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
 		details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})
@@ -371,7 +375,7 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 					}
 					href := page.referenceURL("subclasses", subclassSlug)
 					if href != "" && feature.Slug != "" {
-						href += "#" + url.PathEscape(feature.Slug)
+						href += "#subclass-feature-" + url.PathEscape(feature.Slug)
 					}
 					row.Subclasses = append(row.Subclasses, models.CatalogClassSubclassGrant{Href: href, Name: name, Feature: feature})
 					continue
