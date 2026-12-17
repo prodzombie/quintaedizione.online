@@ -293,6 +293,10 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 		}
 		optionType, _ := v["optionType"].(string)
 		switch optionType {
+		case "choice":
+			if choice, ok := v["choice"].(map[string]any); ok {
+				return d.value("", choice)
+			}
 		case "counted_reference":
 			ref, _ := v["of"].(map[string]any)
 			name, _ := ref["name"].(string)
@@ -350,6 +354,11 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 					if fmt.Sprint(choose) == "1" {
 						field.Value = "Scegli 1 lingua"
 					}
+					return field
+				}
+				if category, ok := source["equipmentCategory"].(map[string]any); ok && source["optionSetType"] == "equipment_category" {
+					field = d.value("equipment-categories", category)
+					field.Value = "Scegli " + fmt.Sprint(choose) + " dalla categoria " + field.Value
 					return field
 				}
 				options, ok = source["options"].([]any)

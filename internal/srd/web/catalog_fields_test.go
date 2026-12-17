@@ -190,3 +190,14 @@ func TestBackgroundLanguageChoiceIsReadable(t *testing.T) {
 		t.Errorf("wrong language choice for one: %+v", single)
 	}
 }
+
+func TestBackgroundEquipmentCategoryChoiceHasOneLink(t *testing.T) {
+	page := catalogPage{kind: "backgrounds", edition: "5.5e"}
+	choice := map[string]any{"choose": 1, "type": "equipment", "from": map[string]any{"optionSetType": "equipment_category", "equipmentCategory": map[string]any{"name": "Giochi", "slug": "gaming-sets"}}}
+	for _, option := range []any{choice, map[string]any{"optionType": "choice", "choice": choice}} {
+		got := page.value("", option)
+		if got.Value != "Scegli 1 dalla categoria Giochi" || got.Href != "/catalog/equipment-categories/5.5e/gaming-sets" || len(got.Fields) != 0 {
+			t.Errorf("wrong category choice: %+v", got)
+		}
+	}
+}
