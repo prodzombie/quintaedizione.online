@@ -120,6 +120,28 @@ func TestS09DashboardNamesReturnsOneEditionCompactNames(t *testing.T) {
 	}
 }
 
+func TestDashboardFactsTranslateTypedEnumerations(t *testing.T) {
+	cases := []struct {
+		kind, label, value, want string
+	}{
+		{"proficiencies", "Categoria", "Armor", "Categoria Armature"},
+		{"languages", "Categoria", "Exotic", "Categoria Esotico"},
+		{"feats", "Tipo", "origin", "Tipo di origine"},
+		{"monsters", "Tipo", "fey", "Tipo Fatato"},
+		{"races", "Taglia", "Medium", "Taglia Media"},
+		{"species", "Taglia", "Medium", "Taglia Media"},
+		{"proficiencies", "Categoria", "Rune", "Categoria Rune"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind+"/"+tc.value, func(t *testing.T) {
+			document := catalog.SearchDocument{ResourceType: tc.kind, QuickFacts: []catalog.SearchQuickFact{{Label: tc.label, Value: tc.value}}}
+			if got := dashboardFacts(document); got != tc.want {
+				t.Errorf("dashboard facts = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestS09ChallengeRatingKeepsSimpleNumbersAndFractions(t *testing.T) {
 	for value, want := range map[float64]string{0: "0", 0.125: "1/8", 0.25: "1/4", 0.5: "1/2", 2: "2"} {
 		if got := challengeRating(value); got != want {

@@ -309,11 +309,38 @@ func dashboardFacts(document catalog.SearchDocument) string {
 		if label == "" || value == "" {
 			continue
 		}
+		field := dashboardFactEnumField(document.ResourceType, label)
+		value = translateCatalogEnum(document.ResourceType, field, value)
 		facts = append(facts, label+" "+value)
 	}
 	if len(facts) == 0 {
 	}
 	return strings.Join(facts, " · ")
+}
+
+func dashboardFactEnumField(kind, label string) string {
+	switch kind {
+	case "proficiencies", "languages":
+		if label == "Categoria" {
+			return "type"
+		}
+	case "feats":
+		if label == "Tipo" {
+			return "type"
+		}
+	case "monsters":
+		switch label {
+		case "Tipo":
+			return "type"
+		case "Taglia":
+			return "size"
+		}
+	case "races", "species":
+		if label == "Taglia" {
+			return "size"
+		}
+	}
+	return ""
 }
 
 func challengeRating(value float64) string {
