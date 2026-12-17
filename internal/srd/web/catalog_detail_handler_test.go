@@ -793,8 +793,8 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 		kind, slug, name, purpose, cost string
 		fields                          map[string]any
 	}{
-		{"equipment", "acid", "Acido", "Corrode una serratura.", "25 mo", map[string]any{"description": "Corrode una serratura.", "cost": map[string]any{"quantity": 25, "unit": "mo"}, "weight": "0,5 kg", "properties": []any{"Acido"}}},
-		{"poisons", "assassin-blood", "Sangue dell'assassino", "Indebolisce chi lo ingerisce.", "150 mo", map[string]any{"description": "Indebolisce chi lo ingerisce.", "cost": map[string]any{"quantity": 150, "unit": "mo"}, "notes": "Uso raro."}},
+		{"equipment", "acid", "Acido", "Quando il personaggio effettua un'azione di Attacco", "25 mo", map[string]any{"description": "Quando il personaggio effettua un'azione di Attacco, puoi sostituire uno dei suoi attacchi con il lancio di una fiala di acido.", "cost": map[string]any{"quantity": 25, "unit": "mo"}, "weight": 1}},
+		{"poisons", "assassins-blood", "Sangue dell'assassino", "Una creatura vittima del veleno sangue dell'assassino", "150 mo", map[string]any{"description": "Una creatura vittima del veleno sangue dell'assassino deve effettuare un tiro salvezza su Costituzione con CD 10.", "cost": 150, "type": "ingested"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {

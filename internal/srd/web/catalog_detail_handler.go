@@ -79,7 +79,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	data.DescriptionHTML = renderCatalogProse(data.Description)
 	displayFields := detail.Fields
 	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
-		data.ItemSummary = catalogItemSummary(detail.Fields)
+		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
 		if data.ItemSummary != nil {
 			displayFields = withoutField(detail.Fields, "cost")
 		}
@@ -187,7 +187,7 @@ func catalogAncestrySummary(kind string, fields map[string]any, edition string) 
 	return summary, remaining
 }
 
-func catalogItemSummary(fields map[string]any) *models.CatalogItemSummary {
+func catalogItemSummary(fields map[string]any, resourceType string) *models.CatalogItemSummary {
 	description := fields["description"]
 	if description == nil {
 		description = fields["desc"]
@@ -206,6 +206,9 @@ func catalogItemSummary(fields map[string]any) *models.CatalogItemSummary {
 		}
 	} else if cost != nil {
 		costText = fmt.Sprint(cost)
+		if resourceType == "poisons" {
+			costText += " mo"
+		}
 	}
 	if len(paragraphs) == 0 || costText == "" {
 		return nil
