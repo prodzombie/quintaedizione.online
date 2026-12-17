@@ -1293,6 +1293,49 @@ html.dark .page-header-map::before { opacity: 0.04; mix-blend-mode: screen; filt
   .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 }
 
+/* Show the ruling and slot progression together when the page is wide enough. */
+.catalog-spell-ruling {
+  display: grid;
+  gap: 1.25rem;
+  margin-block: 1.25rem;
+}
+.catalog-spell-ruling h2, .catalog-spell-casting h2 {
+  margin: 0 0 .5rem;
+  font-size: 1.125rem;
+}
+.catalog-spell-ruling table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-spell-ruling :is(th, td) {
+  padding: .3rem .6rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.catalog-spell-ruling thead {
+  background: var(--color-bg-secondary);
+  font-size: .875rem;
+}
+.catalog-spell-resolution td { font-weight: 600; }
+.catalog-spell-area, .catalog-spell-resolution p { margin-top: .75rem; }
+.catalog-spell-casting { margin-bottom: 1.5rem; }
+.catalog-spell-casting dl {
+  display: grid;
+  gap: .75rem 1rem;
+  background: var(--color-bg-secondary);
+  border-block: 1px solid var(--color-border);
+  padding: .875rem 1rem;
+}
+.catalog-spell-casting dt { font-size: .875rem; }
+.catalog-spell-casting ul { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .75rem; }
+.catalog-spell-casting li + li { margin: 0; }
+@media (min-width: 720px) {
+  .catalog-spell-ruling:has(.catalog-spell-scaling) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .catalog-spell-casting dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .class-level-table-scroll {
   overflow-x: auto;
   margin-block: var(--space-4);

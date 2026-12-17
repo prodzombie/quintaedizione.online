@@ -20,38 +20,44 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
 				</section>
 			}
-			if data.SpellResolution != nil {
-				<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
-					<h2 id="spell-resolution-title">Risoluzione</h2>
-					<table>
-						<thead><tr><th scope="col">Tiro salvezza su { data.SpellResolution.Ability }</th><th scope="col">Esito</th></tr></thead>
-						<tbody>
-							<tr><th scope="row">Fallito</th><td>{ data.SpellResolution.Failure }</td></tr>
-							<tr><th scope="row">Riuscito</th><td>{ data.SpellResolution.Success }</td></tr>
-						</tbody>
-					</table>
-					if data.SpellResolution.SuccessDetails != "" {
-						<p>{ data.SpellResolution.SuccessDetails }</p>
+			if data.SpellResolution != nil || data.SpellArea != "" {
+				<div class="catalog-spell-ruling">
+					<div>
+						if data.SpellResolution != nil {
+							<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
+								<h2 id="spell-resolution-title">Risoluzione</h2>
+								<table>
+									<thead><tr><th scope="col">Tiro salvezza su { data.SpellResolution.Ability }</th><th scope="col">Esito</th></tr></thead>
+									<tbody>
+										<tr><th scope="row">Fallito</th><td>{ data.SpellResolution.Failure }</td></tr>
+										<tr><th scope="row">Riuscito</th><td>{ data.SpellResolution.Success }</td></tr>
+									</tbody>
+								</table>
+								if data.SpellResolution.SuccessDetails != "" {
+									<p>{ data.SpellResolution.SuccessDetails }</p>
+								}
+							</section>
+						}
+						if data.SpellArea != "" {
+							<section class="catalog-spell-area" aria-label="Area di effetto">
+								<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
+							</section>
+						}
+					</div>
+					if data.SpellResolution != nil && len(data.SpellResolution.DamageByLevel) > 0 {
+						<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
+							<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
+							<table>
+								<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
+								<tbody>
+									for _, row := range data.SpellResolution.DamageByLevel {
+										<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
+									}
+								</tbody>
+							</table>
+						</section>
 					}
-				</section>
-			}
-			if data.SpellArea != "" {
-				<section class="catalog-spell-area" aria-label="Area di effetto">
-					<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
-				</section>
-			}
-			if data.SpellResolution != nil && len(data.SpellResolution.DamageByLevel) > 0 {
-				<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
-					<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
-					<table>
-						<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
-						<tbody>
-							for _, row := range data.SpellResolution.DamageByLevel {
-								<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
-							}
-						</tbody>
-					</table>
-				</section>
+				</div>
 			}
 			if len(data.SpellCasting) > 0 {
 				<section class="catalog-spell-casting" aria-labelledby="spell-casting-title">

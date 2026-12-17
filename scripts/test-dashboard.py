@@ -1631,6 +1631,23 @@ class Dashboard(unittest.TestCase):
         expect(last_slot).to_have_text("1")
         self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V07_check_range_and_area_without_scrolling(self):
+        self.page.set_default_timeout(12000)
+        self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
+        article = self.page.locator("article[data-catalog-resource]")
+        casting = article.get_by_role("region", name="Lancio", exact=True)
+        for label in ("Gittata", "45 metri", "Tempo di lancio", "azione"):
+            expect(casting.get_by_text(label, exact=True)).to_be_in_viewport(ratio=1)
+        expect(article.get_by_text("Area di effetto: Raggio 6 m", exact=True)).to_be_in_viewport(ratio=1)
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        first = article.locator(".catalog-spell-resolution")
+        scaling = article.locator(".catalog-spell-scaling")
+        self.assertGreater(scaling.bounding_box()["y"], first.bounding_box()["y"])
+        self.assertGreater(casting.bounding_box()["y"], scaling.bounding_box()["y"])
+        self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
