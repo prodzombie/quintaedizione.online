@@ -1274,3 +1274,26 @@ func TestR29SpellWithoutDamageRulingOpensWithTheEffect(t *testing.T) {
 		}
 	}
 }
+
+func TestR30SpellWithSpecialSaveKeepsItsConditions(t *testing.T) {
+	source := catalog.Detail{ResourceType: "spells", Slug: "special", Name: "Prova", Complete: true, Fields: map[string]any{
+		"level": 8, "description": "I danni si applicano comunque.",
+		"effects": map[string]any{
+			"savingThrow": map[string]any{"dcType": map[string]any{"name": "INT", "slug": "int"}, "dcSuccess": "other", "description": "Il tiro decide soltanto la perdita di memoria."},
+			"damage":      []any{map[string]any{"damageAtSlotLevel": map[string]any{"8": "4d6"}}},
+		},
+	}}
+	page := catalogDetailPageData(source, "5e")
+	if page.SpellResolution != nil {
+		t.Fatalf("conditional save was reduced to a damage table: %+v", page.SpellResolution)
+	}
+	body, err := json.Marshal(page.Fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"4d6", "Il tiro decide soltanto la perdita di memoria."} {
+		if !strings.Contains(string(body), value) {
+			t.Errorf("special save lost %q", value)
+		}
+	}
+}

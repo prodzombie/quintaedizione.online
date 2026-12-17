@@ -825,6 +825,9 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 		success = "Metà dei danni"
 	} else if success == "none" {
 		success = "Nessun danno"
+	} else {
+		// A special save can govern another effect while damage always applies.
+		return nil
 	}
 	level := fmt.Sprint(fields["level"])
 	baseLevel, _ := strconv.Atoi(level)
@@ -870,7 +873,7 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 		progression = append(progression, models.CatalogSpellDamageLevel{Level: strconv.Itoa(slotLevel), Damage: strings.Join(damageByLevel[slotLevel], "; ")})
 	}
 	failure := strings.Join(baseDamages, "; ")
-	if ability == "" || failure == "" || success == "" {
+	if ability == "" || failure == "" {
 		return nil
 	}
 	if ability == "DES" {
