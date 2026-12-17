@@ -99,7 +99,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
 		if data.ClassProgression != nil {
 			if hitDie := detail.Fields["hitDie"]; hitDie != nil {
-				data.ClassHitDie = fmt.Sprint(hitDie)
+				data.ClassHitDie = "d" + fmt.Sprint(hitDie)
 			}
 			displayFields = withoutClassProgressionFields(detail.Fields)
 		}
