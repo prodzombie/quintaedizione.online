@@ -187,12 +187,23 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 }
 .desk-page .desk-pin:hover { background: var(--color-bg-secondary); border-color: currentColor; }
 .desk-page :is(.desk-hit, .desk-card, .desk-preview) :focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
-.desk-cards { display: flex; padding: 0 18px 18px; gap: 14px; min-height: 0; }
+.desk-cards {
+  --card-gap: 14px;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: flex-start;
+  gap: var(--card-gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 .desk-cards:empty, .desk-cards:not(:empty) ~ .desk-empty { display: none; }
 .desk-card {
   display: flex;
   flex-direction: column;
+  flex: none;
   min-width: 0;
+  max-height: 100%;
   border: 1px solid var(--color-border-strong);
   border-radius: 10px;
   background: var(--color-bg);
@@ -212,8 +223,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-preview .desk-pin { justify-self: start; margin: 0; }
 .desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
 @media (hover: none) { .desk-hints { display: none; } }
-.desk-cards { flex: 1; align-items: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 18px; }
-.desk-card { flex: 0 0 calc((100% - 14px) / 2); max-height: 100%; }
 .desk-page .desk-card-actions button {
   font-size: .875rem;
   font-weight: 600;
@@ -295,6 +304,24 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-switch { display: flex; align-items: center; gap: 4px; font-size: .85rem; margin-right: 6px; }
 .desk-page .desk-switch button { font-size: 1.2rem; background: none; border: 0; width: 44px; height: 44px; }
 .desk-page .desk-switch button:disabled { opacity: .38; }
+@media (min-width: 1151px) {
+  /* Keep the section heading accessible without taking space from the cards. */
+  .desk-table:has(.desk-card) .desk-table-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .desk-cards {
+    flex-flow: column wrap;
+    align-content: flex-start;
+    overflow-y: hidden;
+    padding: var(--card-gap);
+    scroll-padding-inline: var(--card-gap);
+  }
+  .desk-card { width: calc((100% - var(--card-gap)) / 2); }
+}
 @media (max-width: 1150px) {
   .desk-cards { scroll-snap-type: x mandatory; padding: 0 12px 12px; scroll-padding-inline: 12px; gap: 24px; }
   .desk-card { flex-basis: 100%; scroll-snap-align: start; }

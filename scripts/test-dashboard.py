@@ -861,27 +861,52 @@ class Dashboard(unittest.TestCase):
         expect(card).to_have_count(1)
         expect(card.get_by_text("Risposta tardiva")).to_have_count(0)
 
-    def test_C12_two_cards_stay_in_place_during_expansion(self):
+    def test_C12_cards_fill_each_column_from_top_to_bottom(self):
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
-        first, second = self.pin_names("Prono", "Vantaggio")
-        header, neighbor = self.query.bounding_box(), second.bounding_box()
-        self.assertGreater(first.bounding_box()["width"], 420)
-        self.assertGreater(neighbor["width"], 420)
-        self.assertLessEqual(neighbor["x"] + neighbor["width"], 1366)
+        cards = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce")
+        first, second = cards[:2]
+        header = self.query.bounding_box()
+        deck = self.page.locator(".desk-cards")
+        gap, bottom = deck.evaluate("""el => {
+            const style = getComputedStyle(el);
+            return [parseFloat(style.rowGap),
+                    el.getBoundingClientRect().top + el.clientHeight - parseFloat(style.paddingBottom)];
+        }""")
+        boxes = [card.bounding_box() for card in cards]
+        self.assertAlmostEqual(boxes[0]["x"], boxes[1]["x"], delta=1)
+        self.assertLessEqual(boxes[0]["y"], 18)
+        self.assertGreater(boxes[0]["width"], 420)
+        self.assertGreater(boxes[-1]["x"], boxes[0]["x"])
+        for last, card in zip(boxes, boxes[1:]):
+            next_y = last["y"] + last["height"] + gap
+            if next_y + card["height"] <= bottom + 0.5:
+                self.assertAlmostEqual(card["x"], last["x"], delta=1)
+                self.assertAlmostEqual(card["y"], next_y, delta=1)
+            else:
+                self.assertGreater(card["x"], last["x"])
+                self.assertAlmostEqual(card["y"], boxes[0]["y"], delta=1)
+            self.assertLessEqual(card["y"] + card["height"], bottom + 1)
+
         first.get_by_role("button", name="Espandi").click()
         expect(first.locator("[data-passage]")).to_be_in_viewport()
+        neighbor = second.bounding_box()
+        self.assertGreater(neighbor["x"], first.bounding_box()["x"])
         reading = first.locator(".desk-card-reading")
         reading.evaluate("el => el.scrollTop = 432")
         self.assertEqual(reading.evaluate("el => el.scrollTop"), 432)
         self.assertEqual(second.bounding_box(), neighbor)
         self.assertEqual(self.query.bounding_box(), header)
         self.assertEqual(self.page.evaluate("document.scrollingElement.scrollTop"), 0)
+        first.get_by_role("button", name="Riduci").click()
+        self.assertAlmostEqual(second.bounding_box()["y"], boxes[1]["y"], delta=1)
 
-    def test_C13_third_pin_scrolls_only_the_row(self):
-        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
+    def test_C13_extra_columns_scroll_only_inside_the_deck(self):
+        first, second, *_, last = self.pin_names(
+            "Prono", "Attacco", "Vantaggio", "Scudo", "Fuga", "Luce", "Passo", "Dardo", "Riposo", "Corda"
+        )
         row = self.page.locator(".desk-cards")
-        expect(third).to_be_focused()
-        expect(third).to_be_in_viewport(ratio=0.99)
+        expect(last).to_be_focused()
+        expect(last).to_be_in_viewport(ratio=0.99)
         self.assertGreater(row.evaluate("el => el.scrollLeft"), 0)
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth && scrollX === 0"))
         self.assertAlmostEqual(first.bounding_box()["width"], second.bounding_box()["width"], delta=1)
