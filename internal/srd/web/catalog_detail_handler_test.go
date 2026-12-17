@@ -33,31 +33,28 @@ func assertReadingOrder(t *testing.T, body string, parts []string) {
 	}
 }
 
-func TestCatalogDetailRouteRendersAvailableFieldsWithoutFullExports(t *testing.T) {
+func TestR06PartialSpellShowsAvailableFieldsWithoutFullExports(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
-		ResourceType: "spells",
-		Slug:         "fireball",
-		Name:         "Palla di fuoco",
-		Fields:       map[string]any{"slug": "fireball", "name": "Palla di fuoco", "range": "45 m", "schoolSlug": "evocation"},
-		Complete:     false,
+		ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: false,
+		Fields: map[string]any{"range": "45 m"},
 	}}
 	mux := http.NewServeMux()
-	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
-	request := httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil)
-	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("detail route returned %d: %s", response.Code, response.Body.String())
-	}
-	body := response.Body.String()
-	for _, expected := range []string{"Palla di fuoco", "45 m", "dettaglio completo non è disponibile"} {
-		if !strings.Contains(body, expected) {
-			t.Errorf("detail page is missing %q", expected)
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub, "5.5e": stub}, "5.5e"))
+	for _, edition := range []string{"5e", "5.5e"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/"+edition+"/fireball", nil))
+		body := response.Body.String()
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s detail returned %d: %s", edition, response.Code, body)
 		}
-	}
-	if strings.Contains(body, "Copia Markdown") || strings.Contains(body, "Copia JSON") {
-		t.Fatal("partial detail advertised full-entry exports")
+		for _, expected := range []string{"Palla di fuoco", "Gittata", "45 m", "dettaglio completo non è disponibile"} {
+			if !strings.Contains(body, expected) {
+				t.Errorf("%s detail is missing %q", edition, expected)
+			}
+		}
+		if strings.Contains(body, "data-copy-catalog=") || strings.Contains(body, "Copia Markdown") || strings.Contains(body, "Copia JSON") {
+			t.Errorf("%s partial detail advertised full-entry exports", edition)
+		}
 	}
 }
 
@@ -149,24 +146,6 @@ func TestR05FalseAndZeroRenderWithoutAbsentSections(t *testing.T) {
 	}
 	if strings.Contains(body, "<dt>Durata</dt>") {
 		t.Fatal("nil optional duration rendered as an empty section")
-	}
-}
-
-func TestR06PartialDetailShowsOnlyAvailableFacts(t *testing.T) {
-	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fixture", Name: "Incantesimo",
-		Fields: map[string]any{"range": "9 m"}, Complete: false}}
-	mux := http.NewServeMux()
-	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
-	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5e/fixture", nil))
-	body := response.Body.String()
-	for _, expected := range []string{"Incantesimo", "Gittata", "9 m", "dettaglio completo non è disponibile"} {
-		if !strings.Contains(body, expected) {
-			t.Errorf("partial page missing %q", expected)
-		}
-	}
-	if strings.Contains(body, `data-copy-catalog=`) || strings.Contains(body, "Copia Markdown") || strings.Contains(body, "Copia JSON") {
-		t.Fatal("partial page exposed a complete export control")
 	}
 }
 
