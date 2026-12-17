@@ -1,8 +1,6 @@
 package web
 
 import (
-	"encoding/base64"
-	"encoding/json"
 	stdhtml "html"
 	"net/http"
 	"net/url"
@@ -62,24 +60,13 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 		passageName := ""
 		if encoded := r.URL.Query().Get("at"); encoded != "" {
 			_, sections, err := passages.Sections(r.Context(), edition)
-			var selected DashboardPreview
-			if err != nil || !restorePassage(&selected, sections, ref, encoded) {
+			_, section, match := resolvePassage(sections, ref, encoded)
+			if err != nil || section == nil {
 				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 				return
 			}
-			passageName = selected.Match
-			var locator passageLocator
-			decoded, decodeErr := base64.RawURLEncoding.DecodeString(encoded)
-			if decodeErr != nil || json.Unmarshal(decoded, &locator) != nil {
-				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
-				return
-			}
-			for _, section := range sections {
-				if section.href == ref && section.id == locator.Section {
-					markDashboardPassage(&data, passageName, section)
-					break
-				}
-			}
+			passageName = match
+			markDashboardPassage(&data, match, *section)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := siteTemplates.CatalogDetailFragment(data, passageName).Render(r.Context(), w); err != nil {
@@ -228,13 +215,9 @@ func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, ed
 	var locator passageLocator
 	if encoded := r.URL.Query().Get("at"); encoded != "" {
 		_, sections, err := passages.Sections(r.Context(), edition)
-		var selected DashboardPreview
-		if err != nil || !restorePassage(&selected, sections, ref, encoded) {
-			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
-			return
-		}
-		decoded, decodeErr := base64.RawURLEncoding.DecodeString(encoded)
-		if decodeErr != nil || json.Unmarshal(decoded, &locator) != nil {
+		var section *passageSection
+		locator, section, _ = resolvePassage(sections, ref, encoded)
+		if err != nil || section == nil {
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 			return
 		}

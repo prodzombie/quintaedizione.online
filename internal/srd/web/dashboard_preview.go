@@ -70,13 +70,6 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 			preview.Heading = section.heading
 			preview.Match = section.text[:end]
 			preview.At = encodePassageLocator(revision, *section, passageLocator{End: end, Opening: true})
-		} else {
-			writePreview(w, http.StatusOK, preview)
-			return
-		}
-		if locator != "" && preview.At == "" {
-			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
-			return
 		}
 		writePreview(w, http.StatusOK, preview)
 	})
@@ -108,49 +101,49 @@ func firstPreviewSection(sections []passageSection, href string) *passageSection
 	return nil
 }
 
-func restorePassage(preview *DashboardPreview, sections []passageSection, href, encoded string) bool {
-	data, err := base64.RawURLEncoding.DecodeString(encoded)
-	if err != nil {
-		return false
-	}
+func resolvePassage(sections []passageSection, href, encoded string) (passageLocator, *passageSection, string) {
 	var locator passageLocator
-	if json.Unmarshal(data, &locator) != nil || locator.Revision == "" || locator.Href != href {
-		return false
+	data, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil || json.Unmarshal(data, &locator) != nil || locator.Revision == "" || locator.Href != href {
+		return passageLocator{}, nil, ""
 	}
-	var section *passageSection
 	for i := range sections {
-		if sections[i].href == href && sections[i].id == locator.Section {
-			section = &sections[i]
+		section := &sections[i]
+		if section.href != href || section.id != locator.Section {
+			continue
+		}
+		digest := passageSectionDigest(*section)
+		if locator.Digest != base64.RawURLEncoding.EncodeToString(digest[:8]) {
 			break
 		}
+		text := section.text
+		if locator.Heading {
+			text = section.heading
+		}
+		start, end := locator.Start, locator.End
+		if start < 0 || end <= start || end > len(text) || !utf8.RuneStart(text[start]) || end < len(text) && !utf8.RuneStart(text[end]) {
+			break
+		}
+		return locator, section, text[start:end]
 	}
+	return passageLocator{}, nil, ""
+}
+
+func restorePassage(preview *DashboardPreview, sections []passageSection, href, encoded string) bool {
+	locator, section, match := resolvePassage(sections, href, encoded)
 	if section == nil {
-		return false
-	}
-	digest := passageSectionDigest(*section)
-	if locator.Digest != base64.RawURLEncoding.EncodeToString(digest[:8]) {
 		return false
 	}
 	preview.At = encoded
 	preview.Links = section.links
+	preview.Match = match
+	preview.Heading = section.heading
 	if locator.Heading {
-		if locator.Start < 0 || locator.End <= locator.Start || locator.End > len(section.heading) || !utf8.RuneStart(section.heading[locator.Start]) || locator.End < len(section.heading) && !utf8.RuneStart(section.heading[locator.End]) {
-			return false
-		}
 		preview.Heading = passageTimingHeading(section.id, section.heading)
 		preview.Before = section.heading[:locator.Start]
-		preview.Match = section.heading[locator.Start:locator.End]
 		preview.After = passageHeadingAfter(*section, locator.End)
-		return true
-	}
-	if locator.Start < 0 || locator.End <= locator.Start || locator.End > len(section.text) || !utf8.RuneStart(section.text[locator.Start]) || locator.End < len(section.text) && !utf8.RuneStart(section.text[locator.End]) {
-		return false
-	}
-	start, end := locator.Start, locator.End
-	preview.Heading = section.heading
-	preview.Match = section.text[start:end]
-	if !locator.Opening {
-		preview.Before, preview.After = passageContext(section.text, start, end)
+	} else if !locator.Opening {
+		preview.Before, preview.After = passageContext(section.text, locator.Start, locator.End)
 	}
 	return true
 }
