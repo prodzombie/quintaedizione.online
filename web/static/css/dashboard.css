@@ -338,7 +338,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-drawer ul { list-style: none; margin: 0; padding: 0 18px 12px; max-height: 25dvh; overflow-y: auto; }
 .desk-drawer li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--color-border); padding: 6px 0; font-size: .9rem; }
 .desk-drawer li span { flex: 1; overflow-wrap: anywhere; }
-.desk-page .desk-drawer button { background: transparent; padding: 6px; border: 0; font-weight: 600; color: var(--desk-accent); }
+.desk-page .desk-drawer button:not(.desk-grip) { background: transparent; padding: 6px; border: 0; font-weight: 600; color: var(--desk-accent); }
+.desk-drawer .desk-grip { flex: none; margin-left: -10px; }
 .desk-page .desk-stash { white-space: nowrap; }
 #desk-unsaved { padding: 8px 18px; font-size: .875rem; color: var(--desk-accent); margin: 0; background: var(--color-bg); }
 .desk-inspect { display: none; }

@@ -961,6 +961,28 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-empty")).to_be_visible()
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage['desk.workspace']).row"), [])
 
+    def test_D05_arrange_the_drawer_by_keyboard_and_restore_to_a_column(self):
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowDown")
+        summary = self.drawer().locator("summary")
+        expect(summary).to_contain_text("Cassetto (1)")
+        expect(summary).to_be_focused()
+        self.results.get_by_role("button", name="Fissa Drago verde").click()
+        card = self.page.get_by_role("article", name="Drago verde")
+        self.move_by_key(card, "Drago verde", "ArrowDown")
+        expect(card).to_have_count(0)
+        summary.click()
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowUp")
+        expect(self.drawer().locator("li span")).to_have_text(["Drago verde · 2024", "Drago rosso · 2024"])
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        summary.click()
+        expect(self.drawer().locator("li span")).to_have_text(["Drago verde · 2024", "Drago rosso · 2024"])
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowLeft")
+        expect(card).to_be_focused()
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        expect(summary).to_contain_text("Cassetto (1)")
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

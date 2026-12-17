@@ -6,6 +6,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     const template = desk.querySelector('#desk-card-template');
 
     const drawer = desk.querySelector('.desk-drawer');
+    const list = drawer.querySelector('ul');
     const storage = new Map();
 
     const workspaceKey = 'desk.workspace';
@@ -25,7 +26,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const save = card => savedReference(pins.get(card.dataset.ref));
         const workspace = {
             version: 2,
-            drawer: Array.from(storage.values(), savedReference),
+            drawer: Array.from(list.children, li => savedReference(storage.get(li.dataset.ref))),
         };
         if (manual()) workspace.columns = Array.from(row.children, col => Array.from(col.children, save));
         else workspace.row = Array.from(row.children, save);
@@ -68,18 +69,19 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
 
     function describeDrawer() {
         drawer.querySelector('.desk-drawer-count').textContent = 'Cassetto (' + storage.size + ')';
-        drawer.querySelector('.desk-drawer-items').textContent = Array.from(storage.values(),
-            record => record.item.name + ' · ' + (record.edition === '5e' ? '2014' : '2024')).join('    /    ');
+        drawer.querySelector('.desk-drawer-items').textContent = Array.from(list.children,
+            li => li.querySelector('span').textContent).join('    /    ');
     }
 
-    function putAway(record) {
-        const { item, edition } = record;
+    function putAway({ item, edition, passage, offset }, before = null) {
         const li = document.createElement('li');
-        storage.set(item.href, { ...record, li });
+        li.dataset.ref = item.href;
+        storage.set(item.href, { item, edition, passage, offset, li });
         const label = document.createElement('span');
         label.textContent = item.name + ' · ' + (edition === '5e' ? '2014' : '2024');
         const restore = document.createElement('button');
         restore.type = 'button';
+        restore.className = 'desk-restore';
         restore.setAttribute('aria-label', 'Ripristina ' + item.name);
         restore.textContent = 'Ripristina';
         restore.addEventListener('click', () => {
@@ -96,17 +98,17 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
             li.remove();
             describeDrawer();
             persist();
-            (neighbor?.querySelector('button') || document.querySelector('#landing-search-query')).focus();
+            (neighbor?.querySelector('.desk-restore') || document.querySelector('#landing-search-query')).focus();
         });
-        li.append(label, restore, close);
-        drawer.querySelector('ul').append(li);
+        li.append(dashboardGrip(item.name), label, restore, close);
+        list.insertBefore(li, before);
         describeDrawer();
     }
 
-    function stash(state) {
+    function stash(state, before) {
         const { item, edition, passage, toggle, reading } = state;
         const offset = toggle.getAttribute('aria-expanded') === 'true' ? reading.scrollTop : state.offset;
-        putAway({ item, edition, passage, offset });
+        putAway({ item, edition, passage, offset }, before);
         removePin(state);
     }
 
@@ -348,7 +350,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const stored = storage.get(href);
         if (stored) {
             drawer.open = true;
-            stored.li.querySelector('button').focus();
+            stored.li.querySelector('.desk-restore').focus();
         } else {
             focusPin(pins.get(href).card);
         }
@@ -411,10 +413,29 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         if (!restoring) focusPin(card);
     }
 
-    restoreWorkspace();
     function record(href) {
         return pins.get(href) || storage.get(href);
     }
 
-    return { pin, locationLabel, locate, columns, record };
+    function move(hit, target) {
+        const { item, edition, passage } = hit;
+        if (target.area === 'table') return pin(item, edition, passage, target);
+        const state = record(item.href);
+        if (state?.card) {
+            stash(state, target.before);
+        } else {
+            if (state) {
+                list.insertBefore(state.li, target.before || null);
+                describeDrawer();
+            } else {
+                putAway(hit, target.before);
+            }
+            persist();
+        }
+        if (drawer.open) storage.get(item.href).li.querySelector('.desk-grip').focus();
+        else drawer.querySelector('summary').focus();
+    }
+
+    restoreWorkspace();
+    return { pin, locationLabel, locate, columns, record, move };
 }
