@@ -22,7 +22,7 @@ class Dashboard(unittest.TestCase):
             os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(browsers))
         driver = sync_playwright().start()
         cls.addClassCleanup(driver.stop)
-        cls.browser = driver.chromium.launch()
+        cls.browser = driver[os.getenv("DASHBOARD_BROWSER", "chromium")].launch()
         cls.addClassCleanup(cls.browser.close)
 
     @classmethod
