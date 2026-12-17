@@ -1547,6 +1547,26 @@ class Dashboard(unittest.TestCase):
         self.drawer().locator("summary").press("Enter")
         expect(self.drawer().locator("li span")).to_have_text(["Prono · 2024"])
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyTouch_goblin_and_prone(self):
+        self.touch_page()
+        self.home("?edition=5.5e")
+        self.ready()
+        self.query.fill("fuga agile")
+        self.page.get_by_role("button", name="Anteprima di Goblin guerriero", exact=True).tap()
+        goblin = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
+        expect(goblin).to_contain_text("Disimpegno o Nascondersi")
+        goblin.get_by_role("button", name="Fissa", exact=True).tap()
+        card = self.page.get_by_role("article", name="Goblin guerriero")
+        expect(card.locator("mark")).to_be_in_viewport()
+        self.query.fill("prono")
+        self.page.get_by_role("button", name="Anteprima di Prono", exact=True).first.tap()
+        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(sheet).to_contain_text("Movimento limitato")
+        sheet.get_by_role("button", name="Chiudi anteprima").tap()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card.locator("mark")).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
