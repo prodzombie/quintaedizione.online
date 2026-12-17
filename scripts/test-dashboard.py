@@ -1814,5 +1814,27 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card-compact")).to_contain_text(ruling)
 
 
+    def test_I14_passage_links_arriving_during_inspection_stay_usable(self):
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda route: held.append(route))
+        self.page.route("**/dashboard/preview?*", lambda route: route.fulfill(json={"match": "Definizione."}))
+        prone = "/catalog/conditions/5.5e/prone"
+        linked = "/srd/glossario/5.5e/concentrazione"
+        self.lookup({"name": "Prono", "kind": "Condizione", "href": prone},
+                    {"name": "Concentrazione", "kind": "Glossario", "href": linked})
+        with self.page.expect_request("**/dashboard/passages?*"):
+            self.query.fill("prono")
+        self.query.press("ArrowDown")
+        preview = self.page.get_by_role("region", name="Anteprima di Prono")
+        expect(preview).to_contain_text("Definizione.")
+        held[0].fulfill(json={"items": [{"href": prone, "match": "prono", "at": "p",
+                                        "links": [{"href": linked, "name": "Concentrazione"}]}]})
+        expect(preview.locator("mark")).to_have_text("prono")
+        term = preview.get_by_role("link", name="Concentrazione")
+        expect(term).to_have_attribute("href", linked)
+        term.focus()
+        expect(self.page.get_by_role("region", name="Anteprima di Concentrazione")).to_be_visible()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

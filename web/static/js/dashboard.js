@@ -242,7 +242,9 @@
         if (inspection?.trigger === link) {
             inspection.controller.abort();
             inspection.passage = passage;
-            inspection.panel.querySelector('.desk-preview-text').replaceChildren(passageExcerpt(passage));
+            const body = inspection.panel.querySelector('.desk-preview-text');
+            body.replaceChildren(passageExcerpt(passage));
+            relatedLinks(body, passage, inspection.hit.edition || edition.value);
         }
     }
 
