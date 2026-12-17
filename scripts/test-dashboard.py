@@ -1493,6 +1493,60 @@ class Dashboard(unittest.TestCase):
         expect(result).to_contain_text("Palla di fuoco")
         expect(result).to_be_in_viewport()
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyB_keep_the_turn_visible_across_a_browser_restart(self):
+        profile = tempfile.TemporaryDirectory()
+        self.addCleanup(profile.cleanup)
+        context = self.persistent_page(profile.name)
+        self.home("?edition=5.5e")
+        self.ready()
+        keyboard = self.page.keyboard
+        keyboard.press("/")
+        keyboard.type("fuga agile")
+        path = "/catalog/monsters/5.5e/goblin-warrior"
+        target = self.results.locator(f'a[href="{path}"]')
+        expect(target).to_contain_text("Fuga agile")
+        for _ in range(self.results.locator("a").count()):
+            keyboard.press("ArrowDown")
+            if target.evaluate("el => el === document.activeElement"):
+                break
+        expect(target).to_be_focused()
+        preview = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
+        expect(preview).to_contain_text("Disimpegno o Nascondersi")
+        keyboard.press("Shift+Enter")
+        goblin = self.page.get_by_role("article", name="Goblin guerriero")
+        expect(goblin).to_be_focused()
+        excerpt = goblin.locator(".desk-card-compact").inner_text()
+        self.assertIn("Fuga agile", excerpt)
+        keyboard.press("/")
+        keyboard.type("prono")
+        keyboard.press("ArrowDown")
+        condition = self.page.get_by_role("region", name="Anteprima di Prono").first
+        expect(condition).to_contain_text("Movimento limitato.")
+        expect(condition).not_to_contain_text("**")
+        expect(goblin.locator("mark")).to_be_in_viewport()
+        self.assertLessEqual(goblin.bounding_box()["x"] + goblin.bounding_box()["width"],
+                             condition.bounding_box()["x"])
+        keyboard.press("Escape")
+        expect(condition).to_have_count(0)
+        keyboard.press("Shift+Enter")
+        other = self.page.get_by_role("article", name="Prono")
+        expect(other).to_be_focused()
+        other.get_by_role("button", name="Metti da parte").press("Enter")
+        goblin.get_by_role("button", name="Espandi").press("Enter")
+        expect(goblin.locator("[data-passage] mark")).to_have_text("Fuga agile")
+        expect(goblin.locator("[data-passage] mark")).to_be_in_viewport()
+        goblin.get_by_role("button", name="Riduci").press("Enter")
+        expect(goblin.locator(".desk-card-compact")).to_have_text(excerpt, use_inner_text=True)
+        context.close()
+
+        self.persistent_page(profile.name)
+        self.home()
+        self.ready()
+        expect(self.page.locator(".desk-card-compact")).to_have_text(excerpt, use_inner_text=True)
+        self.drawer().locator("summary").press("Enter")
+        expect(self.drawer().locator("li span")).to_have_text(["Prono · 2024"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
