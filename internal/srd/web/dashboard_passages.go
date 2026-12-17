@@ -73,30 +73,6 @@ func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded ...Em
 	return index
 }
 
-func (index *DashboardPassageIndex) SetNameIndex(names *DashboardNameIndex) {
-	index.names = names
-}
-
-func (index *DashboardPassageIndex) knownPassageLinks(ctx context.Context, edition string, sections []passageSection) map[string]string {
-	if index.names == nil {
-		return nil
-	}
-	for _, section := range sections {
-		if len(section.links) > 0 {
-			names, err := index.names.Read(ctx, edition)
-			if err != nil {
-				return nil
-			}
-			known := make(map[string]string, len(names.Items))
-			for _, item := range names.Items {
-				known[item.Href] = item.Name
-			}
-			return known
-		}
-	}
-	return nil
-}
-
 func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) []DashboardPreviewLink {
 	if len(links) == 0 || len(known) == 0 {
 		return nil
@@ -120,11 +96,6 @@ func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) [
 	return result
 }
 
-func (index *DashboardPassageIndex) linksForSection(ctx context.Context, edition string, section passageSection) []DashboardPreviewLink {
-	known := index.knownPassageLinks(ctx, edition, []passageSection{section})
-	return filterPassageLinks(section.links, known)
-}
-
 func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, after string) (DashboardPassagesResponse, error) {
 	query = strings.TrimSpace(query)
 	if !utf8.ValidString(query) || utf8.RuneCountInString(query) < 3 {
@@ -138,7 +109,6 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if err != nil {
 		return DashboardPassagesResponse{}, err
 	}
-	linkNames := index.knownPassageLinks(ctx, edition, sections)
 	matches := make([]DashboardPassageItem, 0)
 	seenReferences := make(map[string]struct{})
 	afterSeen := after == ""
@@ -159,7 +129,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 					continue
 				}
 				headingAfter := passageHeadingAfter(section, end)
-				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end), Links: filterPassageLinks(section.links, linkNames)}
+				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end), Links: section.links}
 				if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 					break
 				}
@@ -195,7 +165,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			for afterEnd > end && afterEnd < len(section.text) && !utf8.RuneStart(section.text[afterEnd]) {
 				afterEnd--
 			}
-			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end), Links: filterPassageLinks(section.links, linkNames)}
+			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end), Links: section.links}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
@@ -263,13 +233,13 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 	}
 	entry := index.edition(edition)
 	entry.mu.Lock()
+	defer entry.mu.Unlock()
 	if entry.revision == "" {
 		revision := ""
 		var sections []passageSection
 		if index.snapshots != nil {
 			snapshot, err := index.snapshots.Read(ctx, edition)
 			if err != nil {
-				entry.mu.Unlock()
 				return "", nil, err
 			}
 			revision = snapshot.Revision
@@ -289,7 +259,6 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 		if index.embedded != nil {
 			embeddedSections, embeddedRevision, err := index.embedded.ListDashboardPassages(ctx, edition)
 			if err != nil {
-				entry.mu.Unlock()
 				return "", nil, err
 			}
 			if revision == "" {
@@ -297,14 +266,29 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 			} else {
 				revision += "|" + embeddedRevision
 			}
+			// Resolve the same destinations once for both the searchable sections
+			// and their outgoing links. A legacy redirect must never consume a hit.
+			var known map[string]string
+			if index.names != nil {
+				names, err := index.names.Read(ctx, edition)
+				if err != nil {
+					return "", nil, err
+				}
+				known = make(map[string]string, len(names.Items))
+				for _, item := range names.Items {
+					known[item.Href] = item.Name
+				}
+			}
 			for _, section := range embeddedSections {
+				if known != nil && known[section.Href] == "" {
+					continue
+				}
 				entry := newPassageSection(section.Href, section.Heading, section.ID, section.Text)
-				entry.links = append([]DashboardPreviewLink(nil), section.Links...)
+				entry.links = filterPassageLinks(section.Links, known)
 				sections = append(sections, entry)
 			}
 		}
 		if revision == "" {
-			entry.mu.Unlock()
 			return "", nil, fmt.Errorf("catalog passage revision is missing")
 		}
 		sort.Slice(sections, func(i, j int) bool {
@@ -316,10 +300,7 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 		entry.sections = sections
 		entry.revision = revision
 	}
-	sections := entry.sections
-	revision := entry.revision
-	entry.mu.Unlock()
-	return revision, sections, nil
+	return entry.revision, entry.sections, nil
 }
 
 func addPassagePageItem(matches *[]DashboardPassageItem, seen map[string]struct{}, item DashboardPassageItem, after string, afterSeen *bool) bool {

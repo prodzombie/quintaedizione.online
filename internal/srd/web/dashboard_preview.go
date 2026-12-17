@@ -29,7 +29,6 @@ type DashboardPreview struct {
 }
 
 func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassageIndex) http.Handler {
-	passages.SetNameIndex(names)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ref := r.URL.Query().Get("ref")
 		edition, ok := referenceEdition(ref)
@@ -60,26 +59,13 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 		}
 		preview := DashboardPreview{Available: true, Href: ref, Name: selected.Name, Kind: selected.Kind, Alias: selected.Alias, Facts: selected.Facts}
 		locator := r.URL.Query().Get("at")
-		var selectedSection *passageSection
 		if locator != "" {
 			if !restorePassage(&preview, sections, ref, locator) {
 				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 				return
 			}
-			var decoded passageLocator
-			bytes, err := base64.RawURLEncoding.DecodeString(locator)
-			if err != nil || json.Unmarshal(bytes, &decoded) != nil {
-				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
-				return
-			}
-			for i := range sections {
-				if sections[i].href == ref && sections[i].id == decoded.Section {
-					selectedSection = &sections[i]
-					break
-				}
-			}
 		} else if section := firstPreviewSection(sections, ref); section != nil {
-			selectedSection = section
+			preview.Links = section.links
 			end := previewEnd(section.text, 180)
 			preview.Heading = section.heading
 			preview.Match = section.text[:end]
@@ -87,9 +73,6 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 		} else {
 			writePreview(w, http.StatusOK, preview)
 			return
-		}
-		if selectedSection != nil {
-			preview.Links = passages.linksForSection(r.Context(), edition, *selectedSection)
 		}
 		if locator != "" && preview.At == "" {
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
@@ -149,6 +132,7 @@ func restorePassage(preview *DashboardPreview, sections []passageSection, href, 
 		return false
 	}
 	preview.At = encoded
+	preview.Links = section.links
 	if locator.Heading {
 		if locator.Start < 0 || locator.End <= locator.Start || locator.End > len(section.heading) || !utf8.RuneStart(section.heading[locator.Start]) || locator.End < len(section.heading) && !utf8.RuneStart(section.heading[locator.End]) {
 			return false

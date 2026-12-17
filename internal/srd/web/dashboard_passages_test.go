@@ -508,7 +508,7 @@ func TestEmbeddedPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
 	embedded := NewStoreEmbeddedPassages(store)
 	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
 	passages := NewDashboardPassageIndex(nil, embedded)
-	passages.SetNameIndex(names)
+	passages.names = names
 	found, err := passages.Search(context.Background(), "5.5e", "metà dei danni subiti", "")
 	if err != nil || len(found.Items) != 1 {
 		t.Fatalf("Concentrazione hit=%#v err=%v", found.Items, err)
@@ -589,4 +589,29 @@ func loadActualSRDStore(t *testing.T) *datastore.Store {
 	}
 	datastore.EnrichDescriptions(data)
 	return datastore.NewStore(data)
+}
+
+func TestPassagesUseOnlyDestinationsAvailableInTheNameIndex(t *testing.T) {
+	store := datastore.NewStore(map[string][]map[string]any{
+		"incantesimi": {
+			{"_id": "palla-di-fuoco", "_source_short": "5.5e", "title": "Palla di fuoco", "content": "<p>Una scia di luce.</p>"},
+			{"_id": "altra", "_source_short": "5.5e", "title": "Palla di fuoco", "content": "<p>Una scia di luce diversa.</p>"},
+		},
+	})
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco",
+		Sections: []catalog.SearchSection{{ID: "description", Text: "Una scia di luce brillante."}},
+	}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	mux := http.NewServeMux()
+	RegisterDashboardRoutes(mux, snapshots, NewStoreEmbeddedNames(store, nil), "5.5e", NewStoreEmbeddedPassages(store))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?q=scia", nil))
+	var hits DashboardPassagesResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &hits); err != nil {
+		t.Fatal(err)
+	}
+	if len(hits.Items) != 2 || hits.Items[0].Href != "/catalog/spells/5.5e/fireball" || hits.Items[1].Href != "/srd/incantesimi/5.5e/altra" {
+		t.Fatalf("want the catalog hit and the unresolved same-name entry, got %s", response.Body)
+	}
 }
