@@ -230,6 +230,48 @@ func TestHandleItemDetailHXRequestReturnsCompleteDocumentAndTitle(t *testing.T) 
 	}
 }
 
+func TestR25EmbeddedRulesPreserveNestedItalianTextAndLinks(t *testing.T) {
+	for _, tc := range []struct {
+		name, slug, content string
+		ordered             []string
+	}{
+		{
+			name: "Concentrazione", slug: "concentrazione",
+			content: `<h2>Interrompere la concentrazione</h2><p>La concentrazione termina se inizi un altro <a href="/srd/incantesimi/5.5e/incantesimo">incantesimo</a>.</p><ul><li>Subire danni può interromperla.</li><li>Essere incapacitato la interrompe.</li></ul>`,
+			ordered: []string{"<h2>Interrompere la concentrazione</h2>", "La concentrazione termina", `href="/srd/incantesimi/5.5e/incantesimo"`, "Subire danni può interromperla.", "Essere incapacitato la interrompe."},
+		},
+		{
+			name: "Combattimento", slug: "combattimento",
+			content: `<h2>Movimento</h2><p>Puoi muoverti durante il tuo turno.</p><h3>Terreno difficile</h3><p>Ogni metro costa un metro aggiuntivo.</p><p>Vedi anche <a href="/srd/regole/5e/copertura">Copertura</a>.</p>`,
+			ordered: []string{"<h2>Movimento</h2>", "Puoi muoverti durante il tuo turno.", "<h3>Terreno difficile</h3>", "Ogni metro costa un metro aggiuntivo.", `href="/srd/regole/5e/copertura"`, "Copertura"},
+		},
+	} {
+		t.Run(tc.slug, func(t *testing.T) {
+			handler := newTestCollectionHandler(map[string][]map[string]any{
+				"regole": {{"_id": tc.slug, "_source_short": "5e", "_source": "srd-5e", "title": tc.name, "content": tc.content, "raw_content": tc.name}},
+			})
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/srd/regole/5e/"+tc.slug, nil)
+			req.SetPathValue("collection", "regole")
+			req.SetPathValue("source", "5e")
+			req.SetPathValue("slug", tc.slug)
+			handler.handleItemDetail(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+			}
+			body := w.Body.String()
+			last := -1
+			for _, part := range tc.ordered {
+				index := strings.Index(body, part)
+				if index <= last {
+					t.Fatalf("embedded rule content %q missing or out of order: %s", part, body)
+				}
+				last = index
+			}
+		})
+	}
+}
+
 func TestBuildQuickFilterData_Incantesimi(t *testing.T) {
 	data := buildQuickFilterData("incantesimi", map[string]string{})
 	if data == nil {
