@@ -508,3 +508,10 @@ func TestLoadAll_SourceDefaultFlag(t *testing.T) {
 		t.Errorf("expected exactly 1 default source, got %d", defaultCount)
 	}
 }
+
+func TestClassFirstProficiencyRemainsEmphasized(t *testing.T) {
+	_, proficiencies, _ := splitClassProficiencies("Punti Ferita**\n\n**Dadi Vita:**1d6\n\n**Competenze**\n\n**Armature:** Nessuno", "Mago")
+	if proficiencies != "**Armature:** Nessuno" {
+		t.Errorf("first proficiency = %q", proficiencies)
+	}
+}

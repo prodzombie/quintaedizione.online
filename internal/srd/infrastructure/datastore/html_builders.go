@@ -249,7 +249,7 @@ func splitClassProficiencies(source, className string) (hitPoints, proficiencies
 		hitPoints = strings.TrimSpace(strings.Trim(hitPoints, "*"))
 		hitPoints = strings.NewReplacer(":**", ":** ", " **Punti Ferita al", "\n\n**Punti Ferita al", " **Punti Ferita ai", "\n\n**Punti Ferita ai").Replace(hitPoints)
 	}
-	tail := strings.TrimLeft(source[competencyIndex+len("**Competenze**"):], "* \t\r\n")
+	tail := strings.TrimSpace(source[competencyIndex+len("**Competenze**"):])
 	tableStart := strings.Index(strings.ToLower(tail), "#table")
 	if tableStart >= 0 {
 		candidate := parseClassLevelTable(tail[tableStart+len("#table"):])
