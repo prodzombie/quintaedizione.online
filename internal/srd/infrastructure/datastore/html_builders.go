@@ -235,32 +235,37 @@ var classBonusToken = regexp.MustCompile(`^\+\d+$`)
 var classCountToken = regexp.MustCompile(`^\d+$`)
 
 func splitClassProficiencies(source, className string) (hitPoints, proficiencies string, levelTable []map[string]any) {
-	competencyIndex := strings.Index(strings.ToLower(source), "competenze")
-	if competencyIndex > 0 {
-		hitPoints = strings.TrimSpace(source[:competencyIndex])
-		hitPoints = strings.TrimPrefix(hitPoints, "Punti Ferita**")
-		hitPoints = strings.TrimPrefix(hitPoints, "**Punti Ferita**")
-		hitPoints = strings.TrimSpace(hitPoints)
+	lower := strings.ToLower(source)
+	competencyIndex := strings.Index(lower, "**competenze**")
+	if competencyIndex < 0 {
+		return "", strings.TrimSpace(source), nil
+	}
+	prefix := strings.TrimSpace(source[:competencyIndex])
+	if strings.HasPrefix(strings.ToLower(prefix), "punti ferita**") {
+		hitPoints = strings.TrimPrefix(prefix, "Punti Ferita**")
+		if hitPoints == prefix {
+			hitPoints = prefix[len("Punti Ferita**"):]
+		}
+		hitPoints = strings.TrimSpace(strings.Trim(hitPoints, "*"))
 		hitPoints = strings.NewReplacer(":**", ":** ", " **Punti Ferita al", "\n\n**Punti Ferita al", " **Punti Ferita ai", "\n\n**Punti Ferita ai").Replace(hitPoints)
-		source = source[competencyIndex+len("Competenze"):]
-		source = strings.TrimLeft(source, "* \t\r\n")
 	}
-	tableStart := strings.Index(strings.ToLower(source), "#table")
+	tail := strings.TrimLeft(source[competencyIndex+len("**Competenze**"):], "* \t\r\n")
+	tableStart := strings.Index(strings.ToLower(tail), "#table")
 	if tableStart >= 0 {
-		proficiencies = strings.TrimSpace(source[:tableStart])
-		source = source[tableStart+len("#table"):]
-	} else if heading := classLevelTableStart(source, className); heading >= 0 {
-		proficiencies = strings.TrimSpace(source[:heading])
-		source = source[heading:]
-	} else {
-		proficiencies = strings.TrimSpace(source)
-		return hitPoints, proficiencies, nil
+		candidate := parseClassLevelTable(tail[tableStart+len("#table"):])
+		if len(candidate) > 0 {
+			proficiencies = strings.TrimSpace(tail[:tableStart])
+			return hitPoints, proficiencies, candidate
+		}
 	}
-	if strings.HasPrefix(strings.ToLower(proficiencies), "**") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(proficiencies)), "**competenze") {
-		proficiencies = strings.TrimSpace(proficiencies[len("**Competenze**"):])
+	if heading := classLevelTableStart(tail, className); heading >= 0 {
+		candidate := parseClassLevelTable(tail[heading:])
+		if len(candidate) > 0 {
+			proficiencies = strings.TrimSpace(tail[:heading])
+			return hitPoints, proficiencies, candidate
+		}
 	}
-	levelTable = parseClassLevelTable(source)
-	return hitPoints, proficiencies, levelTable
+	return hitPoints, strings.TrimSpace(tail), nil
 }
 
 func classLevelTableStart(source, className string) int {

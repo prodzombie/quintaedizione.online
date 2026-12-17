@@ -140,6 +140,34 @@ Tradizione Arcana
 	}
 }
 
+func TestClassProficienciesFallbackPreservesUnrecognizedTablesAndText(t *testing.T) {
+	malformed := `Punti ferita**
+
+**Dadi Vita:** 1d10 **Punti ferita al 1° livello:** 10
+
+**Competenze**
+
+**Armature:** tutte
+
+#table
+Paladino
+Livello Bonus privilegio
+1° +2 Giuramento sacro`
+	hitPoints, proficiencies, table := splitClassProficiencies(malformed, "Paladino")
+	if strings.HasPrefix(strings.ToLower(hitPoints), "**punti ferita") || strings.HasSuffix(hitPoints, "**") || !strings.Contains(hitPoints, "Dadi Vita") {
+		t.Fatalf("hit point heading or text was not cleaned: %q", hitPoints)
+	}
+	if !strings.Contains(proficiencies, "#table") || !strings.Contains(proficiencies, "Giuramento sacro") || len(table) != 0 {
+		t.Fatalf("unrecognized progression data was not preserved: proficiencies=%q table=%#v", proficiencies, table)
+	}
+
+	ordinaryText := `Il personaggio sviluppa competenze diverse nel corso della sua storia.`
+	hitPoints, proficiencies, table = splitClassProficiencies(ordinaryText, "Paladino")
+	if hitPoints != "" || proficiencies != ordinaryText || len(table) != 0 {
+		t.Fatalf("ordinary prose was split as a section: hp=%q proficiencies=%q table=%#v", hitPoints, proficiencies, table)
+	}
+}
+
 func TestLoadAll_TagsDocumentsWithSource(t *testing.T) {
 	loader := NewLoader(newTestFS(), parsers.NewMarkdownRenderer(nil))
 	data, _, err := loader.LoadAll()
