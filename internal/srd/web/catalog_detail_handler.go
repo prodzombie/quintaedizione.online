@@ -101,6 +101,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 			displayFields = withoutClassProgressionFields(detail.Fields)
 		}
 	}
+	if detail.ResourceType == "races" || detail.ResourceType == "species" {
+		data.AncestrySummary, displayFields = catalogAncestrySummary(detail.ResourceType, displayFields, edition)
+	}
 	if detail.ResourceType == "subclasses" {
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
 		if data.SubclassProgression != nil {
@@ -123,6 +126,65 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
+}
+
+func catalogAncestrySummary(kind string, fields map[string]any, edition string) ([]models.CatalogDetailField, map[string]any) {
+	remaining := make(map[string]any, len(fields))
+	for key, value := range fields {
+		remaining[key] = value
+	}
+	characteristics, _ := remaining["characteristics"].(map[string]any)
+	var size, sizeDescription any
+	if kind == "races" {
+		size = characteristics["size"]
+		sizeDescription = characteristics["sizeDescription"]
+		if characteristics != nil {
+			copy := make(map[string]any, len(characteristics))
+			for key, value := range characteristics {
+				if key != "size" && key != "sizeDescription" {
+					copy[key] = value
+				}
+			}
+			if len(copy) == 0 {
+				delete(remaining, "characteristics")
+			} else {
+				remaining["characteristics"] = copy
+			}
+		}
+	} else {
+		size = remaining["size"]
+		delete(remaining, "size")
+	}
+	speed, traits := remaining["speed"], remaining["traits"]
+	delete(remaining, "speed")
+	delete(remaining, "traits")
+	page := catalogPage{edition: edition, kind: kind}
+	var summary []models.CatalogDetailField
+	if size != nil {
+		field := page.value("", size)
+		if text, ok := size.(string); ok && (text == "Medium" || text == "Small" || text == "Large") {
+			field.Value = map[string]string{"Medium": "Media", "Small": "Piccola", "Large": "Grande"}[text]
+		}
+		if description, ok := sizeDescription.(string); ok && description != "" {
+			if field.Value != "" {
+				field.Value += ". "
+			}
+			field.Value += description
+		}
+		field.Label = "Taglia"
+		summary = append(summary, field)
+	}
+	if speed != nil {
+		field := page.value("", speed)
+		field.Label = "Velocità"
+		summary = append(summary, field)
+	}
+	if traits != nil {
+		field := page.value("", traits)
+		field.Label = "Tratti"
+		summary = append(summary, field)
+	}
+	return summary, remaining
 }
 
 func catalogItemSummary(fields map[string]any) *models.CatalogItemSummary {

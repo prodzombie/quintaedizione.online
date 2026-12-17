@@ -12,6 +12,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 		<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
 			<p class="catalog-edition">{ data.ResourceLabel } · { data.Edition }</p>
 			<h1 id="item-title" class="item-title">{ data.Name }</h1>
+			@catalogFields(data.AncestrySummary)
 			if data.ItemSummary != nil {
 				<section class="catalog-item-summary" aria-label="Descrizione e costo">
 					@templ.Raw(data.ItemSummary.DescriptionHTML)

@@ -712,23 +712,46 @@ func TestR20BackgroundAndFeatLeadWithEligibilityAndBenefits(t *testing.T) {
 	}
 }
 
-func TestR21AncestryPagesUseOnlyTheirEditionData(t *testing.T) {
+func TestR21AncestryPagesLeadWithSizeSpeedAndTraits(t *testing.T) {
 	readers := map[string]CatalogDetailReader{
-		"5e":   catalogDetailStub{detail: catalog.Detail{ResourceType: "races", Slug: "dwarf", Name: "Nano", Complete: true, Fields: map[string]any{"size": "Media 2014", "speed": map[string]any{"walk": "7,5 m"}, "traits": []any{"Resilienza nanica"}}}},
-		"5.5e": catalogDetailStub{detail: catalog.Detail{ResourceType: "species", Slug: "dragonborn", Name: "Dragonide", Complete: true, Fields: map[string]any{"size": "Media 2024", "speed": map[string]any{"walk": "9 m"}, "traits": []any{"Resistenza draconica"}}}},
+		"5e": catalogDetailStub{detail: catalog.Detail{ResourceType: "races", Slug: "dwarf", Name: "Nano", Complete: true, Fields: map[string]any{
+			"abilityBonuses":  map[string]any{"granted": []any{map[string]any{"abilityScore": map[string]any{"name": "COS", "slug": "con"}, "bonus": 2}}},
+			"characteristics": map[string]any{"age": "Vivono in media 350 anni.", "alignment": "La maggior parte dei nani è legale.", "size": "Medium", "sizeDescription": "Un nano è alto da 1,2 a 1,5 metri.", "sizeType": "Medium"},
+			"languages":       map[string]any{"description": "Parla Comune e Nanico."}, "speed": 25,
+			"subraces": []any{map[string]any{"name": "Nano delle colline", "slug": "hill-dwarf"}},
+			"traits":   []any{map[string]any{"name": "Scurovisione", "slug": "darkvision"}, map[string]any{"name": "Resilienza nanica", "slug": "dwarven-resilience"}},
+		}}},
+		"5.5e": catalogDetailStub{detail: catalog.Detail{ResourceType: "species", Slug: "dragonborn", Name: "Dragonide", Complete: true, Fields: map[string]any{
+			"size": map[string]any{"fixed": "Media"}, "speed": 30,
+			"subspecies": []any{map[string]any{"name": "Antenato draconico: Nero", "slug": "draconic-ancestor-black"}},
+			"traits":     []any{map[string]any{"name": "Discendenza draconica", "slug": "draconic-ancestry"}, map[string]any{"name": "Scurovisione (18 metri)", "slug": "darkvision"}},
+		}}},
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(readers, "5.5e"))
-	for _, tc := range []struct{ kind, edition, slug, has, lacks string }{
-		{"races", "5e", "dwarf", "Resilienza nanica", "Resistenza draconica"},
-		{"species", "5.5e", "dragonborn", "Resistenza draconica", "Resilienza nanica"},
+	for _, tc := range []struct {
+		kind, edition, slug string
+		order, unique       []string
+	}{
+		{"races", "5e", "dwarf", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Caratteristiche</dt>", "<dt>Età</dt>"}, []string{"Resilienza nanica"}},
+		{"species", "5.5e", "dragonborn", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Sottospecie</dt>"}, []string{"Discendenza draconica"}},
 	} {
 		t.Run(tc.edition, func(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/"+tc.edition+"/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			if !strings.Contains(article, tc.has) || strings.Contains(article, tc.lacks) {
-				t.Fatalf("edition %s borrowed ancestry traits: %s", tc.edition, article)
+			last := -1
+			for _, part := range tc.order {
+				index := strings.Index(article, part)
+				if index <= last {
+					t.Fatalf("%s ancestry field %q is missing or out of reading order", tc.edition, part)
+				}
+				last = index
+			}
+			for _, fact := range tc.unique {
+				if strings.Count(article, fact) != 1 {
+					t.Errorf("ancestry fact %q should appear once", fact)
+				}
 			}
 		})
 	}
