@@ -443,7 +443,9 @@ class Dashboard(unittest.TestCase):
     def test_I01_focus_search_with_slash(self):
         self.lookup()
         self.query.fill("prono")
-        self.page.get_by_role("link", name="Giocare").focus()
+        drawer = self.drawer().locator("summary")
+        drawer.focus()
+        expect(drawer).to_be_focused()
         self.page.keyboard.press("/")
         expect(self.query).to_be_focused()
         self.page.keyboard.type("danno/")
