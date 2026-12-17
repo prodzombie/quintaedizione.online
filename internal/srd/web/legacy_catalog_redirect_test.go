@@ -75,7 +75,6 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 		{"specie", "5e", "races"},
 		{"specie", "5.5e", "species"},
 		{"equipaggiamenti", "5e", "equipment"},
-		{"servizi", "5e", "equipment"},
 		{"regole", "5e", "rules"},
 		{"glossario", "5.5e", "conditions"},
 	} {
@@ -99,6 +98,23 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 				t.Fatalf("GET %s returned %d %q, want %s", path, response.Code, response.Header().Get("Location"), want)
 			}
 		})
+	}
+}
+
+func TestLegacyServicesKeepTheirExistingReader(t *testing.T) {
+	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{
+		"Nome storico": {{ResourceType: "equipment", Slug: "new", Name: "Nome storico"}},
+	}}
+	reader := legacyCatalogDetailReader{"new": {ResourceType: "equipment", Slug: "new", Name: "Nome storico", Complete: true}}
+	lookup := func(context.Context, string, string, string) (string, error) { return "Nome storico", nil }
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("services legacy reader")) })
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5e": searcher}, map[string]CatalogDetailReader{"5e": reader}, lookup, fallback))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/srd/servizi/5e/old", nil))
+	if response.Code != http.StatusOK || response.Header().Get("Location") != "" || response.Body.String() != "services legacy reader" {
+		t.Fatalf("services detail returned %d, Location %q, body %q; want its existing reader", response.Code, response.Header().Get("Location"), response.Body.String())
 	}
 }
 

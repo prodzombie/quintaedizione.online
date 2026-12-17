@@ -23,7 +23,6 @@ var legacyCatalogTypes = map[collections.CollectionName]string{
 	collections.Talenti:         "feats",
 	collections.Specie:          "species",
 	collections.Equipaggiamenti: "equipment",
-	collections.Servizi:         "equipment",
 	collections.Regole:          "rules",
 	collections.Glossario:       "conditions",
 }
