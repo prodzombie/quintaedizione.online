@@ -643,6 +643,42 @@ func TestR24MagicItemEffectAndAttunementPrecedeRarity(t *testing.T) {
 	}
 }
 
+func TestR28NestedEquipmentDetailsUseReadableItalianLabels(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "equipment", Slug: "lance", Name: "Lancia", Complete: true,
+		Fields: map[string]any{"weapon": map[string]any{
+			"damage": map[string]any{
+				"damageDice": "1d8",
+				"damageType": map[string]any{"slug": "piercing", "name": "Perforante"},
+			},
+			"range":      map[string]any{"normal": 6, "long": 18},
+			"properties": []any{map[string]any{"slug": "thrown", "name": "Da lancio"}},
+		}}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/equipment/5e/lance", nil))
+	body := response.Body.String()
+	articleStart := strings.Index(body, "<article")
+	if articleStart < 0 {
+		t.Fatalf("equipment article missing: %s", body)
+	}
+	fieldsStart := strings.Index(body[articleStart:], `<dl class="catalog-detail-fields">`)
+	if fieldsStart < 0 {
+		t.Fatalf("equipment details missing: %s", body[articleStart:])
+	}
+	article, _, _ := strings.Cut(body[articleStart+fieldsStart:], `<div class="catalog-detail-copy-actions">`)
+	for _, expected := range []string{"Arma", "Danni", "Dadi di danno", "1d8", "Tipo di danno", "Perforante", "Gittata", "Normale", "6", "Lunga", "18", "Proprietà", "Da lancio"} {
+		if !strings.Contains(article, expected) {
+			t.Errorf("equipment detail missing translated label or value %q: %s", expected, article)
+		}
+	}
+	for _, technical := range []string{"weapon", "damageDice", "damageType", "properties", "map[", "{"} {
+		if strings.Contains(article, technical) {
+			t.Errorf("technical key or object syntax %q leaked into reader: %s", technical, article)
+		}
+	}
+}
+
 func TestCatalogDetailRouteRendersTypedMonsterAndNaturalJSONExport(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{
 		ResourceType: "monsters", Slug: "ghoul", Name: "Ghoul", Complete: true,
