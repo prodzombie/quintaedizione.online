@@ -275,16 +275,16 @@ func TestR25EmbeddedRulesPreserveNestedItalianTextAndLinks(t *testing.T) {
 func TestR26EmbeddedServiceLeadsWithItsDailyPrice(t *testing.T) {
 	handler := newTestCollectionHandler(map[string][]map[string]any{
 		"servizi": {{
-			"_id": "agiato-2-mo-al-giorno", "_source_short": "5e", "_source": "srd-5e",
+			"_id": "agiato-2-mo-al-giorno", "_source_short": "5.5e", "_source": "srd-5.5e",
 			"title":       "Agiato (2 mo al giorno)",
 			"content":     `<p>Il personaggio spende una modesta quantità di denaro per le proprie necessità, concedendosi qualche lusso.</p>`,
 			"raw_content": "Agiato (2 mo al giorno)",
 		}},
 	})
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/srd/servizi/5e/agiato-2-mo-al-giorno", nil)
+	req := httptest.NewRequest(http.MethodGet, "/srd/servizi/5.5e/agiato-2-mo-al-giorno", nil)
 	req.SetPathValue("collection", "servizi")
-	req.SetPathValue("source", "5e")
+	req.SetPathValue("source", "5.5e")
 	req.SetPathValue("slug", "agiato-2-mo-al-giorno")
 	handler.handleItemDetail(w, req)
 	if w.Code != http.StatusOK {
