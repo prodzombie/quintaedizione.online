@@ -1725,6 +1725,34 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         self.assertEqual(self.page.evaluate("scrollY"), 0)
 
+    def test_C16_follow_the_active_card_when_its_height_changes_columns(self):
+        pending = []
+        self.page.route("**/dashboard/entry?*", lambda r: pending.append(r))
+        *_, last = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce")
+        deck = self.page.locator(".desk-cards")
+        before = last.bounding_box()
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
+        toggle = last.locator(".desk-expand")
+        with self.page.expect_request("**/dashboard/entry?*"):
+            toggle.press("Enter")
+        expect(toggle).to_be_disabled()
+        expect(toggle).to_be_focused()
+        self.page.keyboard.press("Enter")
+        pending[0].fulfill(content_type="text/html", body=self.entry_html())
+        expect(toggle).to_have_text("Riduci")
+        self.assertEqual(len(pending), 1)
+        expect(last).to_be_in_viewport(ratio=0.99)
+        self.assertGreater(deck.evaluate("el => el.scrollLeft"), 0)
+        expect(toggle).to_be_focused()
+        toggle.press("Enter")
+        expect(last).to_be_in_viewport(ratio=0.99)
+        self.assertEqual(last.bounding_box(), before)
+        expect(toggle).to_be_focused()
+        expect(self.page.locator(".desk-card h2")).to_have_text(
+            ["Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce"]
+        )
+        self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

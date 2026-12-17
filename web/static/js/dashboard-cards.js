@@ -149,7 +149,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const { item, passage, toggle, reading } = state;
         const params = new URLSearchParams({ ref: item.href });
         if (passage?.at) params.set('at', passage.at);
-        toggle.disabled = true;
+        toggle.setAttribute('aria-disabled', 'true');
         toggle.textContent = 'Caricamento…';
         reading.querySelector('[role="alert"]')?.remove();
         try {
@@ -168,7 +168,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             error.textContent = 'Voce completa non disponibile';
             reading.append(error);
             toggle.textContent = 'Riprova';
-            toggle.disabled = false;
+            toggle.removeAttribute('aria-disabled');
             return;
         }
         const entry = document.createElement('div');
@@ -180,9 +180,10 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const target = entry.querySelector('[data-passage]');
         if (state.offset !== undefined) reading.scrollTop = state.offset;
         else if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;
-        toggle.disabled = false;
+        toggle.removeAttribute('aria-disabled');
         toggle.textContent = 'Riduci';
         toggle.setAttribute('aria-expanded', 'true');
+        if (state.card.matches(':focus-within')) reveal(state.card);
     }
 
     const narrow = matchMedia('(max-width: 1150px)');
@@ -275,6 +276,8 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         if (!item.kind) refresh(state);
         toggle.setAttribute('aria-expanded', 'false');
         toggle.addEventListener('click', () => {
+            if (toggle.getAttribute('aria-disabled') === 'true') return;
+            toggle.focus({ preventScroll: true });
             if (toggle.getAttribute('aria-expanded') === 'false') {
                 expand(state);
                 return;
@@ -284,6 +287,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             reading.scrollTop = 0;
             toggle.textContent = 'Espandi';
             toggle.setAttribute('aria-expanded', 'false');
+            reveal(card);
         });
         card.querySelector('.desk-stash').addEventListener('click', () => stash(state));
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
