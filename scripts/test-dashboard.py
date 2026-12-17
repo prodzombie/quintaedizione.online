@@ -515,7 +515,18 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(len(requests), 1)
         requests[0].fulfill(json={"before": "Una creatura prona può strisciare.", "at": "p1"})
         expect(preview).to_contain_text("Una creatura prona può strisciare.")
-        expect(preview.get_by_role("link", name="Apri pagina")).to_have_attribute("href", "/catalog/conditions/5.5e/prone")
+        title = preview.get_by_role("heading").get_by_role("link", name="Prono", exact=True)
+        path = "/catalog/conditions/5.5e/prone"
+        expect(title).to_have_attribute("href", path)
+        expect(preview.get_by_text("Apri pagina")).to_have_count(0)
+        expect(title).to_have_css("color", preview.get_by_role("heading").evaluate("el => getComputedStyle(el).color"))
+        title.hover()
+        expect(title).to_have_css("color", preview.locator("small").evaluate("el => getComputedStyle(el).color"))
+        expect(title).to_have_css("text-decoration-line", "underline")
+        expect(title).to_have_css("cursor", "pointer")
+        self.page.route(self.base + path, lambda r: r.fulfill(body="Prono"))
+        title.click()
+        expect(self.page).to_have_url(self.base + path)
 
     def test_I07_preview_the_matched_line(self):
         ref = "/srd/glossario/5.5e/concentrazione"
@@ -589,9 +600,7 @@ class Dashboard(unittest.TestCase):
         parent = self.page.get_by_role("region", name="Anteprima di Prono")
         term = parent.get_by_role("link", name="Concentrazione")
         expect(term).to_be_attached()
-        self.page.keyboard.press("Tab")
-        self.page.keyboard.press("Tab")
-        self.page.keyboard.press("Tab")
+        parent.get_by_role("link", name="Prono", exact=True).press("Tab")
         expect(term).to_be_focused()
         child = self.page.get_by_role("region", name="Anteprima di Concentrazione")
         expect(child).to_contain_text("Mantieni l’effetto.")
@@ -1397,10 +1406,20 @@ class Dashboard(unittest.TestCase):
 
     def test_X08_keyboard_preview_returns_to_results_when_tabbing_out(self):
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        self.page.get_by_role("radio", name="Scuro").press("Space")
         self.query.fill("pr")
         self.query.press("ArrowDown")
         preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        preview.get_by_role("link", name="Apri pagina").press("Tab")
+        preview.get_by_role("button", name="Fissa", exact=True).press("Shift+Tab")
+        expect(preview).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_be_focused()
+        self.query.press("ArrowDown")
+        preview.get_by_role("button", name="Chiudi anteprima").press("Tab")
+        title = preview.get_by_role("link", name="Prono", exact=True)
+        expect(title).to_be_focused()
+        expect(title).to_have_css("color", preview.locator("small").evaluate("el => getComputedStyle(el).color"))
+        expect(title).to_have_css("text-decoration-line", "underline")
+        self.page.keyboard.press("Tab")
         expect(preview).to_have_count(0)
         expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
 

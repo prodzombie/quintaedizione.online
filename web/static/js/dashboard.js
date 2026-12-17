@@ -51,13 +51,18 @@
         if (event.key === 'Escape') {
             event.preventDefault();
             closePreview();
-        } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.trigger) {
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        // Related links can arrive after the preview has opened.
+        const controls = inspection.panel.querySelectorAll('button, a[href]');
+        if (!event.shiftKey && event.target === inspection.trigger) {
             event.preventDefault();
-            inspection.panel.querySelector('button').focus();
-        } else if (event.key === 'Tab' && event.shiftKey && event.target === inspection.panel.querySelector('button')) {
+            controls[0].focus();
+        } else if (event.shiftKey && event.target === controls[0]) {
             event.preventDefault();
             closePreview();
-        } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.panel.lastElementChild) {
+        } else if (!event.shiftKey && event.target === controls[controls.length - 1]) {
             // Resume the normal tab sequence just after the source reference.
             closePreview();
         }
@@ -164,14 +169,14 @@
         const caption = document.createElement('small');
         caption.textContent = 'Anteprima';
         const title = document.createElement('h2');
-        title.textContent = item.name;
+        const open = document.createElement('a');
+        open.textContent = item.name;
+        open.href = item.href;
+        title.append(open);
         const facts = document.createElement('div');
         facts.textContent = item.facts || item.kind;
         const body = document.createElement('div');
         body.className = 'desk-preview-text';
-        const open = document.createElement('a');
-        open.textContent = 'Apri pagina';
-        open.href = item.href;
         const close = document.createElement('button');
         close.type = 'button';
         close.textContent = '×';
@@ -182,7 +187,7 @@
         save.setAttribute('aria-keyshortcuts', 'Shift+Enter');
         save.addEventListener('click', () => pin(item, hit.edition || edition.value, layer.passage));
         head.append(caption, save, close);
-        panel.append(head, title, facts, body, open);
+        panel.append(head, title, facts, body);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);
