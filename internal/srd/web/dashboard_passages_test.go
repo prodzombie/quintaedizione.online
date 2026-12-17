@@ -169,7 +169,7 @@ func TestP07ActionHeadingReturnsItsFullBonusAction(t *testing.T) {
 		t.Fatalf("action heading matches = %#v", payload.Items)
 	}
 	item := payload.Items[0]
-	if item.Href != "/catalog/monsters/5.5e/goblin-guerriero" || item.Heading != "Azione bonus" || item.Match != "Fuga agile" || item.After != "Il goblin effettua l'azione di Disimpegno o Nascondersi." {
+	if item.Href != "/catalog/monsters/5.5e/goblin-guerriero" || item.Heading != "Azione bonus" || item.Match != "Fuga agile" || item.After != "\nIl goblin effettua l'azione di Disimpegno o Nascondersi." {
 		t.Fatalf("bonus action preview = %#v", item)
 	}
 }
@@ -311,7 +311,7 @@ func TestP10NamedEmbeddedHeadingCanBeSearchedAsItsOriginalMatch(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q=Copertura", nil))
 	var payload DashboardPassagesResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || len(payload.Items) != 1 || payload.Items[0].Match != "Copertura" || payload.Items[0].After != "I gradi di copertura non sono cumulativi." {
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || len(payload.Items) != 1 || payload.Items[0].Match != "Copertura" || payload.Items[0].After != "\nI gradi di copertura non sono cumulativi." {
 		t.Fatalf("embedded heading result=%s err=%v", response.Body, err)
 	}
 }

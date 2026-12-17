@@ -102,11 +102,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				if start >= len(section.heading) || end > len(section.heading) || end <= start {
 					continue
 				}
-				headingAfter := section.heading[end:]
-				if headingAfter != "" && section.text != "" {
-					headingAfter += "\n"
-				}
-				headingAfter += section.text[:previewEnd(section.text, 180)]
+				headingAfter := passageHeadingAfter(section, end)
 				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end)}
 				if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 					break
@@ -162,6 +158,18 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		response.Items = matches[:dashboardPassagePageSize]
 	}
 	return response, nil
+}
+
+func passageHeadingAfter(section passageSection, end int) string {
+	if end < 0 || end > len(section.heading) {
+		return ""
+	}
+	suffix := section.heading[end:]
+	body := section.text[:previewEnd(section.text, 180)]
+	if body == "" {
+		return suffix
+	}
+	return suffix + "\n" + body
 }
 
 func syntheticPassageHeading(foldedHeading string) bool {

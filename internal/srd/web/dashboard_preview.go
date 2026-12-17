@@ -138,11 +138,7 @@ func restorePassage(preview *DashboardPreview, sections []passageSection, href, 
 		preview.Heading = passageTimingHeading(section.id, section.heading)
 		preview.Before = section.heading[:locator.Start]
 		preview.Match = section.heading[locator.Start:locator.End]
-		preview.After = section.heading[locator.End:]
-		if preview.After != "" && section.text != "" {
-			preview.After += "\n"
-		}
-		preview.After += section.text[:previewEnd(section.text, 180)]
+		preview.After = passageHeadingAfter(*section, locator.End)
 		return true
 	}
 	if locator.Start < 0 || locator.End <= locator.Start || locator.End > len(section.text) || !utf8.RuneStart(section.text[locator.Start]) || locator.End < len(section.text) && !utf8.RuneStart(section.text[locator.End]) {
