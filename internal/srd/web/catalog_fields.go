@@ -2,7 +2,6 @@ package web
 
 import (
 	"fmt"
-	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -307,10 +306,7 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 			label := map[string]string{"melee": "in mischia", "ranged": "a distanza", "special": "speciale", "ability": "capacità", "magic": "magia"}[attack]
 			if label != "" {
 				field.Value = fmt.Sprint(v["count"]) + " × " + name + " (" + label + ")"
-				extra := maps.Clone(v)
-				for _, key := range []string{"actionName", "count", "type", "optionType"} {
-					delete(extra, key)
-				}
+				extra := withoutFields(v, "actionName", "count", "type", "optionType")
 				field.Fields = d.fields(extra, false)
 				return field
 			}

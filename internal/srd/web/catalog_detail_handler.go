@@ -82,19 +82,21 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
 		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
 		if data.ItemSummary != nil {
-			displayFields = withoutField(detail.Fields, "cost")
-			if detail.ResourceType == "poisons" && detail.Fields["costUnit"] != nil {
-				displayFields = withoutField(displayFields, "costUnit")
+			displayFields = withoutFields(detail.Fields, "cost")
+			if detail.ResourceType == "poisons" {
+				delete(displayFields, "costUnit")
 			}
 		}
 	}
 	if detail.ResourceType == "monsters" {
 		data.MonsterCombat = catalogMonsterCombat(detail.Fields, edition)
 		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
+		displayFields = withoutFields(detail.Fields, "actions", "bonusActions", "reactions", "proficiencies")
 		if data.MonsterCombat != nil {
-			displayFields = withoutMonsterCombatFields(detail.Fields)
+			for _, key := range []string{"armorClass", "hitPoints", "hitDice", "speed", "challengeRating"} {
+				delete(displayFields, key)
+			}
 		}
-		displayFields = withoutMonsterTurnFields(displayFields)
 	}
 	if detail.ResourceType == "classes" {
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
@@ -102,7 +104,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 			if hitDie := detail.Fields["hitDie"]; hitDie != nil {
 				data.ClassHitDie = "d" + fmt.Sprint(hitDie)
 			}
-			displayFields = withoutClassProgressionFields(detail.Fields)
+			displayFields = withoutFields(detail.Fields, "hitDie")
+			progression, _ := detail.Fields["progression"].(map[string]any)
+			displayFields["progression"] = withoutFields(progression, "events", "features")
 		}
 	}
 	if detail.ResourceType == "races" || detail.ResourceType == "species" {
@@ -111,17 +115,17 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	if detail.ResourceType == "subclasses" {
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
 		if data.SubclassProgression != nil {
-			displayFields = withoutSubclassProgressionFields(detail.Fields)
+			displayFields = withoutFields(detail.Fields, "class", "features", "progression")
 		}
 	}
 	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
-		displayFields = withoutRawSpellArea(displayFields)
 		data.SpellCasting, displayFields = page.spellCasting(displayFields)
 		if data.SpellResolution != nil {
-			displayFields = withoutSpellResolutionFields(displayFields)
+			effects, _ := displayFields["effects"].(map[string]any)
+			displayFields["effects"] = withoutFields(effects, "savingThrow", "damage")
 		}
 	}
 	data.Fields = page.fields(displayFields, true)
@@ -135,35 +139,19 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 }
 
 func catalogAncestrySummary(kind string, fields map[string]any, edition string) ([]models.CatalogDetailField, map[string]any) {
-	remaining := make(map[string]any, len(fields))
-	for key, value := range fields {
-		remaining[key] = value
-	}
-	characteristics, _ := remaining["characteristics"].(map[string]any)
+	remaining := withoutFields(fields, "speed", "traits")
 	var size, sizeDescription any
 	if kind == "races" {
+		characteristics, _ := fields["characteristics"].(map[string]any)
 		size = characteristics["size"]
 		sizeDescription = characteristics["sizeDescription"]
 		if characteristics != nil {
-			copy := make(map[string]any, len(characteristics))
-			for key, value := range characteristics {
-				if key != "size" && key != "sizeDescription" {
-					copy[key] = value
-				}
-			}
-			if len(copy) == 0 {
-				delete(remaining, "characteristics")
-			} else {
-				remaining["characteristics"] = copy
-			}
+			remaining["characteristics"] = withoutFields(characteristics, "size", "sizeDescription")
 		}
 	} else {
 		size = remaining["size"]
 		delete(remaining, "size")
 	}
-	speed, traits := remaining["speed"], remaining["traits"]
-	delete(remaining, "speed")
-	delete(remaining, "traits")
 	page := catalogPage{edition: edition, kind: kind}
 	var summary []models.CatalogDetailField
 	if size != nil {
@@ -180,12 +168,12 @@ func catalogAncestrySummary(kind string, fields map[string]any, edition string) 
 		field.Label = "Taglia"
 		summary = append(summary, field)
 	}
-	if speed != nil {
+	if speed := fields["speed"]; speed != nil {
 		field := page.value("", speed)
 		field.Label = "Velocità"
 		summary = append(summary, field)
 	}
-	if traits != nil {
+	if traits := fields["traits"]; traits != nil {
 		field := page.value("", traits)
 		field.Label = "Tratti"
 		summary = append(summary, field)
@@ -224,24 +212,12 @@ func catalogItemSummary(fields map[string]any, resourceType string) *models.Cata
 	return &models.CatalogItemSummary{DescriptionHTML: renderCatalogProse(strings.Join(paragraphs, "\n\n")), Cost: costText}
 }
 
-func withoutField(fields map[string]any, excluded string) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		if key != excluded {
-			copy[key] = value
-		}
+func withoutFields(fields map[string]any, keys ...string) map[string]any {
+	remaining := maps.Clone(fields)
+	for _, key := range keys {
+		delete(remaining, key)
 	}
-	return copy
-}
-
-func withoutSubclassProgressionFields(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		if key != "class" && key != "features" && key != "progression" {
-			copy[key] = value
-		}
-	}
-	return copy
+	return remaining
 }
 
 func catalogSubclassProgression(fields map[string]any, edition string) *models.CatalogSubclassProgression {
@@ -316,27 +292,6 @@ func catalogSubclassProgression(fields map[string]any, edition string) *models.C
 		result.Rows = append(result.Rows, models.CatalogClassProgressionRow{Level: level, Features: levels[level]})
 	}
 	return result
-}
-
-func withoutClassProgressionFields(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		if key != "progression" && key != "hitDie" {
-			copy[key] = value
-		}
-	}
-	if progression, ok := fields["progression"].(map[string]any); ok {
-		remaining := make(map[string]any)
-		for key, value := range progression {
-			if key != "events" && key != "features" {
-				remaining[key] = value
-			}
-		}
-		if len(remaining) > 0 {
-			copy["progression"] = remaining
-		}
-	}
-	return copy
 }
 
 func catalogClassProgression(fields map[string]any, edition, classSlug string) *models.CatalogClassProgression {
@@ -492,16 +447,6 @@ func classEventFeatureIDs(value any) []any {
 	return nil
 }
 
-func withoutMonsterTurnFields(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		if key != "actions" && key != "bonusActions" && key != "reactions" && key != "proficiencies" {
-			copy[key] = value
-		}
-	}
-	return copy
-}
-
 func catalogMonsterTurn(fields map[string]any, edition, slug string) *models.CatalogMonsterTurn {
 	turn := &models.CatalogMonsterTurn{}
 	page := catalogPage{edition: edition, kind: "monsters", slug: slug}
@@ -545,12 +490,7 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 		if action, ok := raw.(map[string]any); ok {
 			name, _ := action["name"].(string)
 			description := readableDescriptionParagraphs(action["description"])
-			detail := make(map[string]any, len(action))
-			for key, value := range action {
-				if key != "name" && key != "description" {
-					detail[key] = value
-				}
-			}
+			detail := withoutFields(action, "name", "description")
 			projectedFields := page.fields(detail, false)
 			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
 				source := strings.Join(description, "\n\n")
@@ -559,16 +499,6 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 		}
 	}
 	return actions
-}
-
-func withoutMonsterCombatFields(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		if key != "armorClass" && key != "hitPoints" && key != "hitDice" && key != "speed" && key != "challengeRating" {
-			copy[key] = value
-		}
-	}
-	return copy
 }
 
 func catalogMonsterCombat(fields map[string]any, edition string) *models.CatalogMonsterCombat {
@@ -692,48 +622,6 @@ func formatChallengeRating(value any) string {
 	return fmt.Sprint(value)
 }
 
-func withoutSpellResolutionFields(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		copy[key] = value
-	}
-	effects, ok := copy["effects"].(map[string]any)
-	if !ok {
-		return copy
-	}
-	effectsCopy := make(map[string]any, len(effects))
-	for key, value := range effects {
-		if key != "savingThrow" && key != "damage" {
-			effectsCopy[key] = value
-		}
-	}
-	if len(effectsCopy) == 0 {
-		delete(copy, "effects")
-	} else {
-		copy["effects"] = effectsCopy
-	}
-	return copy
-}
-
-func withoutRawSpellArea(fields map[string]any) map[string]any {
-	copy := make(map[string]any, len(fields))
-	for key, value := range fields {
-		copy[key] = value
-	}
-	targeting, ok := copy["targeting"].(map[string]any)
-	if !ok {
-		return copy
-	}
-	targetingCopy := make(map[string]any, len(targeting))
-	for key, value := range targeting {
-		if key != "areaOfEffect" {
-			targetingCopy[key] = value
-		}
-	}
-	copy["targeting"] = targetingCopy
-	return copy
-}
-
 // Move the displayed casting facts out of the generic groups. Work on
 // copies to keep the original nested fields intact for both exports.
 func (d catalogPage) spellCasting(fields map[string]any) ([]models.CatalogDetailField, map[string]any) {
@@ -761,7 +649,9 @@ func (d catalogPage) spellCasting(fields map[string]any) ([]models.CatalogDetail
 	}
 	take(remaining, "level", "level")
 	take(remaining, "school", "school")
-	take(group(remaining, "targeting"), "range", "range")
+	targeting := group(remaining, "targeting")
+	delete(targeting, "areaOfEffect")
+	take(targeting, "range", "range")
 	casting := group(remaining, "casting")
 	take(casting, "time", "time")
 	components := group(casting, "components")
