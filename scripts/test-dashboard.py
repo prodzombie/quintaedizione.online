@@ -882,6 +882,36 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_have_count(1)
         expect(self.query).to_have_value("p")
 
+    def dragons(self):
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": []}))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Mostro", "facts": "CA 19"}))
+        self.lookup(*({"name": "Drago " + color, "kind": "Mostro", "facts": "CA 19",
+                       "href": "/catalog/monsters/5.5e/dragon-" + color}
+                      for color in ("rosso", "verde", "bianco")))
+        self.query.fill("drago")
+
+    def move_by_key(self, source, name, *keys):
+        source.get_by_role("button", name="Sposta " + name, exact=True).press("Space")
+        for key in (*keys, "Enter"):
+            self.page.keyboard.press(key)
+
+    def test_D02_an_empty_first_column_survives_reload(self):
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        card = self.page.get_by_role("article", name="Drago rosso")
+        expect(card).to_be_focused()
+        before = card.bounding_box()
+        self.assertGreater(before["x"], 800)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.assertAlmostEqual(card.bounding_box()["x"], before["x"], delta=1)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.move_by_key(self.results, "Drago rosso", "ArrowLeft")
+        expect(card).to_have_count(1)
+        self.assertLess(card.bounding_box()["x"], 400)
+        expect(self.results.get_by_role("button", name="Colonna 1")).to_be_visible()
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
@@ -1214,7 +1244,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(set(saved), {"desk.edition", "desk.workspace"})
         self.assertEqual(saved["desk.edition"], "5.5e")
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('desk.workspace'))"), {
-            "version": 1, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
+            "version": 2, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
                                     "title": "Goblin guerriero", "at": "bonus/1"}], "drawer": []})
 
     def test_W11_storage_blocked_does_not_prevent_pinning(self):

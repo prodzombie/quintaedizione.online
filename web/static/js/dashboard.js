@@ -36,6 +36,7 @@
     });
 
     const references = new WeakMap();
+    dashboardDrag(desk, cards, references, dismiss);
     let inspection;
     let leaveTimer;
     let returningFocus = false;
@@ -318,7 +319,10 @@
         location.dataset.ref = item.href;
         location.addEventListener('click', () => cards.locate(item.href));
         updateLocation(location);
-        row.append(link, save, preview, location);
+        const grip = dashboardGrip(item.name);
+        hit.edition = edition.value;
+        references.set(grip, hit);
+        row.append(link, save, preview, location, grip);
         return row;
     }
 

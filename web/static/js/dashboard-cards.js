@@ -22,11 +22,13 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     function persist() {
         if (restoring) return;
         onChange();
+        const save = card => savedReference(pins.get(card.dataset.ref));
         const workspace = {
-            version: 1,
-            row: Array.from(row.children, node => savedReference(pins.get(node.dataset.ref))),
+            version: 2,
             drawer: Array.from(storage.values(), savedReference),
         };
+        if (manual()) workspace.columns = Array.from(row.children, col => Array.from(col.children, save));
+        else workspace.row = Array.from(row.children, save);
         try {
             localStorage.setItem(workspaceKey, JSON.stringify(workspace));
         } catch { storageWarning(); }
@@ -40,7 +42,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
             storageWarning();
             return;
         }
-        if (saved?.version !== 1 || !Array.isArray(saved.row) || !Array.isArray(saved.drawer)) return;
+        if (![1, 2].includes(saved?.version) || !Array.isArray(saved.drawer)) return;
+        const columns = saved.version === 2 && saved.columns;
+        if (columns ? !Array.isArray(columns) || !columns.every(Array.isArray) : !Array.isArray(saved.row)) return;
         restoring = true;
         function read(record) {
             const { href, title, edition, at } = record || {};
@@ -49,9 +53,11 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
                 href.split('/')[3] !== edition || pins.has(href) || storage.has(href)) return;
             return { item: { href, name: title }, edition, passage: typeof at === 'string' && at ? { at } : undefined };
         }
-        for (const record of saved.row) {
-            const pinData = read(record);
-            if (pinData) pin(pinData.item, pinData.edition, pinData.passage);
+        for (const [column, records] of (columns || [saved.row]).entries()) {
+            for (const record of records) {
+                const data = read(record);
+                if (data) pin(data.item, data.edition, data.passage, columns ? { column } : undefined);
+            }
         }
         for (const record of saved.drawer) {
             const pinData = read(record);
@@ -192,31 +198,40 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     const [previous, next] = switcher.querySelectorAll('button');
     let current;
 
+    function cards() {
+        return Array.from(row.querySelectorAll('.desk-card'));
+    }
+
     function select(card) {
         current = card;
-        switcher.hidden = !narrow.matches || row.childElementCount < 2;
+        switcher.hidden = !narrow.matches || pins.size < 2;
         if (switcher.hidden) return;
-        previous.disabled = !card.previousElementSibling;
-        next.disabled = !card.nextElementSibling;
-        const index = Array.prototype.indexOf.call(row.children, card);
-        switcher.querySelector('span').textContent = (index + 1) + ' / ' + row.childElementCount;
+        const index = cards().indexOf(card);
+        previous.disabled = index === 0;
+        next.disabled = index === pins.size - 1;
+        switcher.querySelector('span').textContent = (index + 1) + ' / ' + pins.size;
     }
 
     function reveal(card) {
         if (narrow.matches) {
-            row.scrollLeft = card.offsetLeft - row.firstElementChild.offsetLeft;
+            row.scrollLeft = card.offsetLeft - row.querySelector('.desk-card').offsetLeft;
         } else {
             card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         }
     }
 
-    previous.addEventListener('click', () => focusPin(current.previousElementSibling));
-    next.addEventListener('click', () => focusPin(current.nextElementSibling));
+    function navigate(step) {
+        const all = cards();
+        focusPin(all[all.indexOf(current) + step]);
+    }
+    previous.addEventListener('click', () => navigate(-1));
+    next.addEventListener('click', () => navigate(1));
     row.addEventListener('focusin', event => select(event.target.closest('.desk-card')));
     row.addEventListener('scroll', () => {
         if (!narrow.matches || switcher.hidden) return;
-        const step = row.children[1].offsetLeft - row.firstElementChild.offsetLeft;
-        const visible = row.children[Math.round(row.scrollLeft / step)];
+        const all = cards();
+        const step = all[1].offsetLeft - all[0].offsetLeft;
+        const visible = all[Math.round(row.scrollLeft / step)];
         if (visible && visible !== current) select(visible);
     });
     const sizes = new ResizeObserver(() => {
@@ -231,13 +246,16 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
     });
 
     function updateOrder() {
-        select(row.contains(current) ? current : row.firstElementChild);
+        if (!pins.size) row.replaceChildren();
+        select(row.contains(current) ? current : row.querySelector('.desk-card'));
         persist();
     }
 
     function removePin(state) {
         const { item, card } = state;
-        const neighbor = card.nextElementSibling || card.previousElementSibling;
+        const all = cards();
+        const index = all.indexOf(card);
+        const neighbor = all[index + 1] || all[index - 1];
         dismiss(card);
         state.request?.abort();
         state.refresh?.abort();
@@ -255,16 +273,57 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         reveal(card);
     }
 
+    function manual() {
+        return row.firstElementChild?.classList.contains('desk-column');
+    }
+
     function columnOf(card) {
+        if (manual()) return Array.prototype.indexOf.call(row.children, card.parentElement);
+        if (narrow.matches) return 0;
         const step = card.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap);
         return Math.round((card.offsetLeft - row.firstElementChild.offsetLeft) / step);
+    }
+
+    // Capture the browser's wrapping before the first explicit placement.
+    // After that, each column owns its own order, even while displayed as a carousel.
+    function columns() {
+        const groups = manual() ? Array.from(row.children, col => Array.from(col.children)) : [];
+        if (!manual()) {
+            for (const card of row.children) (groups[columnOf(card)] ??= []).push(card);
+        }
+        const visible = Number(getComputedStyle(row).getPropertyValue('--columns'));
+        while (groups.length < visible) groups.push([]);
+        return groups;
+    }
+
+    function addColumn(children = []) {
+        const col = document.createElement('div');
+        col.className = 'desk-column';
+        col.append(...children);
+        row.append(col);
+        return col;
+    }
+
+    function place(card, target) {
+        if (!target && !manual()) {
+            row.append(card);
+            return;
+        }
+        if (!manual()) {
+            const groups = restoring ? [] : columns();
+            for (const group of groups) addColumn(group);
+        }
+        const column = target?.column ?? row.childElementCount - 1;
+        while (row.childElementCount <= column) addColumn();
+        row.children[column].insertBefore(card, target?.before || null);
     }
 
     function locationLabel(href) {
         if (storage.has(href)) return 'Nel cassetto';
         const state = pins.get(href);
         if (!state) return '';
-        return (narrow.matches ? 'Scheda ' : 'Colonna ') + (columnOf(state.card) + 1);
+        if (narrow.matches && !manual()) return 'Scheda ' + (cards().indexOf(state.card) + 1);
+        return 'Colonna ' + (columnOf(state.card) + 1);
     }
 
     function locate(href) {
@@ -278,8 +337,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         }
     }
 
-    function pin(item, edition, passage, offset) {
+    function pin(item, edition, passage, target) {
         if (!restoring) dismiss();
+        let offset;
         const stored = storage.get(item.href);
         if (stored) {
             storage.delete(item.href);
@@ -289,6 +349,10 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         }
         const existing = pins.get(item.href);
         if (existing) {
+            if (target) {
+                place(existing.card, target);
+                updateOrder();
+            }
             focusPin(existing.card);
             return;
         }
@@ -323,12 +387,12 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         card.querySelector('.desk-stash').addEventListener('click', () => stash(state));
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         pins.set(item.href, state);
-        row.append(card);
+        place(card, target);
         sizes.observe(card);
         updateOrder();
         if (!restoring) focusPin(card);
     }
 
     restoreWorkspace();
-    return { pin, locationLabel, locate };
+    return { pin, locationLabel, locate, columns };
 }

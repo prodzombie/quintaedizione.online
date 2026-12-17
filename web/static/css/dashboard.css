@@ -170,12 +170,45 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-preview-text { white-space: pre-line; line-height: 1.5; }
 .desk-page .desk-preview-close { font-size: 1.25rem; line-height: 1; }
 .desk-preview-text a { display: block; width: fit-content; margin-top: 6px; color: var(--desk-accent); text-decoration: underline; }
-.desk-hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--color-border); }
-.desk-hit .desk-result { border: 0; padding-right: 4px; }
+.desk-hit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; border-bottom: 1px solid var(--color-border); }
+.desk-hit .desk-result { border: 0; padding-inline: 2px 4px; }
+.desk-page .desk-grip {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--desk-muted);
+  background: none;
+  cursor: grab;
+}
+.desk-grip::before {
+  content: "";
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.6px, transparent 1.8px) 0 0 / 6px 6px;
+}
+.desk-grip:hover { color: var(--desk-accent); background: var(--color-hover); }
+.desk-hit .desk-grip { grid-area: 1 / 1; align-self: start; margin-top: 4px; }
+#desk-move-status:not(.sr-only) {
+  position: fixed;
+  z-index: 70;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: .9rem;
+  pointer-events: none;
+}
 .desk-page .desk-location {
-  grid-column: 1;
+  grid-column: 2;
   justify-self: start;
-  margin: 0 0 8px 12px;
+  margin: 0 0 8px;
   padding: 3px 6px;
   font-size: .79rem;
   font-weight: 600;
@@ -309,10 +342,12 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 #desk-unsaved { padding: 8px 18px; font-size: .875rem; color: var(--desk-accent); margin: 0; background: var(--color-bg); }
 .desk-inspect { display: none; }
 @media (max-width: 720px), (hover: none) {
-  .desk-hit .desk-result { grid-row: 1 / span 2; align-content: center; }
+  .desk-hit .desk-result { grid-area: 1 / 2 / span 2; align-content: center; }
+  .desk-page .desk-grip { width: 44px; height: 44px; }
   .desk-pin, .desk-preview-close { width: 44px; height: 44px; }
   .desk-hit .desk-pin { margin: 4px 8px 0; }
   .desk-page .desk-inspect {
+    grid-area: 2 / 3;
     display: block;
     margin: 0 8px 4px;
     min-height: 42px;
@@ -350,12 +385,25 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
     padding: var(--card-gap);
     scroll-padding-inline: var(--card-gap);
   }
+  .desk-cards:has(.desk-column) { flex-flow: row nowrap; }
+  .desk-column {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: var(--card-gap);
+    width: calc((100% + var(--card-gap)) / var(--columns) - var(--card-gap));
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .desk-column .desk-card { width: 100%; }
 }
 /* Leave roughly 420px per column after the index, gaps and outer padding. */
 @media (min-width: 1151px) { .desk-cards { --columns: 2; } }
 @media (min-width: 1660px) { .desk-cards { --columns: 3; } }
 @media (min-width: 2100px) { .desk-cards { --columns: 4; } }
 @media (max-width: 640px) {
+  .desk-column { display: contents; }
   .desk-cards { scroll-snap-type: x mandatory; padding: 0 12px 12px; scroll-padding-inline: 12px; gap: 24px; }
   .desk-card { scroll-snap-align: start; }
   .desk:has(.desk-card) { grid-template-rows: minmax(100px, 34%) minmax(0, 1fr); }
