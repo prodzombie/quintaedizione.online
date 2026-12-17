@@ -163,7 +163,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   overflow-wrap: anywhere;
 }
 .desk .desk-preview h2 { padding: 0; font-size: 1.25rem; }
-.desk-preview h2 a { color: inherit; }
+.desk-preview h2 a { color: inherit; cursor: pointer; }
 .desk-preview h2 a:is(:hover, :focus-visible) { color: var(--desk-accent); text-decoration: underline; }
 .desk-preview-head { display: flex; align-items: center; margin: -12px -12px -4px 0; }
 .desk-preview-head small { margin-right: auto; color: var(--desk-accent); font-weight: 600; }
