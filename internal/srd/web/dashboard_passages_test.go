@@ -205,6 +205,38 @@ func TestP08ContinuationPagesThroughStableDistinctReferences(t *testing.T) {
 	}
 }
 
+func TestP09PreviewReturnsFactsAndOpeningDefinitionWithoutFullPayload(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "conditions", Slug: "prono", Name: "Prono", QuickFacts: []catalog.SearchQuickFact{{Label: "Condizione", Value: "Movimento limitato"}},
+		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare oppure rialzarsi spendendo metà del movimento."}},
+	}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	names := NewDashboardNameIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
+	handler := DashboardPreviewHandler(names, passages)
+	request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape("/catalog/conditions/5.5e/prono"), nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("preview status=%d body=%s", response.Code, response.Body)
+	}
+	var payload struct {
+		Name     string `json:"name"`
+		Kind     string `json:"kind"`
+		Facts    string `json:"facts"`
+		Heading  string `json:"heading"`
+		Match    string `json:"match"`
+		At       string `json:"at"`
+		Sections any    `json:"sections"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Name != "Prono" || payload.Kind != "Condizione" || payload.Facts != "Condizione Movimento limitato" || payload.Heading != "Prono" || !strings.Contains(payload.Match, "metà del movimento") || payload.At == "" || payload.Sections != nil {
+		t.Fatalf("preview payload = %#v; body=%s", payload, response.Body)
+	}
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)

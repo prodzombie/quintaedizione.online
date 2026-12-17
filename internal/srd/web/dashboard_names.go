@@ -144,8 +144,11 @@ func catalogDocumentKey(resourceType, slug, classSlug string) string {
 }
 
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReaders ...EmbeddedPassageReader) {
-	mux.Handle("GET /dashboard/names", DashboardNamesHandler(snapshots, embedded, defaultEdition))
-	mux.Handle("GET /dashboard/passages", DashboardPassagesHandler(snapshots, defaultEdition, passageReaders...))
+	names := NewDashboardNameIndex(snapshots, embedded)
+	passages := NewDashboardPassageIndex(snapshots, passageReaders...)
+	mux.Handle("GET /dashboard/names", dashboardNamesIndexHandler(names, defaultEdition))
+	mux.Handle("GET /dashboard/passages", dashboardPassagesIndexHandler(passages, defaultEdition))
+	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
 }
 
 type EmbeddedSearchIndex interface {
@@ -260,7 +263,10 @@ func embeddedKindLabel(collection string) string {
 }
 
 func DashboardNamesHandler(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string) http.Handler {
-	index := NewDashboardNameIndex(snapshots, embedded)
+	return dashboardNamesIndexHandler(NewDashboardNameIndex(snapshots, embedded), defaultEdition)
+}
+
+func dashboardNamesIndexHandler(index *DashboardNameIndex, defaultEdition string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {

@@ -79,65 +79,10 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if needle == "" {
 		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
 	}
-	if index.snapshots == nil && index.embedded == nil {
-		return DashboardPassagesResponse{}, fmt.Errorf("catalog passages unavailable")
+	revision, sections, err := index.Sections(ctx, edition)
+	if err != nil {
+		return DashboardPassagesResponse{}, err
 	}
-	entry := index.edition(edition)
-	entry.mu.Lock()
-	if entry.revision == "" {
-		revision := ""
-		var sections []passageSection
-		if index.snapshots != nil {
-			snapshot, err := index.snapshots.Read(ctx, edition)
-			if err != nil {
-				entry.mu.Unlock()
-				return DashboardPassagesResponse{}, err
-			}
-			revision = snapshot.Revision
-			for _, document := range snapshot.Items {
-				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-				if href == "" {
-					continue
-				}
-				for _, section := range document.Sections {
-					if section.ID == "" || section.Text == "" {
-						continue
-					}
-					sections = append(sections, newPassageSection(href, section.Heading, section.ID, section.Text))
-				}
-			}
-		}
-		if index.embedded != nil {
-			embeddedSections, embeddedRevision, err := index.embedded.ListDashboardPassages(ctx, edition)
-			if err != nil {
-				entry.mu.Unlock()
-				return DashboardPassagesResponse{}, err
-			}
-			if revision == "" {
-				revision = embeddedRevision
-			} else {
-				revision += "|" + embeddedRevision
-			}
-			for _, section := range embeddedSections {
-				sections = append(sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
-			}
-		}
-		if revision == "" {
-			entry.mu.Unlock()
-			return DashboardPassagesResponse{}, fmt.Errorf("catalog passage revision is missing")
-		}
-		sort.Slice(sections, func(i, j int) bool {
-			if sections[i].href != sections[j].href {
-				return sections[i].href < sections[j].href
-			}
-			return sections[i].id < sections[j].id
-		})
-		entry.sections = sections
-		entry.revision = revision
-	}
-	sections := entry.sections
-	revision := entry.revision
-	entry.mu.Unlock()
 	matches := make([]DashboardPassageItem, 0)
 	seenReferences := make(map[string]struct{})
 	afterSeen := after == ""
@@ -146,10 +91,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			return DashboardPassagesResponse{}, err
 		}
 		if strings.HasPrefix(section.id, "bonus-actions/") && strings.Contains(foldPassageText(section.heading).text, needle) {
-			item := DashboardPassageItem{
-				Href: section.href, Heading: "Azione bonus", Match: section.heading, After: section.text,
-				At: makePassageHeadingLocator(revision, section),
-			}
+			item := DashboardPassageItem{Href: section.href, Heading: "Azione bonus", Match: section.heading, After: section.text, At: makePassageHeadingLocator(revision, section)}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
@@ -184,10 +126,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			for afterEnd > end && afterEnd < len(section.text) && !utf8.RuneStart(section.text[afterEnd]) {
 				afterEnd--
 			}
-			item := DashboardPassageItem{
-				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
-				At: makePassageLocator(revision, section, start, end),
-			}
+			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end)}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
@@ -206,6 +145,69 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		response.Items = matches[:dashboardPassagePageSize]
 	}
 	return response, nil
+}
+
+func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string) (string, []passageSection, error) {
+	if index.snapshots == nil && index.embedded == nil {
+		return "", nil, fmt.Errorf("catalog passages unavailable")
+	}
+	entry := index.edition(edition)
+	entry.mu.Lock()
+	if entry.revision == "" {
+		revision := ""
+		var sections []passageSection
+		if index.snapshots != nil {
+			snapshot, err := index.snapshots.Read(ctx, edition)
+			if err != nil {
+				entry.mu.Unlock()
+				return "", nil, err
+			}
+			revision = snapshot.Revision
+			for _, document := range snapshot.Items {
+				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
+				if href == "" {
+					continue
+				}
+				for _, section := range document.Sections {
+					if section.ID == "" || section.Text == "" {
+						continue
+					}
+					sections = append(sections, newPassageSection(href, section.Heading, section.ID, section.Text))
+				}
+			}
+		}
+		if index.embedded != nil {
+			embeddedSections, embeddedRevision, err := index.embedded.ListDashboardPassages(ctx, edition)
+			if err != nil {
+				entry.mu.Unlock()
+				return "", nil, err
+			}
+			if revision == "" {
+				revision = embeddedRevision
+			} else {
+				revision += "|" + embeddedRevision
+			}
+			for _, section := range embeddedSections {
+				sections = append(sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
+			}
+		}
+		if revision == "" {
+			entry.mu.Unlock()
+			return "", nil, fmt.Errorf("catalog passage revision is missing")
+		}
+		sort.Slice(sections, func(i, j int) bool {
+			if sections[i].href != sections[j].href {
+				return sections[i].href < sections[j].href
+			}
+			return sections[i].id < sections[j].id
+		})
+		entry.sections = sections
+		entry.revision = revision
+	}
+	sections := entry.sections
+	revision := entry.revision
+	entry.mu.Unlock()
+	return revision, sections, nil
 }
 
 func addPassagePageItem(matches *[]DashboardPassageItem, seen map[string]struct{}, item DashboardPassageItem, after string, afterSeen *bool) bool {
@@ -295,7 +297,10 @@ func encodePassageLocator(revision string, section passageSection, start, end in
 }
 
 func DashboardPassagesHandler(snapshots *catalog.SearchSnapshots, defaultEdition string, embedded ...EmbeddedPassageReader) http.Handler {
-	index := NewDashboardPassageIndex(snapshots, embedded...)
+	return dashboardPassagesIndexHandler(NewDashboardPassageIndex(snapshots, embedded...), defaultEdition)
+}
+
+func dashboardPassagesIndexHandler(index *DashboardPassageIndex, defaultEdition string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
 		if edition == "" {
