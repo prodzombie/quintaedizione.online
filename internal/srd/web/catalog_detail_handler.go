@@ -588,8 +588,10 @@ func catalogMonsterCombat(fields map[string]any, edition string) *models.Catalog
 		}
 		combat.Speed = strings.Join(movement, "; ")
 	}
-	if value := fields["challengeRating"]; value != nil {
-		combat.ChallengeRating = formatChallengeRating(value)
+	if rating, ok := fields["challengeRating"].(float64); ok {
+		combat.ChallengeRating = challengeRating(rating)
+	} else if value := fields["challengeRating"]; value != nil {
+		combat.ChallengeRating = fmt.Sprint(value)
 	}
 	if combat.ArmorClass == "" && combat.HitPoints == "" && combat.Speed == "" && combat.ChallengeRating == "" {
 		return nil
@@ -604,22 +606,6 @@ func monsterCombatReferenceHTML(page catalogPage, kind string, reference map[str
 		return stdhtml.EscapeString(name)
 	}
 	return `<a href="` + stdhtml.EscapeString(href) + `">` + stdhtml.EscapeString(name) + `</a>`
-}
-
-func formatChallengeRating(value any) string {
-	if number, ok := value.(float64); ok {
-		switch number {
-		case 0.125:
-			return "1/8"
-		case 0.25:
-			return "1/4"
-		case 0.5:
-			return "1/2"
-		default:
-			return strconv.FormatFloat(number, 'f', -1, 64)
-		}
-	}
-	return fmt.Sprint(value)
 }
 
 // Move the displayed casting facts out of the generic groups. Work on
