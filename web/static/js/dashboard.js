@@ -12,6 +12,7 @@
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
+    const pinTemplate = desk.querySelector('#desk-pin-template');
     const pin = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks);
     let pending;
     const rail = desk.querySelector('.desk-rail');
@@ -279,10 +280,7 @@
         bindReference(link, hit);
         const row = document.createElement('div');
         row.className = 'desk-hit';
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.className = 'desk-pin';
-        save.textContent = 'Fissa';
+        const save = pinTemplate.content.firstElementChild.cloneNode(true);
         save.setAttribute('aria-label', 'Fissa ' + item.name);
         save.addEventListener('click', () => pin(item, edition.value, hit.passage));
         const preview = document.createElement('button');

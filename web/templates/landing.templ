@@ -114,6 +114,13 @@ templ LandingPage() {
 						</div>
 					</article>
 				</template>
+				<template id="desk-pin-template">
+					<button type="button" class="desk-pin" title="Fissa" aria-label="Fissa">
+						<svg width="24" height="24" viewBox="43 20 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							<use href="#desk-pushpin"></use>
+						</svg>
+					</button>
+				</template>
 				<div class="desk-empty">
 					<svg width="96" height="82" viewBox="0 0 96 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 						<g transform="rotate(-13 39 42)">
@@ -122,8 +129,9 @@ templ LandingPage() {
 						</g>
 						<g transform="rotate(8 57 42)" stroke="var(--desk-accent)">
 							<rect x="34" y="10" width="46" height="60" rx="5" fill="var(--color-bg)"></rect>
-							<path d="m61 24 10 10-4 1-7 7-1 6-12-12 6-1 7-7zM53 42l-7 7M44 58h26"></path>
+							<path d="M44 58h26"></path>
 						</g>
+						<path id="desk-pushpin" transform="rotate(8 57 42)" stroke="var(--desk-accent)" d="m61 24 10 10-4 1-7 7-1 6-12-12 6-1 7-7zM53 42l-7 7"></path>
 					</svg>
 					<p>Cerca una voce e fissala qui</p>
 					<div class="desk-hints">

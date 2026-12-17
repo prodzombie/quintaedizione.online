@@ -658,7 +658,13 @@ class Dashboard(unittest.TestCase):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": path, "facts": facts})
         self.query.fill("pa")
         before = self.page.url
-        self.results.get_by_role("button", name="Fissa Palla di fuoco", exact=True).click()
+        save = self.results.get_by_role("button", name="Fissa Palla di fuoco", exact=True)
+        expect(save).to_have_text("")
+        expect(save).to_have_attribute("title", "Fissa")
+        icon = save.locator("svg use")
+        expect(icon).to_be_visible()
+        expect(self.page.locator(".desk-empty " + icon.get_attribute("href"))).to_be_visible()
+        save.click()
         card = self.page.get_by_role("article", name="Palla di fuoco")
         expect(card).to_have_count(1)
         expect(card).to_be_focused()
@@ -666,6 +672,7 @@ class Dashboard(unittest.TestCase):
         expect(card).to_contain_text(facts)
         expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
         expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_hidden()
+        expect(icon).to_be_visible()
         self.assertEqual(self.page.url, before)
 
     def goblin_passage(self):
