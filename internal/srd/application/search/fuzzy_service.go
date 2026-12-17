@@ -233,3 +233,13 @@ func (svc *FuzzySearchService) RefreshIndex(ctx context.Context) error {
 
 	return nil
 }
+
+func (svc *FuzzySearchService) ListSearchableItems(ctx context.Context, collection string) ([]domainsearch.SearchableItem, error) {
+	if svc.index.NeedsRefresh() {
+		if err := svc.RefreshIndex(ctx); err != nil {
+			return nil, err
+		}
+	}
+	items := svc.index.Get(collection)
+	return append([]domainsearch.SearchableItem(nil), items...), nil
+}
