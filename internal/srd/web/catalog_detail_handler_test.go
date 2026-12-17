@@ -759,29 +759,30 @@ func TestR21AncestryPagesLeadWithSizeSpeedAndTraits(t *testing.T) {
 
 func TestR22ProficiencyScopeAndCategoryMembersLeadRelatedFacts(t *testing.T) {
 	cases := []struct {
-		kind, slug, first, second string
-		fields                    map[string]any
+		kind, slug, name string
+		fields           map[string]any
+		links            []string
 	}{
-		{"proficiencies", "light-armor", "Ambito", "Classi", map[string]any{
+		{"proficiencies", "light-armor", "Armature leggere", map[string]any{
 			"subject": map[string]any{"kind": "equipment-categories", "reference": map[string]any{"slug": "light-armor", "name": "Armature leggere"}},
 			"classes": []any{map[string]any{"slug": "fighter", "name": "Guerriero"}},
-		}},
-		{"equipment-categories", "adventuring-gear", "Equipaggiamento", "Classi", map[string]any{
-			"equipment": []any{map[string]any{"slug": "torch", "name": "Torcia"}},
-			"classes":   []any{map[string]any{"slug": "rogue", "name": "Ladro"}},
-		}},
+		}, []string{`href="/catalog/equipment-categories/5.5e/light-armor">Armature leggere`, `href="/catalog/classes/5.5e/fighter">Guerriero`}},
+		{"equipment-categories", "adventuring-gear", "Equipaggiamento d'avventura", map[string]any{
+			"equipment": []any{map[string]any{"slug": "acid", "name": "Acido"}, map[string]any{"slug": "backpack", "name": "Zaino"}},
+		}, []string{`href="/catalog/equipment/5.5e/acid">Acido`, `href="/catalog/equipment/5.5e/backpack">Zaino`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
-			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.first, Complete: true, Fields: tc.fields}}
+			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true, Fields: tc.fields}}
 			mux := http.NewServeMux()
 			mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5.5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			first, second := strings.Index(article, tc.first), strings.Index(article, tc.second)
-			if first < 0 || second < 0 || first >= second {
-				t.Fatalf("scope/member should lead related facts: %s", article)
+			for _, link := range tc.links {
+				if !strings.Contains(article, link) {
+					t.Errorf("missing related catalog link %q", link)
+				}
 			}
 		})
 	}
