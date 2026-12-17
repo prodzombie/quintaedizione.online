@@ -218,6 +218,10 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const visible = row.children[Math.round(row.scrollLeft / step)];
         if (visible && visible !== current) select(visible);
     });
+    new ResizeObserver(() => {
+        const focused = row.querySelector('.desk-card:focus-within');
+        if (focused) reveal(focused);
+    }).observe(row);
     narrow.addEventListener('change', () => {
         select(row.querySelector('.desk-card:focus-within') || current);
         if (current) reveal(current);

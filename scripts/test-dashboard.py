@@ -1768,6 +1768,16 @@ class Dashboard(unittest.TestCase):
         expect(cards[-1]).to_be_in_viewport(ratio=0.99)
         expect(cards[-2]).not_to_be_in_viewport()
 
+    def test_C18_keep_keyboard_focus_visible_when_columns_reflow(self):
+        *_, last = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce")
+        expect(last).to_be_focused()
+        for width, height in ((1366, 568), (1024, 740), (1366, 768)):
+            self.page.set_viewport_size({"width": width, "height": height})
+            expect(last).to_be_in_viewport(ratio=0.99)
+            expect(last).to_be_focused()
+            self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
+        self.assertEqual(self.page.locator(".desk-cards").evaluate("el => el.scrollLeft"), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
