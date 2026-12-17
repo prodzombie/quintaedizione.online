@@ -272,6 +272,32 @@ func TestR25EmbeddedRulesPreserveNestedItalianTextAndLinks(t *testing.T) {
 	}
 }
 
+func TestR26EmbeddedServiceLeadsWithItsDailyPrice(t *testing.T) {
+	handler := newTestCollectionHandler(map[string][]map[string]any{
+		"servizi": {{
+			"_id": "agiato-2-mo-al-giorno", "_source_short": "5e", "_source": "srd-5e",
+			"title":       "Agiato (2 mo al giorno)",
+			"content":     `<p>Il personaggio spende una modesta quantità di denaro per le proprie necessità, concedendosi qualche lusso.</p>`,
+			"raw_content": "Agiato (2 mo al giorno)",
+		}},
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/srd/servizi/5e/agiato-2-mo-al-giorno", nil)
+	req.SetPathValue("collection", "servizi")
+	req.SetPathValue("source", "5e")
+	req.SetPathValue("slug", "agiato-2-mo-al-giorno")
+	handler.handleItemDetail(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	activity := strings.Index(body, `<h1 id="item-title" class="item-title" tabindex="-1">Agiato (2 mo al giorno)</h1>`)
+	description := strings.Index(body, "<p>Il personaggio spende una modesta quantità di denaro")
+	if activity < 0 || description <= activity {
+		t.Fatalf("service activity and daily price must lead its explanatory text: %s", body)
+	}
+}
+
 func TestBuildQuickFilterData_Incantesimi(t *testing.T) {
 	data := buildQuickFilterData("incantesimi", map[string]string{})
 	if data == nil {
