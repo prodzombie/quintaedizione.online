@@ -237,6 +237,44 @@ func TestP09PreviewReturnsFactsAndOpeningDefinitionWithoutFullPayload(t *testing
 	}
 }
 
+func TestP10LocatorUsesSectionDigestAcrossRevisions(t *testing.T) {
+	section := newPassageSection("/catalog/conditions/5.5e/prono", "Prono", "definition", "Una creatura prona può strisciare oppure rialzarsi.")
+	locator := makePassageLocator("old-revision", section, 4, 12)
+	var restored DashboardPreview
+	if !restorePassage(&restored, section, locator) {
+		t.Fatal("unchanged passage became unavailable after an unrelated revision change")
+	}
+	changed := newPassageSection(section.href, section.heading, section.id, "Una creatura prona ora può soltanto strisciare.")
+	if restorePassage(&restored, changed, locator) {
+		t.Fatal("edited passage restored an obsolete byte range")
+	}
+}
+
+func TestP10EditedPassageReturnsExplicitUnavailableResponse(t *testing.T) {
+	makeReader := func(text string) namesSnapshotReader {
+		return namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: text}}}}}
+	}
+	oldSnapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": makeReader("Una creatura prona può strisciare oppure rialzarsi.")})
+	passageHandler := DashboardPassagesHandler(oldSnapshots, "5.5e")
+	search := httptest.NewRecorder()
+	passageHandler.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("creatura prona"), nil))
+	var found DashboardPassagesResponse
+	if err := json.Unmarshal(search.Body.Bytes(), &found); err != nil || len(found.Items) != 1 {
+		t.Fatalf("initial passage=%s err=%v", search.Body, err)
+	}
+	newSnapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": makeReader("Una creatura prona ora può soltanto strisciare.")})
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(newSnapshots, nil), NewDashboardPassageIndex(newSnapshots))
+	target := "/dashboard/preview?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	var unavailable struct {
+		Available bool `json:"available"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &unavailable); err != nil || response.Code != http.StatusGone || unavailable.Available {
+		t.Fatalf("edited passage status=%d body=%s err=%v", response.Code, response.Body, err)
+	}
+}
+
 func loadActualSRDStore(t *testing.T) *datastore.Store {
 	t.Helper()
 	linker, err := parsers.NewCrossLinker(jsondata.Files)

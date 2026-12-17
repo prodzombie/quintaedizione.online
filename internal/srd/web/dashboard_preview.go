@@ -76,7 +76,7 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 			preview.Heading = section.heading
 			preview.Match = section.text[:end]
 			preview.At = makePassageLocator(revision, *section, 0, end)
-		} else if !restorePassage(&preview, revision, *section, locator) {
+		} else if !restorePassage(&preview, *section, locator) {
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 			return
 		}
@@ -96,13 +96,13 @@ func referenceEdition(ref string) (string, bool) {
 	return "", false
 }
 
-func restorePassage(preview *DashboardPreview, revision string, section passageSection, encoded string) bool {
+func restorePassage(preview *DashboardPreview, section passageSection, encoded string) bool {
 	data, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil {
 		return false
 	}
 	var locator passageLocator
-	if json.Unmarshal(data, &locator) != nil || locator.Revision != revision || locator.Href != section.href || locator.Section != section.id {
+	if json.Unmarshal(data, &locator) != nil || locator.Revision == "" || locator.Href != section.href || locator.Section != section.id {
 		return false
 	}
 	digest := sha256.Sum256([]byte(section.text))
