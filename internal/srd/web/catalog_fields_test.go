@@ -177,3 +177,16 @@ func TestAbilityBonusChoiceHasAnAbilityLink(t *testing.T) {
 		t.Errorf("wrong bonus choice: %+v", got)
 	}
 }
+
+func TestBackgroundLanguageChoiceIsReadable(t *testing.T) {
+	page := catalogPage{kind: "backgrounds", edition: "5e"}
+	option := map[string]any{"choose": 2, "type": "languages", "from": map[string]any{"optionSetType": "resource_list", "resourceListUrl": "/api/2014/languages"}}
+	got := page.value("", option)
+	if got.Value != "Scegli 2 lingue" || len(got.Fields) != 0 {
+		t.Errorf("wrong language choice: %+v", got)
+	}
+	option["choose"] = 1
+	if single := page.value("", option); single.Value != "Scegli 1 lingua" {
+		t.Errorf("wrong language choice for one: %+v", single)
+	}
+}

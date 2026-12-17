@@ -345,6 +345,13 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 			from := v["from"]
 			options, ok := from.([]any)
 			if source, sourceOK := from.(map[string]any); sourceOK {
+				if v["type"] == "languages" && source["optionSetType"] == "resource_list" {
+					field.Value = "Scegli " + fmt.Sprint(choose) + " lingue"
+					if fmt.Sprint(choose) == "1" {
+						field.Value = "Scegli 1 lingua"
+					}
+					return field
+				}
 				options, ok = source["options"].([]any)
 			}
 			if ok {
