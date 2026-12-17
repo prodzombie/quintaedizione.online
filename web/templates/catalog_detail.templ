@@ -20,6 +20,13 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
 				</section>
 			}
+			{{ leadWithEffect := data.ResourceType == "spells" && data.SpellResolution == nil && len(data.DescriptionParagraphs) > 0 }}
+			if leadWithEffect {
+				<section class="item-description" aria-labelledby="spell-effect-title">
+					<h2 id="spell-effect-title">Effetto</h2>
+					@templ.Raw(data.DescriptionHTML)
+				</section>
+			}
 			if data.SpellResolution != nil || data.SpellArea != "" {
 				<div class="catalog-spell-ruling">
 					<div>
@@ -182,7 +189,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 			}
 			if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "spells" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 				@catalogFields(data.Fields)
-				if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
+				if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil && !leadWithEffect {
 					<div class="item-description">
 						@templ.Raw(data.DescriptionHTML)
 					</div>

@@ -1245,3 +1245,32 @@ func TestSubclassProgressionDoesNotRepeatRawMarkdown(t *testing.T) {
 		t.Fatal("lost original progression in the export")
 	}
 }
+
+func TestR29SpellWithoutDamageRulingOpensWithTheEffect(t *testing.T) {
+	for _, tc := range []struct {
+		name, spell string
+		effects     map[string]any
+	}{
+		{"Blocca persone", "Il bersaglio rimane paralizzato se fallisce il tiro.", map[string]any{
+			"savingThrow": map[string]any{"dcType": map[string]any{"name": "SAG", "slug": "wis"}, "dcSuccess": "none"},
+		}},
+		{"Dardo di fuoco", "Al colpo, infliggi 1d10 danni da fuoco.", map[string]any{"attackType": "ranged"}},
+		{"Scudo", "Ottieni un bonus di +5 alla CA.", nil},
+	} {
+		fields := map[string]any{"description": []any{tc.spell}, "casting": map[string]any{"time": "azione"}}
+		if tc.effects != nil {
+			fields["effects"] = tc.effects
+		}
+		stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "spell", Name: tc.name, Complete: true, Fields: fields}}
+		mux := http.NewServeMux()
+		mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/spell", nil))
+		visible, _, _ := strings.Cut(response.Body.String(), "<pre id=")
+		_, article, _ := strings.Cut(visible, "<article ")
+		start := strings.Index(article, tc.spell)
+		if start < 0 || strings.Index(article, "Tempo di lancio") <= start || strings.Count(article, tc.spell) != 1 || strings.Contains(article, "Fallito") {
+			t.Errorf("%s must show its actual effect once before casting facts without a fabricated damage table", tc.name)
+		}
+	}
+}
