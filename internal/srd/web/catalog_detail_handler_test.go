@@ -181,7 +181,7 @@ func TestR07FireballResolutionPrecedesCastingInstructions(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
 	body := response.Body.String()
 	article, _, _ := strings.Cut(body, "<pre id=")
-	ordered := []string{`<h2 id="spell-resolution-title">Risoluzione</h2>`, "Tiro salvezza su Destrezza", "Fallito", "8d6 Fuoco", "Riuscito", "Metà dei danni", "Il fuoco si diffonde nell'area.", "Tempo di lancio"}
+	ordered := []string{`<h2 id="spell-resolution-title">Risoluzione</h2>`, "Tiro salvezza su Destrezza", "Fallito", "8d6 Fuoco", "Riuscito", "Metà dei danni", "Tempo di lancio", "Il fuoco si diffonde nell'area."}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -245,15 +245,16 @@ func TestR08VerifiedAreaIsSeparateFromRangeAndUnverifiedSizeStaysHidden(t *testi
 }
 
 func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
-	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Complete: true,
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "spell-fixture", Name: "Incantesimo di prova", Complete: true,
 		Fields: map[string]any{
 			"level":       3,
-			"description": "Il fuoco si diffonde nell'area.",
+			"targeting":   map[string]any{"range": "45 metri", "areaOfEffect": map[string]any{"type": "radius", "size": 20, "measurement": map[string]any{"kind": "radius", "value": 6, "unit": "m"}}},
+			"description": "Testo completo di prova.",
 			"effects": map[string]any{
-				"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES"}, "dcSuccess": "half", "description": "Metà dei danni."},
+				"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES", "slug": "dex"}, "dcSuccess": "half", "description": "Dettaglio aggiuntivo fornito dalla fonte."},
 				"damage": []any{
-					map[string]any{"damageType": map[string]any{"name": "Fuoco"}, "damageAtSlotLevel": map[string]any{"3": "8d6", "4": "9d6"}},
-					map[string]any{"damageType": map[string]any{"name": "Radiante"}, "damageAtSlotLevel": map[string]any{"3": "1d6", "4": "2d6"}},
+					map[string]any{"damageType": map[string]any{"name": "Tipo A"}, "damageAtSlotLevel": map[string]any{"3": "8d6", "4": "9d6"}},
+					map[string]any{"damageType": map[string]any{"name": "Tipo B"}, "damageAtSlotLevel": map[string]any{"3": "1d6", "4": "2d6"}},
 				},
 			},
 			"casting": map[string]any{"time": "azione"},
@@ -261,9 +262,9 @@ func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
 	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/spell-fixture", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Risoluzione", "8d6 Fuoco", "1d6 Radiante", "Metà dei danni", "Metà dei danni.", "Progressione per livello", "9d6 Fuoco", "2d6 Radiante", "Tempo di lancio"}
+	ordered := []string{"Risoluzione", "8d6 Tipo A", "1d6 Tipo B", "Metà dei danni", "Dettaglio aggiuntivo fornito dalla fonte.", "Area di effetto", "Raggio 6 m", "Progressione per livello", "9d6 Tipo A", "2d6 Tipo B", "Tempo di lancio", "Testo completo di prova."}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -271,6 +272,9 @@ func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
 			t.Fatalf("spell scaling or supplied outcome detail %q missing/out of order: %s", part, article)
 		}
 		last = index
+	}
+	if strings.Count(article, "Dettaglio aggiuntivo fornito dalla fonte.") != 1 {
+		t.Fatal("source outcome detail should appear once")
 	}
 }
 
