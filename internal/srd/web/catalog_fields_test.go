@@ -141,3 +141,30 @@ func TestMonsterMultiattackShowsOnlyTheActualChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestCountedMonsterAttacks(t *testing.T) {
+	page := catalogPage{kind: "monsters"}
+	for attack, label := range map[string]string{
+		"ranged": "a distanza", "melee": "in mischia", "special": "speciale", "ability": "capacità", "magic": "magia",
+	} {
+		source := map[string]any{"actionName": "Artiglio", "count": "2", "type": attack}
+		if attack == "melee" {
+			source["optionType"] = "action"
+			source["description"] = []any{"Se è in forma di oni"}
+		}
+		field := page.value("", source)
+		if field.Value != "2 × Artiglio ("+label+")" {
+			t.Errorf("wrong attack summary: %q", field.Value)
+		}
+		if attack == "melee" {
+			if len(field.Fields) != 1 || len(field.Fields[0].Items) != 1 || field.Fields[0].Items[0].Value != "Se è in forma di oni" {
+				t.Errorf("expected only the condition as additional text: %+v", field)
+			}
+		} else if len(field.Fields) != 0 {
+			t.Errorf("unexpected metadata: %+v", field.Fields)
+		}
+		if source["actionName"] != "Artiglio" {
+			t.Fatal("mutated source data")
+		}
+	}
+}
