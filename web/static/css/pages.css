@@ -1233,3 +1233,62 @@ html.dark .page-header-map::before { opacity: 0.04; mix-blend-mode: screen; filt
   font-size: var(--text-sm); background: var(--color-bg-secondary);
 }
 .copy-text-footer { padding: var(--space-3) var(--space-4); text-align: center; color: var(--color-text-secondary); }
+
+/* Read all timings before following an individual action. */
+.catalog-monster-combat, .catalog-monster-turn {
+  margin-block: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-monster-combat h2, .catalog-monster-turn h2, .catalog-turn-details h3 {
+  font-size: 1.125rem;
+  margin: 0 0 .5rem;
+}
+.catalog-monster-combat dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .7fr);
+  gap: .75rem;
+  padding: .875rem 1rem;
+  background: var(--color-bg-secondary);
+  border-block: 1px solid var(--color-border);
+}
+.catalog-monster-combat dt, .catalog-monster-turn dt {
+  font-size: .875rem;
+  font-weight: 650;
+}
+.catalog-monster-combat dd, .catalog-monster-turn dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.catalog-monster-turn > dl > div {
+  padding: .6rem 0;
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: .5rem;
+  align-items: baseline;
+}
+.catalog-monster-turn > dl ul, .catalog-turn-details > ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.catalog-monster-turn > dl ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+.catalog-monster-turn > dl li, .catalog-monster-turn > dl p { margin: 0; }
+.catalog-monster-turn > dl a { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.catalog-turn-details { margin-top: 1.5rem; }
+.catalog-turn-details > ul > li {
+  border-top: 1px solid var(--color-border);
+  scroll-margin-top: 6rem;
+  padding-block: .875rem;
+}
+.catalog-turn-details > ul > li:target { background: var(--color-bg-secondary); }
+.catalog-turn-details .catalog-detail-fields { font-size: 1rem; }
+@media (max-width: 640px) {
+  .catalog-monster-combat dl { grid-template-columns: minmax(0, 1fr); }
+  .catalog-monster-combat dl > div { display: grid; grid-template-columns: 4.5rem minmax(0,1fr); }
+  .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+}

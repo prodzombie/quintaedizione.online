@@ -1,5 +1,6 @@
 package templates
 
+import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ CatalogDetailPage(data models.CatalogDetailData) {
@@ -81,27 +82,9 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 				<section class="catalog-monster-turn" aria-labelledby="monster-turn-title">
 					<h2 id="monster-turn-title">Nel suo turno</h2>
 					<dl>
-						if len(data.MonsterTurn.Actions) > 0 {
-							<div><dt>Azione</dt><dd><ul>
-								for _, action := range data.MonsterTurn.Actions {
-									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
-								}
-							</ul></dd></div>
-						}
-						if len(data.MonsterTurn.BonusActions) > 0 {
-							<div><dt>Azione bonus</dt><dd><ul>
-								for _, action := range data.MonsterTurn.BonusActions {
-									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
-								}
-							</ul></dd></div>
-						}
-						if len(data.MonsterTurn.Reactions) > 0 {
-							<div><dt>Reazione</dt><dd><ul>
-								for _, action := range data.MonsterTurn.Reactions {
-									<li><strong>{ action.Name }</strong> @templ.Raw(action.DescriptionHTML) @catalogFields(action.Fields)</li>
-								}
-							</ul></dd></div>
-						}
+						@turnOptions("Azione", "azione", data.MonsterTurn.Actions)
+						@turnOptions("Azione bonus", "bonus", data.MonsterTurn.BonusActions)
+						@turnOptions("Reazione", "reazione", data.MonsterTurn.Reactions)
 						if len(data.MonsterTurn.Skills) > 0 {
 							<div><dt>Competenze</dt><dd><ul>
 								for _, skill := range data.MonsterTurn.Skills {
@@ -110,6 +93,9 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 							</ul></dd></div>
 						}
 					</dl>
+					@turnDetails("Azioni", "azione", data.MonsterTurn.Actions)
+					@turnDetails("Azioni bonus", "bonus", data.MonsterTurn.BonusActions)
+					@turnDetails("Reazioni", "reazione", data.MonsterTurn.Reactions)
 				</section>
 			}
 			if data.ClassProgression != nil {
@@ -310,5 +296,56 @@ templ catalogFieldValue(field models.CatalogDetailField) {
 				<li>@catalogFieldValue(item)</li>
 			}
 		</ul>
+	}
+}
+
+// A single short bonus action can be read in full beside its timing.
+// Leave longer rules intact below the list of options.
+func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
+	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields) == 0 && len(actions[0].DescriptionHTML) <= 160
+}
+
+templ turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) {
+	if len(actions) > 0 {
+		<div>
+			<dt>{ label }</dt>
+			<dd>
+				if inlineBonus(group, actions) {
+					<strong>{ actions[0].Name }</strong>
+					@templ.Raw(actions[0].DescriptionHTML)
+				} else {
+					<ul>
+						for i, action := range actions {
+							<li>
+								<a href={ "#" + group + "-" + strconv.Itoa(i) }>
+									if action.Name != "" {
+										{ action.Name }
+									} else {
+										{ label } { strconv.Itoa(i + 1) }
+									}
+								</a>
+							</li>
+						}
+					</ul>
+				}
+			</dd>
+		</div>
+	}
+}
+
+templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnAction) {
+	if len(actions) > 0 && !inlineBonus(group, actions) {
+		<section class="catalog-turn-details">
+			<h3>{ heading }</h3>
+			<ul>
+				for i, action := range actions {
+					<li id={ group + "-" + strconv.Itoa(i) }>
+						<strong>{ action.Name }</strong>
+						@templ.Raw(action.DescriptionHTML)
+						@catalogFields(action.Fields)
+					</li>
+				}
+			</ul>
+		</section>
 	}
 }

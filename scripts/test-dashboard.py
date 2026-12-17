@@ -1352,6 +1352,24 @@ class Dashboard(unittest.TestCase):
         expect(preview).to_have_count(0)
         expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V04_answers_fit_on_desktop(self):
+        for path, label, answer in (
+            ("/catalog/spells/5.5e/fireball", "Riuscito", "Metà dei danni"),
+            ("/catalog/monsters/5.5e/goblin-warrior", "Azione bonus", "Fuga agile"),
+        ):
+            with self.subTest(path=path):
+                self.page.goto(self.base + path, wait_until="domcontentloaded")
+                self.page.evaluate("document.fonts.ready")
+                article = self.page.locator("article[data-catalog-resource]")
+                group = article.get_by_text(label, exact=True).first.locator("..")
+                expect(group).to_contain_text(answer)
+                if answer == "Fuga agile":
+                    expect(group).to_contain_text("Disimpegno o Nascondersi")
+                    expect(article.get_by_role("link", name="Scimitarra")).to_be_in_viewport(ratio=1)
+                expect(group).to_be_in_viewport(ratio=1)
+                self.assertEqual(self.page.evaluate("scrollY"), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

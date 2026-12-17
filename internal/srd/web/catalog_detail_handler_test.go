@@ -333,7 +333,7 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", "Scimitarra", "1d6+2", "Arco corto", "Azione bonus", "Fuga agile", "Il goblin effettua l'azione di Disimpegno o Nascondersi.", "Furtività +6"}
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", `href="#azione-0"`, "Scimitarra", `href="#azione-1"`, "Arco corto", "Azione bonus", "Fuga agile", "Il goblin effettua l'azione di Disimpegno o Nascondersi.", "Furtività +6", `id="azione-0"`, "1d6+2", `id="azione-1"`}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -366,7 +366,7 @@ func TestR11LongMonsterKeepsChoicesAndFullTextInReadingOrder(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/prova", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione di prova", "Testo completo dell'azione di prova.", "Azione bonus di prova", "Testo completo dell'azione bonus.", "Reazione di prova", "Quando si verifica la condizione di prova, reagisce.", "Furtività -1", "Resistenze ai danni", "Tratto di prova", "Primo paragrafo descrittivo.", "Secondo paragrafo descrittivo."}
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione di prova", "Azione bonus di prova", "Testo completo dell'azione bonus.", "Reazione di prova", "Furtività -1", "Testo completo dell'azione di prova.", "Quando si verifica la condizione di prova, reagisce.", "Resistenze ai danni", "Tratto di prova", "Primo paragrafo descrittivo.", "Secondo paragrafo descrittivo."}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -391,7 +391,7 @@ func TestR12ReactionKeepsItsTriggerAndExceptionsTogether(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5e/fixture", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	entryStart := strings.Index(article, "<li><strong>Parata</strong>")
+	entryStart := strings.Index(article, "<strong>Parata</strong>")
 	if entryStart < 0 {
 		t.Fatalf("reaction entry missing: %s", article)
 	}
