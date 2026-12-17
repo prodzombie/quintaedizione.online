@@ -165,10 +165,19 @@ func restorePassage(preview *DashboardPreview, sections []passageSection, href, 
 }
 
 func previewEnd(text string, end int) int {
-	if end > len(text) {
-		end = len(text)
+	if end >= len(text) {
+		return len(text)
 	}
-	for end > 0 && end < len(text) && !utf8.RuneStart(text[end]) {
+	// Allow a little more context to complete a ruling, even in a long section.
+	for i := end - 1; i < min(len(text), end+200); i++ {
+		switch text[i] {
+		case '.', '!', '?':
+			if i+1 == len(text) || strings.ContainsRune(" \t\r\n", rune(text[i+1])) {
+				return i + 1
+			}
+		}
+	}
+	for end > 0 && !utf8.RuneStart(text[end]) {
 		end--
 	}
 	return end

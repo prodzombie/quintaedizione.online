@@ -696,3 +696,35 @@ func TestDashboardReadsMarkdownAsVisibleText(t *testing.T) {
 		t.Fatal("the inspected definition cannot be located in the expanded entry")
 	}
 }
+
+func TestP14PreviewCompletesTheSentenceAroundTheMatch(t *testing.T) {
+	const ruling = "Quando sei prono, il movimento è limitato. " +
+		"Per raggiungere la casella davanti a te puoi strisciare oppure usare una quantità di movimento pari alla metà della tua velocità per rialzarti e quindi porre fine alla condizione."
+	const body = ruling + " Una frase successiva spiega gli attacchi."
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "conditions", Slug: "prone", Name: "Prono",
+		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Descrizione", Text: body}},
+	}}}})
+	passages := NewDashboardPassageIndex(snapshots)
+	results, err := passages.Search(context.Background(), "5.5e", "prono", "")
+	if err != nil || len(results.Items) != 1 {
+		t.Fatalf("Prono results %v, error %v", results, err)
+	}
+	hit := results.Items[0]
+	if got := hit.Before + hit.Match + hit.After; got != ruling || hit.Match != "prono" {
+		t.Errorf("passage cut off the ruling or changed its highlight: %q", got)
+	}
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), passages)
+	for _, at := range []string{"", hit.At} {
+		request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape(hit.Href)+"&at="+url.QueryEscape(at), nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		var preview DashboardPreview
+		if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil {
+			t.Fatal(err)
+		}
+		if got := preview.Before + preview.Match + preview.After; got != ruling {
+			t.Errorf("preview did not show the same complete ruling: %q", got)
+		}
+	}
+}
