@@ -17,7 +17,7 @@ templ dashboardSearch() {
 				<circle cx="10.5" cy="10.5" r="6.8"></circle><path d="m16 16 5 5"></path>
 			</svg>
 		</button>
-		<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca incantesimi, mostri, regole…" autocomplete="off" minlength="3" aria-controls="landing-search-results"/>
+		<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca…" autocomplete="off" minlength="3" aria-controls="landing-search-results"/>
 		<kbd aria-hidden="true">/</kbd>
 		<select id="landing-search-edition" data-catalog-edition aria-label="Edizione">
 			<option value="5.5e" selected>2024</option>
@@ -29,30 +29,60 @@ templ dashboardSearch() {
 templ LandingPage() {
 	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", dashboardAssets()) {
 		<div class="desk">
-			<aside class="desk-rail" aria-label="Consultazione">
-				<div id="desk-offline" role="status" hidden>
-					Indice non disponibile <button type="button">Riprova</button>
-				</div>
-				<div id="desk-partial" hidden>Risultati parziali</div>
-				<div id="landing-search-results"></div>
-				<nav id="desk-index" aria-label="Tutto il compendio">
-					<h2>Indice <span id="desk-count" role="status"></span></h2>
-					for _, group := range collections.GetGroups() {
+			<aside class="desk-sidebar" aria-label="Consultazione">
+				@dashboardSearch()
+				<div class="desk-rail">
+					<div id="desk-offline" role="status" hidden>
+						Indice non disponibile <button type="button">Riprova</button>
+					</div>
+					<div id="desk-partial" hidden>Risultati parziali</div>
+					<div id="landing-search-results"></div>
+					<nav id="desk-index" aria-label="Tutto il compendio">
+						<h2>Indice <span id="desk-count" role="status"></span></h2>
+						for _, group := range collections.GetGroups() {
+							<section>
+								<h3>{ group.Label }</h3>
+								for _, collection := range group.Collections {
+									<a href={ templ.URL("/srd/" + collection.String()) }>
+										@CollectionIcon(collection.String())
+										{ collections.Registry[collection].Title }
+									</a>
+								}
+							</section>
+						}
 						<section>
-							<h3>{ group.Label }</h3>
-							for _, collection := range group.Collections {
-								<a href={ templ.URL("/srd/" + collection.String()) }>
-									@CollectionIcon(collection.String())
-									{ collections.Registry[collection].Title }
-								</a>
-							}
+							<h3>Al tavolo</h3>
+							<a href="/srd/area/personaggi">Crea un personaggio</a>
 						</section>
-					}
-					<section>
-						<h3>Al tavolo</h3>
-						<a href="/srd/area/personaggi">Crea un personaggio</a>
-					</section>
-				</nav>
+						<section>
+							<h3>Compendio e strumenti</h3>
+							<a href="/giocare">Giocare</a>
+							<a href="/preparare">Preparare</a>
+							<a href="/srd">Compendio</a>
+							<details class="desk-tools">
+								<summary>Strumenti</summary>
+								<nav aria-label="Strumenti">
+									<a href="/combattimenti">Prepara un incontro</a>
+									<a href="/mappe">Mappe</a>
+									<a href="/generatori">Generatori</a>
+								</nav>
+							</details>
+						</section>
+					</nav>
+					<div class="desk-settings">
+						<a href="/" class="desk-brand">
+							<svg width="21" height="23" viewBox="0 0 28 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+							<path d="M14 1 27 8v14l-13 7-13-7V8zM14 1v6L6 20l8 9 8-9-8-13L1 8l5 12h16l5-12-13-1M1 22l5-2m16 0 5 2"></path>
+						</svg>
+							quintaedizione.online
+						</a>
+						@siteThemeSwitcher()
+					</div>
+					<details class="desk-credits">
+						<summary>Supporto, crediti e licenze</summary>
+						@siteFooter()
+					</details>
+				</div>
 			</aside>
 			<section class="desk-table" aria-labelledby="desk-title">
 				<div class="desk-table-head">

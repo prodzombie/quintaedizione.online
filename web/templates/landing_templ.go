@@ -88,7 +88,7 @@ func dashboardSearch() templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<form id=\"catalog-search-form\" class=\"desk-search\" action=\"/cerca\" method=\"get\" role=\"search\"><label class=\"sr-only\" for=\"landing-search-query\">Cerca nel compendio</label> <button type=\"submit\" aria-label=\"Cerca\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.8\"></circle><path d=\"m16 16 5 5\"></path></svg></button> <input id=\"landing-search-query\" data-catalog-search name=\"q\" type=\"search\" placeholder=\"Cerca incantesimi, mostri, regole…\" autocomplete=\"off\" minlength=\"3\" aria-controls=\"landing-search-results\"> <kbd aria-hidden=\"true\">/</kbd> <select id=\"landing-search-edition\" data-catalog-edition aria-label=\"Edizione\"><option value=\"5.5e\" selected>2024</option> <option value=\"5e\">2014</option></select></form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<form id=\"catalog-search-form\" class=\"desk-search\" action=\"/cerca\" method=\"get\" role=\"search\"><label class=\"sr-only\" for=\"landing-search-query\">Cerca nel compendio</label> <button type=\"submit\" aria-label=\"Cerca\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.8\"></circle><path d=\"m16 16 5 5\"></path></svg></button> <input id=\"landing-search-query\" data-catalog-search name=\"q\" type=\"search\" placeholder=\"Cerca…\" autocomplete=\"off\" minlength=\"3\" aria-controls=\"landing-search-results\"> <kbd aria-hidden=\"true\">/</kbd> <select id=\"landing-search-edition\" data-catalog-edition aria-label=\"Edizione\"><option value=\"5.5e\" selected>2024</option> <option value=\"5e\">2014</option></select></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -129,43 +129,51 @@ func LandingPage() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"desk\"><aside class=\"desk-rail\" aria-label=\"Consultazione\"><div id=\"desk-offline\" role=\"status\" hidden>Indice non disponibile <button type=\"button\">Riprova</button></div><div id=\"desk-partial\" hidden>Risultati parziali</div><div id=\"landing-search-results\"></div><nav id=\"desk-index\" aria-label=\"Tutto il compendio\"><h2>Indice <span id=\"desk-count\" role=\"status\"></span></h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<div class=\"desk\"><aside class=\"desk-sidebar\" aria-label=\"Consultazione\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = dashboardSearch().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"desk-rail\"><div id=\"desk-offline\" role=\"status\" hidden>Indice non disponibile <button type=\"button\">Riprova</button></div><div id=\"desk-partial\" hidden>Risultati parziali</div><div id=\"landing-search-results\"></div><nav id=\"desk-index\" aria-label=\"Tutto il compendio\"><h2>Indice <span id=\"desk-count\" role=\"status\"></span></h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, group := range collections.GetGroups() {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<section><h3>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<section><h3>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var7 string
 				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(group.Label)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 42, Col: 24}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 44, Col: 25}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</h3>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</h3>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				for _, collection := range group.Collections {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<a href=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var8 templ.SafeURL
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinURLErrs(templ.URL("/srd/" + collection.String()))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 44, Col: 58}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 46, Col: 59}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -176,23 +184,39 @@ func LandingPage() templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(collections.Registry[collection].Title)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 46, Col: 49}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/landing.templ`, Line: 48, Col: 50}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</a>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</a>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</section>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<section><h3>Al tavolo</h3><a href=\"/srd/area/personaggi\">Crea un personaggio</a></section></nav></aside><section class=\"desk-table\" aria-labelledby=\"desk-title\"><div class=\"desk-table-head\"><h1 id=\"desk-title\">Schede fissate</h1><div class=\"desk-switch\" role=\"group\" aria-label=\"Cambia scheda\" hidden><button type=\"button\" aria-label=\"Scheda precedente\">←</button> <span aria-live=\"polite\"></span> <button type=\"button\" aria-label=\"Scheda successiva\">→</button></div></div><p id=\"desk-unsaved\" role=\"status\" hidden>Le modifiche non verranno salvate su questo dispositivo.</p><div class=\"desk-cards\"></div><template id=\"desk-card-template\"><article class=\"desk-card\" tabindex=\"-1\"><div class=\"desk-card-head\"><div class=\"desk-card-controls\"><button type=\"button\" class=\"desk-left\" aria-label=\"Sposta a sinistra\" title=\"Sposta a sinistra\">←</button> <button type=\"button\" class=\"desk-right\" aria-label=\"Sposta a destra\" title=\"Sposta a destra\">→</button> <button type=\"button\" class=\"desk-card-close\" aria-label=\"Chiudi\" title=\"Chiudi\">×</button></div><h2></h2><small></small></div><div class=\"desk-card-reading\"><div class=\"desk-card-compact\"><div class=\"desk-card-facts\"></div></div></div><div class=\"desk-card-actions\"><button class=\"desk-expand\" type=\"button\">Espandi</button> <button class=\"desk-stash\" type=\"button\">Metti da parte</button> <a>Apri pagina</a></div></article></template><div class=\"desk-empty\"><svg width=\"96\" height=\"82\" viewBox=\"0 0 96 82\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-13 39 42)\"><rect x=\"15\" y=\"12\" width=\"46\" height=\"60\" rx=\"5\" fill=\"var(--color-bg)\"></rect> <path d=\"M24 25h23m-23 8h19m-19 8h18\"></path></g> <g transform=\"rotate(8 57 42)\" stroke=\"var(--desk-accent)\"><rect x=\"34\" y=\"10\" width=\"46\" height=\"60\" rx=\"5\" fill=\"var(--color-bg)\"></rect> <path d=\"m61 24 10 10-4 1-7 7-1 6-12-12 6-1 7-7zM53 42l-7 7M44 58h26\"></path></g></svg><p>Cerca una voce e fissala qui</p><div class=\"desk-hints\"><span><kbd>↓</kbd> Anteprima</span> <span><kbd>Invio</kbd> Apri</span> <span><kbd>⇧ Invio</kbd> Fissa</span></div></div><details class=\"desk-drawer\"><summary><span class=\"desk-drawer-count\">Cassetto (0)</span> <span class=\"desk-drawer-items\"></span></summary><ul aria-label=\"Schede messe da parte\"></ul></details></section></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<section><h3>Al tavolo</h3><a href=\"/srd/area/personaggi\">Crea un personaggio</a></section><section><h3>Compendio e strumenti</h3><a href=\"/giocare\">Giocare</a> <a href=\"/preparare\">Preparare</a> <a href=\"/srd\">Compendio</a> <details class=\"desk-tools\"><summary>Strumenti</summary><nav aria-label=\"Strumenti\"><a href=\"/combattimenti\">Prepara un incontro</a> <a href=\"/mappe\">Mappe</a> <a href=\"/generatori\">Generatori</a></nav></details></section></nav><div class=\"desk-settings\"><a href=\"/\" class=\"desk-brand\"><svg width=\"21\" height=\"23\" viewBox=\"0 0 28 30\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 1 27 8v14l-13 7-13-7V8zM14 1v6L6 20l8 9 8-9-8-13L1 8l5 12h16l5-12-13-1M1 22l5-2m16 0 5 2\"></path></svg> quintaedizione.online</a>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = siteThemeSwitcher().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><details class=\"desk-credits\"><summary>Supporto, crediti e licenze</summary>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = siteFooter().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</details></div></aside><section class=\"desk-table\" aria-labelledby=\"desk-title\"><div class=\"desk-table-head\"><h1 id=\"desk-title\">Schede fissate</h1><div class=\"desk-switch\" role=\"group\" aria-label=\"Cambia scheda\" hidden><button type=\"button\" aria-label=\"Scheda precedente\">←</button> <span aria-live=\"polite\"></span> <button type=\"button\" aria-label=\"Scheda successiva\">→</button></div></div><p id=\"desk-unsaved\" role=\"status\" hidden>Le modifiche non verranno salvate su questo dispositivo.</p><div class=\"desk-cards\"></div><template id=\"desk-card-template\"><article class=\"desk-card\" tabindex=\"-1\"><div class=\"desk-card-head\"><div class=\"desk-card-controls\"><button type=\"button\" class=\"desk-left\" aria-label=\"Sposta a sinistra\" title=\"Sposta a sinistra\">←</button> <button type=\"button\" class=\"desk-right\" aria-label=\"Sposta a destra\" title=\"Sposta a destra\">→</button> <button type=\"button\" class=\"desk-card-close\" aria-label=\"Chiudi\" title=\"Chiudi\">×</button></div><h2></h2><small></small></div><div class=\"desk-card-reading\"><div class=\"desk-card-compact\"><div class=\"desk-card-facts\"></div></div></div><div class=\"desk-card-actions\"><button class=\"desk-expand\" type=\"button\">Espandi</button> <button class=\"desk-stash\" type=\"button\">Metti da parte</button> <a>Apri pagina</a></div></article></template><div class=\"desk-empty\"><svg width=\"96\" height=\"82\" viewBox=\"0 0 96 82\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-13 39 42)\"><rect x=\"15\" y=\"12\" width=\"46\" height=\"60\" rx=\"5\" fill=\"var(--color-bg)\"></rect> <path d=\"M24 25h23m-23 8h19m-19 8h18\"></path></g> <g transform=\"rotate(8 57 42)\" stroke=\"var(--desk-accent)\"><rect x=\"34\" y=\"10\" width=\"46\" height=\"60\" rx=\"5\" fill=\"var(--color-bg)\"></rect> <path d=\"m61 24 10 10-4 1-7 7-1 6-12-12 6-1 7-7zM53 42l-7 7M44 58h26\"></path></g></svg><p>Cerca una voce e fissala qui</p><div class=\"desk-hints\"><span><kbd>↓</kbd> Anteprima</span> <span><kbd>Invio</kbd> Apri</span> <span><kbd>⇧ Invio</kbd> Fissa</span></div></div><details class=\"desk-drawer\"><summary><span class=\"desk-drawer-count\">Cassetto (0)</span> <span class=\"desk-drawer-items\"></span></summary><ul aria-label=\"Schede messe da parte\"></ul></details></section></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

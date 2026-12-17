@@ -1681,6 +1681,27 @@ class Dashboard(unittest.TestCase):
             for label, ratio in ratios:
                 self.assertGreaterEqual(ratio, 4.5, (theme, label, ratio))
 
+    def test_H09_search_uses_only_the_index_column(self):
+        self.home()
+        rail = self.page.get_by_role("complementary", name="Consultazione")
+        form = self.page.get_by_role("search")
+        expect(rail.get_by_role("search")).to_have_count(1)
+        expect(self.page.locator("header.site-nav")).to_have_count(0)
+        expect(rail.get_by_role("combobox", name="Edizione")).to_be_visible()
+        column = rail.bounding_box()
+        search = form.bounding_box()
+        desk = self.page.locator(".desk-table").bounding_box()
+        self.assertLessEqual(search["x"] + search["width"], column["x"] + column["width"])
+        self.assertLessEqual(search["y"] + search["height"], self.page.locator("#desk-index").bounding_box()["y"])
+        self.assertEqual(desk["y"], 0)
+        self.assertEqual(desk["height"], 768)
+        self.page.get_by_text("Supporto, crediti e licenze", exact=True).click()
+        expect(rail.locator("footer")).to_be_visible()
+        self.assertEqual(form.bounding_box(), search)
+        self.page.keyboard.press("/")
+        expect(self.query).to_be_focused()
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
