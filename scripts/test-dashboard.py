@@ -1401,6 +1401,21 @@ class Dashboard(unittest.TestCase):
             with self.subTest(point=point):
                 self.assertGreaterEqual(elapsed, 500)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V03_release_unused_lists_results_and_cards(self):
+        from dashboard_memory import measure_lifetimes
+
+        self.page.close()
+        checkpoints = measure_lifetimes(self.browser, self.base)
+        self.assertEqual(checkpoints["list held"]["lists"], [])
+        self.assertEqual(checkpoints["10 expanded"]["cards"], 10)
+        for label, sample in checkpoints.items():
+            with self.subTest(stage=label):
+                self.assertEqual(sample["lists"], [sample["edition"]] if label != "list held" else [])
+                self.assertEqual(sample["cards"], 10 if label == "10 expanded" else 0)
+                self.assertEqual(sample["responses"], 0)
+                self.assertEqual(sample["detached"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
