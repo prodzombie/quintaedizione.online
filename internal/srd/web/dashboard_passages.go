@@ -20,12 +20,13 @@ import (
 const dashboardPassagePageSize = 20
 
 type DashboardPassageItem struct {
-	Href    string `json:"href"`
-	Heading string `json:"heading"`
-	Before  string `json:"before"`
-	Match   string `json:"match"`
-	After   string `json:"after"`
-	At      string `json:"at"`
+	Href    string                 `json:"href"`
+	Heading string                 `json:"heading"`
+	Before  string                 `json:"before"`
+	Match   string                 `json:"match"`
+	After   string                 `json:"after"`
+	At      string                 `json:"at"`
+	Links   []DashboardPreviewLink `json:"links,omitempty"`
 }
 
 type DashboardPassagesResponse struct {
@@ -47,6 +48,7 @@ type passageSection struct {
 	href, heading, id, text string
 	folded                  string
 	foldedToByte            []uint32
+	links                   []DashboardPreviewLink
 }
 
 type passageEdition struct {
@@ -58,6 +60,7 @@ type passageEdition struct {
 type DashboardPassageIndex struct {
 	snapshots *catalog.SearchSnapshots
 	embedded  EmbeddedPassageReader
+	names     *DashboardNameIndex
 	mu        sync.Mutex
 	editions  map[string]*passageEdition
 }
@@ -68,6 +71,58 @@ func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded ...Em
 		index.embedded = embedded[0]
 	}
 	return index
+}
+
+func (index *DashboardPassageIndex) SetNameIndex(names *DashboardNameIndex) {
+	index.names = names
+}
+
+func (index *DashboardPassageIndex) knownPassageLinks(ctx context.Context, edition string, sections []passageSection) map[string]string {
+	if index.names == nil {
+		return nil
+	}
+	for _, section := range sections {
+		if len(section.links) > 0 {
+			names, err := index.names.Read(ctx, edition)
+			if err != nil {
+				return nil
+			}
+			known := make(map[string]string, len(names.Items))
+			for _, item := range names.Items {
+				known[item.Href] = item.Name
+			}
+			return known
+		}
+	}
+	return nil
+}
+
+func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) []DashboardPreviewLink {
+	if len(links) == 0 || len(known) == 0 {
+		return nil
+	}
+	result := make([]DashboardPreviewLink, 0, len(links))
+	seen := make(map[string]struct{}, len(links))
+	for _, link := range links {
+		name, ok := known[link.Href]
+		if !ok || name == "" {
+			continue
+		}
+		if _, ok := seen[link.Href]; ok {
+			continue
+		}
+		seen[link.Href] = struct{}{}
+		result = append(result, DashboardPreviewLink{Href: link.Href, Name: name})
+		if len(result) == 8 {
+			break
+		}
+	}
+	return result
+}
+
+func (index *DashboardPassageIndex) linksForSection(ctx context.Context, edition string, section passageSection) []DashboardPreviewLink {
+	known := index.knownPassageLinks(ctx, edition, []passageSection{section})
+	return filterPassageLinks(section.links, known)
 }
 
 func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, after string) (DashboardPassagesResponse, error) {
@@ -83,6 +138,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	if err != nil {
 		return DashboardPassagesResponse{}, err
 	}
+	linkNames := index.knownPassageLinks(ctx, edition, sections)
 	matches := make([]DashboardPassageItem, 0)
 	seenReferences := make(map[string]struct{})
 	afterSeen := after == ""
@@ -103,7 +159,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 					continue
 				}
 				headingAfter := passageHeadingAfter(section, end)
-				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end)}
+				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end), Links: filterPassageLinks(section.links, linkNames)}
 				if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 					break
 				}
@@ -139,7 +195,7 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			for afterEnd > end && afterEnd < len(section.text) && !utf8.RuneStart(section.text[afterEnd]) {
 				afterEnd--
 			}
-			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end)}
+			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end), Links: filterPassageLinks(section.links, linkNames)}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
@@ -242,7 +298,9 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 				revision += "|" + embeddedRevision
 			}
 			for _, section := range embeddedSections {
-				sections = append(sections, newPassageSection(section.Href, section.Heading, section.ID, section.Text))
+				entry := newPassageSection(section.Href, section.Heading, section.ID, section.Text)
+				entry.links = append([]DashboardPreviewLink(nil), section.Links...)
+				sections = append(sections, entry)
 			}
 		}
 		if revision == "" {

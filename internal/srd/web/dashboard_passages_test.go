@@ -506,6 +506,42 @@ func TestPassageDoesNotSearchSyntheticDescriptionHeadings(t *testing.T) {
 	}
 }
 
+func TestEmbeddedPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
+	store := loadActualSRDStore(t)
+	embedded := NewStoreEmbeddedPassages(store)
+	searchIndex := search.NewFuzzySearchService(persistence.NewSearchRepository(store, "5.5e"))
+	names := NewDashboardNameIndex(nil, NewIndexedEmbeddedNames(searchIndex))
+	passages := NewDashboardPassageIndex(nil, embedded)
+	passages.SetNameIndex(names)
+	found, err := passages.Search(context.Background(), "5.5e", "metà dei danni subiti", "")
+	if err != nil || len(found.Items) != 1 {
+		t.Fatalf("Concentrazione hit=%#v err=%v", found.Items, err)
+	}
+	containsExpected := func(links []DashboardPreviewLink) bool {
+		expected := false
+		for _, link := range links {
+			if link.Href == "/srd/glossario/5.5e/incapacitato" || link.Href == "/srd/regole/5.5e/le-sei-caratteristiche" {
+				expected = true
+			}
+			if strings.Contains(link.Href, "http://") || strings.Contains(link.Href, "https://") {
+				t.Fatalf("external link leaked: %#v", link)
+			}
+		}
+		return expected
+	}
+	if !containsExpected(found.Items[0].Links) {
+		t.Fatalf("passage links = %#v", found.Items[0].Links)
+	}
+	handler := DashboardPreviewHandler(names, passages)
+	target := "/dashboard/preview?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	var preview DashboardPreview
+	if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil || response.Code != http.StatusOK || !containsExpected(preview.Links) {
+		t.Fatalf("preview links status=%d body=%s err=%v", response.Code, response.Body, err)
+	}
+}
+
 type countedDetailReader struct {
 	detail catalog.Detail
 	calls  int

@@ -15,6 +15,7 @@ type EmbeddedPassageSection struct {
 	Heading string
 	ID      string
 	Text    string
+	Links   []DashboardPreviewLink
 }
 
 type EmbeddedPassageReader interface {
@@ -67,13 +68,15 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 	currentHeading := title
 	currentID := "content"
 	var current strings.Builder
+	var currentLinks []DashboardPreviewLink
 	sectionNumber := 0
 	flush := func() {
 		text := strings.TrimSpace(current.String())
 		if text != "" {
-			sections = append(sections, EmbeddedPassageSection{Href: href, Heading: currentHeading, ID: currentID, Text: text})
+			sections = append(sections, EmbeddedPassageSection{Href: href, Heading: currentHeading, ID: currentID, Text: text, Links: append([]DashboardPreviewLink(nil), currentLinks...)})
 		}
 		current.Reset()
+		currentLinks = nil
 	}
 	var textOf func(*html.Node) string
 	textOf = func(node *html.Node) string {
@@ -109,6 +112,17 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 					currentID = fmt.Sprintf("%s-section-%d", slug, sectionNumber)
 				}
 				return
+			case "a":
+				href := ""
+				for _, attr := range node.Attr {
+					if attr.Key == "href" {
+						href = attr.Val
+						break
+					}
+				}
+				if href != "" {
+					currentLinks = append(currentLinks, DashboardPreviewLink{Href: href, Name: textOf(node)})
+				}
 			case "p", "li", "br", "tr", "blockquote":
 				if current.Len() > 0 {
 					current.WriteByte(' ')
