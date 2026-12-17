@@ -292,11 +292,14 @@ func TestR12ReactionKeepsItsTriggerAndExceptionsTogether(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5e/fixture", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
 	entryStart := strings.Index(article, "<li><strong>Parata</strong>")
-	entryEnd := strings.Index(article[entryStart:], "</li>")
-	if entryStart < 0 || entryEnd < 0 {
+	if entryStart < 0 {
 		t.Fatalf("reaction entry missing: %s", article)
 	}
-	entry := article[entryStart : entryStart+entryEnd]
+	entryTail, _, found := strings.Cut(article[entryStart:], "</li>")
+	if !found {
+		t.Fatalf("reaction entry is not closed: %s", article[entryStart:])
+	}
+	entry := entryTail
 	for _, expected := range []string{"Quando viene colpito", "<strong>riduce</strong>", "Se l'attaccante è invisibile"} {
 		if !strings.Contains(entry, expected) {
 			t.Errorf("reaction trigger or exception missing from same entry: %q in %s", expected, entry)

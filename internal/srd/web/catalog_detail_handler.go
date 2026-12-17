@@ -393,7 +393,7 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 			projectedFields := page.fields(detail, false)
 			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
 				source := strings.Join(description, "\n\n")
-				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, Description: source, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
+				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
 			}
 		}
 	}

@@ -208,7 +208,6 @@ type CatalogMonsterTurn struct {
 
 type CatalogMonsterTurnAction struct {
 	Name            string
-	Description     string
 	DescriptionHTML string
 	Fields          []CatalogDetailField
 }
