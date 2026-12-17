@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 
 	monstersv1 "github.com/prodzombie/quintaedizione.api/api/proto/monsters/v1"
 	searchv1 "github.com/prodzombie/quintaedizione.api/api/proto/search/v1"
@@ -126,12 +127,22 @@ func (c *SearchClient) ListSearchDocuments(ctx context.Context) ([]SearchDocumen
 	var documents []SearchDocument
 	pageToken := ""
 	revision := ""
+	firstPage := true
+	seenTokens := map[string]struct{}{}
 	for {
 		response, err := c.service.ListSearchDocuments(ctx, &searchv1.ListSearchDocumentsRequest{PageSize: 100, PageToken: pageToken})
 		if err != nil {
 			return nil, "", err
 		}
-		revision = response.GetRevision()
+		if firstPage {
+			revision = response.GetRevision()
+			firstPage = false
+			if revision == "" {
+				return nil, "", fmt.Errorf("catalog search document response has no revision")
+			}
+		} else if response.GetRevision() != revision {
+			return nil, "", fmt.Errorf("catalog revision changed while reading search documents")
+		}
 		for _, item := range response.GetItems() {
 			facts := make([]SearchQuickFact, 0, len(item.GetQuickFacts()))
 			for _, fact := range item.GetQuickFacts() {
@@ -161,6 +172,10 @@ func (c *SearchClient) ListSearchDocuments(ctx context.Context) ([]SearchDocumen
 		if pageToken == "" {
 			return documents, revision, nil
 		}
+		if _, exists := seenTokens[pageToken]; exists {
+			return nil, "", fmt.Errorf("catalog search document pagination repeated a continuation token")
+		}
+		seenTokens[pageToken] = struct{}{}
 	}
 }
 

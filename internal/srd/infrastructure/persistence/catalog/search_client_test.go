@@ -14,12 +14,15 @@ import (
 
 type searchServer struct {
 	searchv1.UnimplementedSearchServiceServer
-	query         string
-	lang          string
-	key           string
-	pageRequests  []string
-	pageLanguages []string
-	pageKeys      []string
+	query                 string
+	lang                  string
+	key                   string
+	pageRequests          []string
+	emptyRevision         bool
+	secondRevision        string
+	repeatSecondPageToken bool
+	pageLanguages         []string
+	pageKeys              []string
 }
 
 func (s *searchServer) Search(ctx context.Context, req *searchv1.SearchRequest) (*searchv1.SearchResponse, error) {
@@ -50,12 +53,52 @@ func (s *searchServer) ListSearchDocuments(ctx context.Context, req *searchv1.Li
 	switch req.GetPageToken() {
 	case "":
 		revision := "rev-55-it"
+		if s.emptyRevision {
+			revision = ""
+		}
 		return &searchv1.ListSearchDocumentsResponse{Revision: revision, NextPageToken: "page-2", Items: []*searchv1.SearchDocument{{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", QuickFacts: []*searchv1.QuickFact{{Label: "Livello", Value: "3"}}, Sections: []*searchv1.SearchSection{{SectionId: "higher-level", Heading: "Ai livelli superiori", Text: "1d6"}}}}}, nil
 	case "page-2":
 		revision, next := "rev-55-it", ""
+		if s.secondRevision != "" {
+			revision = s.secondRevision
+		}
+		if s.repeatSecondPageToken && len(s.pageRequests) == 2 {
+			next = "page-2"
+		}
 		return &searchv1.ListSearchDocumentsResponse{Revision: revision, NextPageToken: next, Items: []*searchv1.SearchDocument{{ResourceType: "monsters", Slug: "goblin", Name: "Goblin"}}}, nil
 	default:
 		return nil, fmt.Errorf("unexpected page token %q", req.GetPageToken())
+	}
+}
+
+func TestS02InvalidCatalogPaginationDiscardsEveryPage(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		server *searchServer
+	}{
+		{name: "missing revision", server: &searchServer{emptyRevision: true}},
+		{name: "changed revision", server: &searchServer{secondRevision: "rev-new"}},
+		{name: "repeated token", server: &searchServer{repeatSecondPageToken: true}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			grpcServer := grpc.NewServer()
+			searchv1.RegisterSearchServiceServer(grpcServer, test.server)
+			go grpcServer.Serve(listener)
+			defer grpcServer.Stop()
+			client, err := NewSearchClient(context.Background(), listener.Addr().String(), SearchClientOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			documents, revision, err := client.ListSearchDocuments(context.Background())
+			if err == nil || documents != nil || revision != "" {
+				t.Fatalf("invalid snapshot returned revision=%q docs=%#v error=%v", revision, documents, err)
+			}
+		})
 	}
 }
 
