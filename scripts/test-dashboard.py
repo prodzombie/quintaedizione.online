@@ -1778,6 +1778,21 @@ class Dashboard(unittest.TestCase):
             self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
         self.assertEqual(self.page.locator(".desk-cards").evaluate("el => el.scrollLeft"), 0)
 
+    def test_C19_use_available_width_for_more_readable_columns(self):
+        self.page.set_viewport_size({"width": 1920, "height": 720})
+        cards = self.pin_names(
+            "Prono", "Attacco", "Vantaggio", "Scudo", "Fuga", "Luce", "Passo", "Dardo", "Riposo", "Corda"
+        )
+        for width, count in ((1920, 3), (2560, 4)):
+            self.page.set_viewport_size({"width": width, "height": 720})
+            expect(cards[-1]).to_be_in_viewport(ratio=0.99)
+            left = self.page.locator(".desk-cards").bounding_box()["x"]
+            boxes = [card.bounding_box() for card in cards]
+            visible = {box["x"] for box in boxes if box["x"] >= left and box["x"] + box["width"] <= width}
+            self.assertEqual(len(visible), count)
+            self.assertGreaterEqual(boxes[0]["width"], 420)
+            self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), width)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
