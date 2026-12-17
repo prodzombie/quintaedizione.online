@@ -1648,6 +1648,39 @@ class Dashboard(unittest.TestCase):
         self.assertGreater(casting.bounding_box()["y"], scaling.bounding_box()["y"])
         self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V08_reader_links_and_edition_are_legible_in_both_themes(self):
+        self.page.set_default_timeout(12000)
+        self.page.goto(self.base + "/catalog/monsters/5.5e/goblin-warrior", wait_until="domcontentloaded")
+        article = self.page.locator("article[data-catalog-resource]")
+        for theme in ("Chiaro", "Scuro"):
+            self.page.get_by_role("radio", name=theme).press("Space")
+            self.page.wait_for_function("dark => document.documentElement.classList.contains('dark') === dark",
+                                        arg=theme == "Scuro")
+            self.page.evaluate("() => Promise.all(document.getAnimations().map(anim => anim.finished))")
+            ratios = article.locator(".catalog-edition, .catalog-monster-combat a, .catalog-monster-turn a").evaluate_all(
+                """elements => {
+                    function luminance(rgb) {
+                        const [r, g, b] = rgb.match(/[0-9.]+/g).map(v => {
+                            const n = Number(v) / 255;
+                            return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+                        });
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    }
+                    return elements.map(el => {
+                        let surface = el;
+                        while (surface.parentElement && getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") {
+                            surface = surface.parentElement;
+                        }
+                        const a = luminance(getComputedStyle(el).color);
+                        const b = luminance(getComputedStyle(surface).backgroundColor);
+                        return [el.textContent, (Math.max(a, b) + .05) / (Math.min(a, b) + .05)];
+                    });
+                }""")
+            self.assertGreaterEqual(len(ratios), 3)
+            for label, ratio in ratios:
+                self.assertGreaterEqual(ratio, 4.5, (theme, label, ratio))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

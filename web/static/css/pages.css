@@ -1061,6 +1061,18 @@ html.dark .page-header-map::before { opacity: 0.04; mix-blend-mode: screen; filt
   .item-content { padding: var(--space-4); }
 }
 
+article[data-catalog-resource] {
+  --color-link: #a53125;
+  --color-text-secondary: #66645f;
+}
+.dark article[data-catalog-resource] {
+  --color-link: #ff9587;
+  --color-text-secondary: #b0aea8;
+}
+article[data-catalog-resource] a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .catalog-edition {
   margin-bottom: var(--space-2);
   color: var(--color-text-secondary);
