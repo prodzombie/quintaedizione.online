@@ -98,6 +98,43 @@ var catalogFieldLabels = map[string]string{
 	"vehicleCategory": "Categoria di veicolo", "weaponCategory": "Categoria di arma", "weaponRange": "Gittata dell’arma",
 }
 
+var catalogSizeLabels = map[string]string{
+	"Tiny": "Minuscola", "Small": "Piccola", "Medium": "Media", "Large": "Grande",
+	"Huge": "Enorme", "Gargantuan": "Mastodontica",
+}
+
+var catalogEnumLabels = map[string]map[string]map[string]string{
+	"proficiencies": {"type": {
+		"Armor": "Armature", "Artisan's Tools": "Strumenti da artigiano", "Gaming Sets": "Set da gioco",
+		"Musical Instruments": "Strumenti musicali", "Other": "Altro", "Saving Throws": "Tiri salvezza",
+		"Skills": "Abilità", "Tools": "Strumenti", "Vehicles": "Veicoli", "Weapons": "Armi",
+	}},
+	"languages": {"type": {"Exotic": "Esotico"}},
+	"feats": {"type": {
+		"ability-scores": "Punteggi di caratteristica", "epic-boon": "Dono epico",
+		"fighting-style": "Stile di combattimento", "general": "Generale", "origin": "di origine",
+	}},
+	"monsters": {
+		"type": {
+			"aberration": "Aberrazione", "beast": "Bestia", "celestial": "Celestiale", "construct": "Costrutto",
+			"dragon": "Drago", "elemental": "Elementale", "fey": "Fatato", "fiend": "Immondo", "giant": "Gigante",
+			"humanoid": "Umanoide", "monstrosity": "Mostruosità", "ooze": "Melma", "plant": "Vegetale",
+			"swarm of tiny beasts": "Sciame di bestie Minuscole", "swarm of tiny undead": "Sciame di non morti Minuscoli",
+			"undead": "Non morto",
+		},
+		"size": catalogSizeLabels,
+	},
+	"races":   {"size": catalogSizeLabels},
+	"species": {"size": catalogSizeLabels},
+}
+
+func translateCatalogEnum(kind, field, value string) string {
+	if translated := catalogEnumLabels[kind][field][value]; translated != "" {
+		return translated
+	}
+	return value
+}
+
 // A reference without a resource type gets its destination from the owning field.
 // Some related data (e.g. magic schools) has no detail RPC.
 var referenceTypes = map[string]string{
@@ -214,6 +251,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		} else {
 			field = d.value(referenceTypes[key], values[key])
 		}
+		if value, ok := values[key].(string); ok {
+			field.Value = translateCatalogEnum(d.kind, key, value)
+		}
 		if d.kind == "monsters" && key == "value" && values["proficiency"] != nil && field.Value != "0" && !strings.HasPrefix(field.Value, "-") {
 			field.Value = "+" + field.Value
 		}
@@ -223,11 +263,6 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		field.Label = catalogFieldLabels[key]
 		if field.Label == "" {
 			field.Label = detailFieldLabel(key)
-		}
-		if d.kind == "feats" && key == "type" {
-			if value, ok := values[key].(string); ok && value == "origin" {
-				field.Value = "di origine"
-			}
 		}
 		fields = append(fields, field)
 	}

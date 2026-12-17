@@ -56,3 +56,75 @@ func TestItalianLabelsCoverCatalogDetailFields(t *testing.T) {
 		t.Errorf("missing Italian labels for %s", strings.Join(keys, ", "))
 	}
 }
+
+func TestCatalogDetailsTranslateTypedEnumerations(t *testing.T) {
+	cases := []struct {
+		kind, field, raw, want string
+	}{
+		{"proficiencies", "type", "Armor", "Armature"},
+		{"proficiencies", "type", "Artisan's Tools", "Strumenti da artigiano"},
+		{"proficiencies", "type", "Gaming Sets", "Set da gioco"},
+		{"proficiencies", "type", "Musical Instruments", "Strumenti musicali"},
+		{"proficiencies", "type", "Other", "Altro"},
+		{"proficiencies", "type", "Saving Throws", "Tiri salvezza"},
+		{"proficiencies", "type", "Skills", "Abilità"},
+		{"proficiencies", "type", "Tools", "Strumenti"},
+		{"proficiencies", "type", "Vehicles", "Veicoli"},
+		{"proficiencies", "type", "Weapons", "Armi"},
+		{"languages", "type", "Exotic", "Esotico"},
+		{"languages", "type", "Standard", "Standard"},
+		{"feats", "type", "origin", "di origine"},
+		{"feats", "type", "general", "Generale"},
+		{"feats", "type", "fighting-style", "Stile di combattimento"},
+		{"feats", "type", "epic-boon", "Dono epico"},
+		{"feats", "type", "ability-scores", "Punteggi di caratteristica"},
+		{"monsters", "type", "aberration", "Aberrazione"},
+		{"monsters", "type", "beast", "Bestia"},
+		{"monsters", "type", "celestial", "Celestiale"},
+		{"monsters", "type", "construct", "Costrutto"},
+		{"monsters", "type", "dragon", "Drago"},
+		{"monsters", "type", "elemental", "Elementale"},
+		{"monsters", "type", "fey", "Fatato"},
+		{"monsters", "type", "fiend", "Immondo"},
+		{"monsters", "type", "giant", "Gigante"},
+		{"monsters", "type", "humanoid", "Umanoide"},
+		{"monsters", "type", "monstrosity", "Mostruosità"},
+		{"monsters", "type", "ooze", "Melma"},
+		{"monsters", "type", "plant", "Vegetale"},
+		{"monsters", "type", "swarm of tiny beasts", "Sciame di bestie Minuscole"},
+		{"monsters", "type", "swarm of tiny undead", "Sciame di non morti Minuscoli"},
+		{"monsters", "type", "undead", "Non morto"},
+		{"monsters", "size", "Tiny", "Minuscola"},
+		{"monsters", "size", "Small", "Piccola"},
+		{"monsters", "size", "Medium", "Media"},
+		{"monsters", "size", "Large", "Grande"},
+		{"monsters", "size", "Huge", "Enorme"},
+		{"monsters", "size", "Gargantuan", "Mastodontica"},
+		{"races", "size", "Medium", "Media"},
+		{"species", "size", "Medium", "Media"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind+"/"+tc.field+"/"+tc.raw, func(t *testing.T) {
+			page := catalogPage{kind: tc.kind}
+			input := map[string]any{tc.field: tc.raw}
+			fields := page.fields(input, false)
+			got := ""
+			for _, field := range fields {
+				if field.Label == catalogFieldLabels[tc.field] {
+					got = field.Value
+					break
+				}
+			}
+			if got != tc.want {
+				t.Errorf("display value for %s=%q is %q, want %q", tc.field, tc.raw, got, tc.want)
+			}
+			if input[tc.field] != tc.raw {
+				t.Errorf("translation changed source value to %#v", input[tc.field])
+			}
+		})
+	}
+	unknown := catalogPage{kind: "monsters"}.fields(map[string]any{"type": "psionic"}, false)
+	if len(unknown) != 1 || unknown[0].Value != "psionic" {
+		t.Errorf("unknown monster type = %#v, want preserved source value", unknown)
+	}
+}
