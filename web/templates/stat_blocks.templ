@@ -112,21 +112,49 @@ templ MonsterStatBlock(m models.MonsterStatBlock) {
 
 templ ClassStatBlock(c models.ClassStatBlock) {
 	<div class="stat-block">
-		if c.DescriptionHTML != "" {
-			<div class="stat-block-description">
-				@templ.Raw(c.DescriptionHTML)
-			</div>
+		if c.HitDie != "" || c.ProficienciesHTML != "" {
+			<section class="class-essentials" aria-labelledby="class-essentials-title">
+				<h2 id="class-essentials-title">Essenziali della classe</h2>
+				if c.HitDie != "" {
+					<p><strong>Dado vita:</strong> { c.HitDie }</p>
+				}
+				if c.ProficienciesHTML != "" {
+					<h3>Competenze</h3>
+					<div class="stat-block-description">
+						@templ.Raw(c.ProficienciesHTML)
+					</div>
+				}
+			</section>
 		}
-		if c.ProficienciesHTML != "" {
-			<div class="stat-block-description">
-				@templ.Raw(c.ProficienciesHTML)
-			</div>
+		if len(c.Progression) > 0 {
+			<section class="class-progression-summary" aria-labelledby="class-progression-title">
+				<h2 id="class-progression-title">Progressione della classe</h2>
+				<table>
+					<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
+					<tbody>
+						for _, feature := range c.Progression {
+							<tr><th scope="row">{ strconv.Itoa(feature.Level) }</th><td><a href={ "#" + feature.Anchor }>{ feature.Name }</a></td></tr>
+						}
+					</tbody>
+				</table>
+			</section>
+		}
+		if c.DescriptionHTML != "" {
+			<section class="class-description" aria-labelledby="class-description-title">
+				<h2 id="class-description-title">Descrizione della classe</h2>
+				<div class="stat-block-description">
+					@templ.Raw(c.DescriptionHTML)
+				</div>
+			</section>
 		}
 		if len(c.Features) > 0 {
 			<hr class="stat-block-divider"/>
 			<h2>Privilegi di classe</h2>
 			for _, f := range c.Features {
-				<h3>{ f.Name } (Livello { strconv.Itoa(f.Level) })</h3>
+				<h3 id={ f.Anchor }>{ f.Name }</h3>
+				if f.Level > 0 {
+					<p class="class-feature-level">Livello { strconv.Itoa(f.Level) }</p>
+				}
 				<div class="stat-block-description">
 					@templ.Raw(f.DescriptionHTML)
 				</div>
@@ -141,7 +169,10 @@ templ ClassStatBlock(c models.ClassStatBlock) {
 				</div>
 			}
 			for _, f := range sc.Features {
-				<h3>{ f.Name } (Livello { strconv.Itoa(f.Level) })</h3>
+				<h3 id={ f.Anchor }>{ f.Name }</h3>
+				if f.Level > 0 {
+					<p class="class-feature-level">Livello { strconv.Itoa(f.Level) }</p>
+				}
 				<div class="stat-block-description">
 					@templ.Raw(f.DescriptionHTML)
 				</div>
