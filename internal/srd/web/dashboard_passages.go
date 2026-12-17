@@ -95,86 +95,73 @@ func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) [
 }
 
 func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, after string) (DashboardPassagesResponse, error) {
+	response := DashboardPassagesResponse{Items: []DashboardPassageItem{}}
 	query = strings.TrimSpace(query)
 	if !utf8.ValidString(query) || utf8.RuneCountInString(query) < 3 {
-		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
+		return response, nil
 	}
 	needle := foldPassageText(query).text
 	if needle == "" {
-		return DashboardPassagesResponse{Items: []DashboardPassageItem{}}, nil
+		return response, nil
 	}
 	revision, sections, err := index.Sections(ctx, edition)
 	if err != nil {
 		return DashboardPassagesResponse{}, err
 	}
-	matches := make([]DashboardPassageItem, 0)
-	seenReferences := make(map[string]struct{})
-	afterSeen := after == ""
+	var matchedHref string
 	for _, section := range sections {
 		if err := ctx.Err(); err != nil {
 			return DashboardPassagesResponse{}, err
 		}
-		if _, seen := seenReferences[section.href]; seen {
+		// Sections are sorted by destination. Only the first hit per destination counts.
+		if section.href == matchedHref {
 			continue
 		}
-		foldedHeading := foldPassageText(section.heading)
-		if section.heading != "" && section.id != "content" && !syntheticPassageHeading(foldedHeading.text) {
-			headingAt := strings.Index(foldedHeading.text, needle)
-			if headingAt >= 0 {
-				start := int(foldedHeading.toOriginal[headingAt])
-				end := int(foldedHeading.toOriginal[headingAt+len(needle)])
-				if start >= len(section.heading) || end > len(section.heading) || end <= start {
-					continue
-				}
-				headingAfter := passageHeadingAfter(section, end)
-				item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Before: section.heading[:start], Match: section.heading[start:end], After: headingAfter, At: makePassageHeadingLocator(revision, section, start, end), Links: section.links}
-				if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
-					break
-				}
+		item := DashboardPassageItem{Href: section.href, Links: section.links}
+		heading := foldPassageText(section.heading)
+		if at := strings.Index(heading.text, needle); at >= 0 && section.id != "content" && !syntheticPassageHeading(heading.text) {
+			start, end := int(heading.toOriginal[at]), int(heading.toOriginal[at+len(needle)])
+			if start >= len(section.heading) || end > len(section.heading) || end <= start {
 				continue
 			}
-		}
-		searchText := section.folded
-		from := 0
-		for from <= len(searchText)-len(needle) {
-			indexAt := strings.Index(searchText[from:], needle)
-			if indexAt < 0 {
-				break
+			item.Heading = passageTimingHeading(section.id, section.heading)
+			item.Before, item.Match = section.heading[:start], section.heading[start:end]
+			item.After = passageHeadingAfter(section, end)
+			item.At = encodePassageLocator(revision, section, passageLocator{Start: start, End: end, Heading: true})
+		} else {
+			at := strings.Index(section.folded, needle)
+			if at < 0 {
+				continue
 			}
-			foldedStart := from + indexAt
-			foldedEnd := foldedStart + len(needle)
-			start := int(section.foldedToByte[foldedStart])
-			end := int(section.foldedToByte[foldedEnd])
+			start, end := int(section.foldedToByte[at]), int(section.foldedToByte[at+len(needle)])
 			if start >= len(section.text) || end > len(section.text) || !utf8.RuneStart(section.text[start]) || end < len(section.text) && !utf8.RuneStart(section.text[end]) {
-				from = start + 1
 				continue
 			}
-			before, afterText := passageContext(section.text, start, end)
-			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: before, Match: section.text[start:end], After: afterText, At: makePassageLocator(revision, section, start, end), Links: section.links}
-			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
-				break
-			}
-			from = foldedEnd
+			item.Heading = section.heading
+			item.Before, item.After = passageContext(section.text, start, end)
+			item.Match = section.text[start:end]
+			item.At = encodePassageLocator(revision, section, passageLocator{Start: start, End: end})
 		}
-		if len(matches) > dashboardPassagePageSize {
+		matchedHref = section.href
+		if after != "" {
+			if item.At == after {
+				after = ""
+			}
+			continue
+		}
+		if len(response.Items) == dashboardPassagePageSize {
+			response.Next = response.Items[len(response.Items)-1].At
 			break
 		}
+		response.Items = append(response.Items, item)
 	}
-	if !afterSeen {
+	if after != "" {
 		return DashboardPassagesResponse{}, fmt.Errorf("invalid passage continuation")
-	}
-	response := DashboardPassagesResponse{Items: matches}
-	if len(matches) > dashboardPassagePageSize {
-		response.Next = matches[dashboardPassagePageSize-1].At
-		response.Items = matches[:dashboardPassagePageSize]
 	}
 	return response, nil
 }
 
 func passageHeadingAfter(section passageSection, end int) string {
-	if end < 0 || end > len(section.heading) {
-		return ""
-	}
 	suffix := section.heading[end:]
 	body := section.text[:previewEnd(section.text, 180)]
 	if body == "" {
@@ -288,21 +275,6 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 	return entry.revision, entry.sections, nil
 }
 
-func addPassagePageItem(matches *[]DashboardPassageItem, seen map[string]struct{}, item DashboardPassageItem, after string, afterSeen *bool) bool {
-	if _, exists := seen[item.Href]; exists {
-		return false
-	}
-	seen[item.Href] = struct{}{}
-	if !*afterSeen {
-		if item.At == after {
-			*afterSeen = true
-		}
-		return false
-	}
-	*matches = append(*matches, item)
-	return true
-}
-
 type foldedPassageText struct {
 	text       string
 	toOriginal []uint32
@@ -392,14 +364,6 @@ func (index *DashboardPassageIndex) edition(edition string) *passageEdition {
 		index.editions[edition] = entry
 	}
 	return entry
-}
-
-func makePassageLocator(revision string, section passageSection, start, end int) string {
-	return encodePassageLocator(revision, section, passageLocator{Start: start, End: end})
-}
-
-func makePassageHeadingLocator(revision string, section passageSection, start, end int) string {
-	return encodePassageLocator(revision, section, passageLocator{Start: start, End: end, Heading: true})
 }
 
 func encodePassageLocator(revision string, section passageSection, locator passageLocator) string {

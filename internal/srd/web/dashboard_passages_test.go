@@ -180,7 +180,10 @@ func TestP08ContinuationPagesThroughStableDistinctReferences(t *testing.T) {
 	items := make([]catalog.SearchDocument, 21)
 	for i := range items {
 		slug := fmt.Sprintf("item-%02d", i)
-		items[i] = catalog.SearchDocument{ResourceType: "spells", Slug: slug, Name: slug, Sections: []catalog.SearchSection{{ID: "description", Heading: "Descrizione", Text: "ricerca stabile"}}}
+		items[i] = catalog.SearchDocument{ResourceType: "spells", Slug: slug, Name: slug, Sections: []catalog.SearchSection{
+			{ID: "description", Heading: "Descrizione", Text: "ricerca stabile, ricerca stabile"},
+			{ID: "higher-level", Heading: "Ai livelli superiori", Text: "ricerca stabile"},
+		}}
 	}
 	handler := catalogPassagesHandler(namesSnapshotReader{items: items})
 	readPage := func(after string) DashboardPassagesResponse {
@@ -204,6 +207,9 @@ func TestP08ContinuationPagesThroughStableDistinctReferences(t *testing.T) {
 	first := readPage("")
 	if len(first.Items) != 20 || first.Next == "" {
 		t.Fatalf("first page count=%d next=%q", len(first.Items), first.Next)
+	}
+	if last := first.Items[19]; last.Heading != "Descrizione" || last.Before != "" {
+		t.Fatalf("expected the first match at the page boundary, got %#v", last)
 	}
 	second := readPage(first.Next)
 	if len(second.Items) != 1 || second.Next != "" || second.Items[0].Href != "/catalog/spells/5.5e/item-20" {
@@ -245,7 +251,7 @@ func TestP09PreviewReturnsFactsAndOpeningDefinitionWithoutFullPayload(t *testing
 
 func TestP10LocatorUsesSectionDigestAcrossRevisions(t *testing.T) {
 	section := newPassageSection("/catalog/conditions/5.5e/prono", "Prono", "definition", "Una creatura prona può strisciare oppure rialzarsi.")
-	locator := makePassageLocator("old-revision", section, 4, 12)
+	locator := encodePassageLocator("old-revision", section, passageLocator{Start: 4, End: 12})
 	var restored DashboardPreview
 	if !restorePassage(&restored, []passageSection{section}, section.href, locator) {
 		t.Fatal("unchanged passage became unavailable after an unrelated revision change")
@@ -439,7 +445,7 @@ func TestP11NestedActionPhraseIsAnchoredInItsOwnField(t *testing.T) {
 		t.Fatalf("sections=%#v err=%v", sections, err)
 	}
 	start := strings.Index(sections[0].text, "Disimpegno")
-	at := makePassageLocator(revision, sections[0], start, start+len("Disimpegno"))
+	at := encodePassageLocator(revision, sections[0], passageLocator{Start: start, End: start + len("Disimpegno")})
 	detail := catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true, Fields: map[string]any{
 		"actions":      []any{map[string]any{"name": "Fendente", "description": "Questo attacco può essere evitato con Disimpegno."}},
 		"bonusActions": []any{map[string]any{"name": "Fuga agile", "description": "Il goblin effettua Disimpegno o Nascondersi."}},
