@@ -107,6 +107,9 @@ func dashboardCatalogEntryData(detail catalog.Detail, edition string) models.Cat
 	} else if description, ok := detail.Fields["descriptionParagraphs"]; ok {
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	}
+	for i, paragraph := range data.DescriptionParagraphs {
+		data.DescriptionParagraphs[i] = dashboardProse(paragraph)
+	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.Fields = (catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}).fields(detail.Fields, true)
 	return data

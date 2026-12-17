@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"golang.org/x/net/html"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -253,7 +254,7 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 					if section.ID == "" || section.Text == "" {
 						continue
 					}
-					sections = append(sections, newPassageSection(href, section.Heading, section.ID, section.Text))
+					sections = append(sections, newPassageSection(href, section.Heading, section.ID, dashboardProse(section.Text)))
 				}
 			}
 		}
@@ -374,6 +375,24 @@ func foldPassageText(value string) foldedPassageText {
 		}
 	}
 	return foldedPassageText{text: folded.String(), toOriginal: positions}
+}
+
+// Match the words a DM sees, so inline emphasis and links never interrupt
+// a query or shift its highlight in the expanded card.
+func dashboardProse(source string) string {
+	if !strings.ContainsAny(source, "*_[`#|") {
+		return source
+	}
+	tokens := html.NewTokenizer(strings.NewReader(renderCatalogProse(source)))
+	var visible strings.Builder
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			return strings.TrimSpace(visible.String())
+		case html.TextToken:
+			visible.Write(tokens.Text())
+		}
+	}
 }
 
 func newPassageSection(href, heading, id, text string) passageSection {

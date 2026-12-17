@@ -674,3 +674,25 @@ func TestPinnedDefinitionRestoresOnlyTheInspectedExcerpt(t *testing.T) {
 		t.Fatalf("restored extra context %q or %q around pinned definition", saved.Before, saved.After)
 	}
 }
+
+func TestDashboardReadsMarkdownAsVisibleText(t *testing.T) {
+	source := "**Movimento limitato.** Puoi [strisciare](/regole) o *rialzarti*. 2 * 3 = 6."
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "conditions", Slug: "prone", Name: "Prono",
+		Sections: []catalog.SearchSection{{ID: "description", Heading: "Prono", Text: source}},
+	}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	index := NewDashboardPassageIndex(snapshots)
+	_, sections, err := index.Sections(context.Background(), "5.5e")
+	if err != nil || len(sections) != 1 {
+		t.Fatalf("sections: %d, error = %v", len(sections), err)
+	}
+	const visible = "Movimento limitato. Puoi strisciare o rialzarti. 2 * 3 = 6."
+	if sections[0].text != visible {
+		t.Fatalf("opening definition = %q", sections[0].text)
+	}
+	data := dashboardCatalogEntryData(catalog.Detail{ResourceType: "conditions", Slug: "prone", Fields: map[string]any{"description": source}}, "5.5e")
+	if !markDashboardPassage(&data, visible, sections[0]) || !data.PassageSelected {
+		t.Fatal("the inspected definition cannot be located in the expanded entry")
+	}
+}
