@@ -127,16 +127,14 @@ func (c *SearchClient) ListSearchDocuments(ctx context.Context) ([]SearchDocumen
 	var documents []SearchDocument
 	pageToken := ""
 	revision := ""
-	firstPage := true
 	seenTokens := map[string]struct{}{}
 	for {
 		response, err := c.service.ListSearchDocuments(ctx, &searchv1.ListSearchDocumentsRequest{PageSize: 100, PageToken: pageToken})
 		if err != nil {
 			return nil, "", err
 		}
-		if firstPage {
+		if pageToken == "" {
 			revision = response.GetRevision()
-			firstPage = false
 			if revision == "" {
 				return nil, "", fmt.Errorf("catalog search document response has no revision")
 			}
