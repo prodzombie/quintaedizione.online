@@ -1879,7 +1879,12 @@ class Dashboard(unittest.TestCase):
         term = preview.get_by_role("link", name="Concentrazione")
         expect(term).to_have_attribute("href", linked)
         term.focus()
-        expect(self.page.get_by_role("region", name="Anteprima di Concentrazione")).to_be_visible()
+        child = self.page.get_by_role("region", name="Anteprima di Concentrazione")
+        expect(child).to_be_visible()
+        child.get_by_role("link", name="Concentrazione").press("Tab")
+        expect(child).to_have_count(0)
+        expect(preview).to_have_count(0)
+        expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
 
 
     def test_M05_late_passage_updates_the_open_touch_sheet(self):

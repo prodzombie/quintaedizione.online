@@ -46,6 +46,12 @@
         returningFocus = false;
     }
 
+    function lastPreviewLink(layer) {
+        // Related links can arrive after the preview has opened.
+        const links = layer.panel.querySelectorAll('a[href]');
+        return links[links.length - 1];
+    }
+
     document.addEventListener('keydown', event => {
         if (!inspection || event.isComposing) return;
         if (event.key === 'Escape') {
@@ -54,17 +60,18 @@
             return;
         }
         if (event.key !== 'Tab') return;
-        // Related links can arrive after the preview has opened.
-        const controls = inspection.panel.querySelectorAll('button, a[href]');
+        const first = inspection.panel.querySelector('button');
         if (!event.shiftKey && event.target === inspection.trigger) {
             event.preventDefault();
-            controls[0].focus();
-        } else if (event.shiftKey && event.target === controls[0]) {
+            first.focus();
+        } else if (event.shiftKey && event.target === first) {
             event.preventDefault();
             closePreview();
-        } else if (!event.shiftKey && event.target === controls[controls.length - 1]) {
-            // Resume the normal tab sequence just after the source reference.
-            closePreview();
+        } else if (!event.shiftKey && event.target === lastPreviewLink(inspection)) {
+            // Let Tab resume after the source, skipping parents with no links left.
+            let layer = inspection;
+            while (layer.parent && layer.trigger === lastPreviewLink(layer.parent)) layer = layer.parent;
+            closePreview(layer);
         }
     });
 
