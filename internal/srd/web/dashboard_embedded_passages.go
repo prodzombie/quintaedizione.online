@@ -68,6 +68,7 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 	currentHeading := title
 	currentID := "content"
 	var current strings.Builder
+	space := false
 	var currentLinks []DashboardPreviewLink
 	sectionNumber := 0
 	flush := func() {
@@ -76,6 +77,7 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 			sections = append(sections, EmbeddedPassageSection{Href: href, Heading: currentHeading, ID: currentID, Text: text, Links: append([]DashboardPreviewLink(nil), currentLinks...)})
 		}
 		current.Reset()
+		space = false
 		currentLinks = nil
 	}
 	var textOf func(*html.Node) string
@@ -123,26 +125,29 @@ func embeddedHTMLSections(href, title, slug, body string) []EmbeddedPassageSecti
 				if href != "" {
 					currentLinks = append(currentLinks, DashboardPreviewLink{Href: href, Name: textOf(node)})
 				}
-			case "p", "li", "br", "tr", "blockquote":
-				if current.Len() > 0 {
-					current.WriteByte(' ')
-				}
+			case "p", "li", "br", "tr", "blockquote", "th", "td":
+				space = true
 			}
 		}
 		if node.Type == html.TextNode {
 			value := strings.TrimSpace(node.Data)
-			if value != "" {
-				if current.Len() > 0 {
-					current.WriteByte(' ')
-				}
-				current.WriteString(value)
+			if value == "" {
+				space = space || node.Data != ""
+				return
 			}
+			// A tag is not a word boundary. Inline markup often touches
+			// punctuation or follows an apostrophe in the Italian text.
+			if current.Len() > 0 && (space || !strings.HasPrefix(node.Data, value)) {
+				current.WriteByte(' ')
+			}
+			current.WriteString(value)
+			space = !strings.HasSuffix(node.Data, value)
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			walk(child)
 		}
 		if node.Type == html.ElementNode && (node.Data == "p" || node.Data == "li" || node.Data == "br" || node.Data == "tr" || node.Data == "blockquote") {
-			current.WriteByte(' ')
+			space = true
 		}
 	}
 	walk(doc)

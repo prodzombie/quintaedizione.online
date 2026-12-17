@@ -558,6 +558,9 @@ func htmlText(fragment string) string {
 	visit = func(node *htmlparser.Node) {
 		if node.Type == htmlparser.TextNode {
 			text.WriteString(node.Data)
+		}
+		switch node.Data {
+		case "p", "li", "tr", "th", "td", "br", "blockquote":
 			text.WriteByte(' ')
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
@@ -613,5 +616,13 @@ func TestPassagesUseOnlyDestinationsAvailableInTheNameIndex(t *testing.T) {
 	}
 	if len(hits.Items) != 2 || hits.Items[0].Href != "/catalog/spells/5.5e/fireball" || hits.Items[1].Href != "/srd/incantesimi/5.5e/altra" {
 		t.Fatalf("want the catalog hit and the unresolved same-name entry, got %s", response.Body)
+	}
+}
+
+func TestEmbeddedPassagePunctuationFollowsVisibleInlineText(t *testing.T) {
+	body := "<p>L’<strong>azione</strong> di <em>Disimpegno</em>.</p>\n<p>Una seconda <a href=\"/voce\">frase</a>!</p>"
+	sections := embeddedHTMLSections("/voce", "Regola", "regola", body)
+	if len(sections) != 1 || sections[0].Text != "L’azione di Disimpegno. Una seconda frase!" {
+		t.Fatalf("reading order and punctuation = %#v", sections)
 	}
 }
