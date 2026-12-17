@@ -158,7 +158,13 @@ func registerDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapsh
 	mux.Handle("GET /dashboard/passages", dashboardPassagesIndexHandler(passages, defaultEdition))
 	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
 	if readers != nil {
-		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages))
+		var embedded []*StoreEmbeddedPassages
+		for _, reader := range passageReaders {
+			if storeReader, ok := reader.(*StoreEmbeddedPassages); ok {
+				embedded = append(embedded, storeReader)
+			}
+		}
+		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages, embedded...))
 	}
 }
 

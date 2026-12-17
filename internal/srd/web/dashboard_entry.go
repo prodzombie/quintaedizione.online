@@ -1,14 +1,19 @@
 package web
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	stdhtml "html"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	siteTemplates "github.com/emiliopalmerini/quintaedizione.online/web/templates"
+	htmlparser "golang.org/x/net/html"
 )
 
-func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]CatalogDetailReader, passages *DashboardPassageIndex) http.Handler {
+func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]CatalogDetailReader, passages *DashboardPassageIndex, embeddedReaders ...*StoreEmbeddedPassages) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ref := r.URL.Query().Get("ref")
 		edition, ok := referenceEdition(ref)
@@ -32,8 +37,16 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			http.NotFound(w, r)
 			return
 		}
-		resource, routeEdition, slug, classSlug, ok := catalogReference(ref)
-		if !ok || routeEdition != edition {
+		resource, routeEdition, slug, classSlug, catalogRef := catalogReference(ref)
+		if !catalogRef {
+			if len(embeddedReaders) > 0 && embeddedReaders[0] != nil {
+				serveEmbeddedDashboardEntry(w, r, ref, edition, names, passages, embeddedReaders[0])
+				return
+			}
+			http.NotFound(w, r)
+			return
+		}
+		if routeEdition != edition {
 			http.NotFound(w, r)
 			return
 		}
@@ -63,6 +76,165 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			http.Error(w, "catalog entry render failed", http.StatusInternalServerError)
 		}
 	})
+}
+
+func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, names *DashboardNameIndex, passages *DashboardPassageIndex, reader *StoreEmbeddedPassages) {
+	collection, slug, ok := embeddedReference(ref)
+	if !ok || reader.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	items, _ := reader.store.Query(collection, nil, 0, 0)
+	var body, title string
+	for _, item := range items {
+		source, _ := item["_source_short"].(string)
+		itemSlug, _ := item["_id"].(string)
+		if source != edition || itemSlug != slug {
+			continue
+		}
+		title, _ = item["title"].(string)
+		body, _ = item["content"].(string)
+		if body == "" {
+			body, _ = item["raw_content"].(string)
+		}
+		break
+	}
+	if body == "" {
+		http.NotFound(w, r)
+		return
+	}
+	known, err := names.Read(r.Context(), edition)
+	if err != nil {
+		http.Error(w, "catalog names unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	knownLinks := make(map[string]struct{}, len(known.Items))
+	for _, item := range known.Items {
+		knownLinks[item.Href] = struct{}{}
+	}
+	selectedID := ""
+	if encoded := r.URL.Query().Get("at"); encoded != "" {
+		_, sections, err := passages.Sections(r.Context(), edition)
+		var selected DashboardPreview
+		if err != nil || !restorePassage(&selected, sections, ref, encoded) {
+			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
+			return
+		}
+		var locator passageLocator
+		decoded, decodeErr := base64.RawURLEncoding.DecodeString(encoded)
+		if decodeErr != nil || json.Unmarshal(decoded, &locator) != nil {
+			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
+			return
+		}
+		selectedID = locator.Section
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte("<article class=\"embedded-entry\""))
+	if selectedID == "content" {
+		_, _ = w.Write([]byte(" data-passage"))
+	}
+	_, _ = w.Write([]byte("><h2>" + stdhtml.EscapeString(title) + "</h2>"))
+	_, _ = w.Write([]byte(sanitizeEmbeddedEntry(body, slug, selectedID, knownLinks)))
+	_, _ = w.Write([]byte("</article>"))
+}
+
+func embeddedReference(ref string) (collection, slug string, ok bool) {
+	parsed, err := url.Parse(ref)
+	if err != nil || parsed.IsAbs() || parsed.Host != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", "", false
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) != 4 || parts[0] != "srd" {
+		return "", "", false
+	}
+	collection, edition, slug := parts[1], parts[2], parts[3]
+	if edition != "5e" && edition != "5.5e" || embeddedHref(collection, edition, slug) != ref {
+		return "", "", false
+	}
+	return collection, slug, true
+}
+
+func sanitizeEmbeddedEntry(body, slug, selectedID string, knownLinks map[string]struct{}) string {
+	root, err := htmlparser.Parse(strings.NewReader(body))
+	if err != nil {
+		return ""
+	}
+	var out strings.Builder
+	var visit func(*htmlparser.Node)
+	sectionNumber := 0
+	visit = func(node *htmlparser.Node) {
+		if node.Type == htmlparser.TextNode {
+			out.WriteString(stdhtml.EscapeString(node.Data))
+			return
+		}
+		if node.Type != htmlparser.ElementNode {
+			for child := node.FirstChild; child != nil; child = child.NextSibling {
+				visit(child)
+			}
+			return
+		}
+		if node.Data == "script" || node.Data == "style" || node.Data == "iframe" || node.Data == "object" {
+			return
+		}
+		if !safeEmbeddedTag(node.Data) {
+			for child := node.FirstChild; child != nil; child = child.NextSibling {
+				visit(child)
+			}
+			return
+		}
+		id := ""
+		if isEmbeddedHeading(node.Data) {
+			sectionNumber++
+			id = slug + "-section-" + strconv.Itoa(sectionNumber)
+			for _, attribute := range node.Attr {
+				if attribute.Key == "id" && attribute.Val != "" {
+					id = attribute.Val
+					break
+				}
+			}
+		}
+		out.WriteByte('<')
+		out.WriteString(node.Data)
+		if id == selectedID {
+			out.WriteString(" data-passage")
+		}
+		if node.Data == "a" {
+			for _, attribute := range node.Attr {
+				if attribute.Key != "href" {
+					continue
+				}
+				if _, ok := knownLinks[attribute.Val]; ok {
+					out.WriteString(" href=\"")
+					out.WriteString(stdhtml.EscapeString(attribute.Val))
+					out.WriteByte('"')
+				}
+			}
+		}
+		out.WriteByte('>')
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+		if node.Data != "br" {
+			out.WriteString("</")
+			out.WriteString(node.Data)
+			out.WriteByte('>')
+		}
+	}
+	visit(root)
+	return out.String()
+}
+
+func safeEmbeddedTag(tag string) bool {
+	switch tag {
+	case "article", "section", "div", "p", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "blockquote", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "br", "a", "dl", "dt", "dd", "span", "code", "pre", "sup", "sub", "hr":
+		return true
+	default:
+		return false
+	}
+}
+
+func isEmbeddedHeading(tag string) bool {
+	return tag == "h1" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
 }
 
 func catalogReference(ref string) (resource, edition, slug, classSlug string, ok bool) {

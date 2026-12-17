@@ -12,8 +12,11 @@ import (
 
 	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	htmlparser "golang.org/x/net/html"
 )
 
 func TestP01PassagesMatchWithinOneCatalogSection(t *testing.T) {
@@ -348,6 +351,62 @@ func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 		t.Fatalf("entry fragment status=%d body=%s", response.Code, body)
 	}
 }
+
+func TestP12EmbeddedRuleEntryKeepsFullCoperturaSection(t *testing.T) {
+	store := loadActualSRDStore(t)
+	embedded := NewStoreEmbeddedPassages(store)
+	sections, _, err := embedded.ListDashboardPassages(context.Background(), "5.5e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var coverage EmbeddedPassageSection
+	for _, section := range sections {
+		if section.Href == "/srd/regole/5.5e/combattimento" && section.Heading == "Copertura" {
+			coverage = section
+			break
+		}
+	}
+	if coverage.Text == "" {
+		t.Fatal("actual Combattimento source has no Copertura section")
+	}
+	passageIndex := NewDashboardPassageIndex(nil, embedded)
+	found, err := passageIndex.Search(context.Background(), "5.5e", "i gradi non sono cumulativi", "")
+	if err != nil || len(found.Items) != 1 || found.Items[0].Heading != "Copertura" {
+		t.Fatalf("Copertura passage=%#v err=%v", found.Items, err)
+	}
+	searchIndex := search.NewFuzzySearchService(persistence.NewSearchRepository(store, "5.5e"))
+	names := NewDashboardNameIndex(nil, NewIndexedEmbeddedNames(searchIndex))
+	handler := DashboardEntryHandler(names, nil, passageIndex, embedded)
+	target := "/dashboard/entry?ref=" + url.QueryEscape(coverage.Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Copertura") || !strings.Contains(normalizePassageText(htmlText(body)), normalizePassageText(coverage.Text)) || !strings.Contains(body, `href="/srd/regole/5.5e/le-sei-caratteristiche"`) || strings.Contains(body, "<html") || strings.Contains(body, "<script>") {
+		t.Fatalf("embedded full rule status=%d length=%d body=%s", response.Code, len(body), body)
+	}
+}
+
+func htmlText(fragment string) string {
+	root, err := htmlparser.Parse(strings.NewReader(fragment))
+	if err != nil {
+		return ""
+	}
+	var text strings.Builder
+	var visit func(*htmlparser.Node)
+	visit = func(node *htmlparser.Node) {
+		if node.Type == htmlparser.TextNode {
+			text.WriteString(node.Data)
+			text.WriteByte(' ')
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+	}
+	visit(root)
+	return text.String()
+}
+
+func normalizePassageText(value string) string { return strings.Join(strings.Fields(value), " ") }
 
 type embeddedPassageFixture struct{ sections []EmbeddedPassageSection }
 
