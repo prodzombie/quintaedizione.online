@@ -728,3 +728,27 @@ func TestP14PreviewCompletesTheSentenceAroundTheMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestP15LongUnpunctuatedPassageUsesWholeContextWords(t *testing.T) {
+	const before, after = "pericolosità ", " risoluzione"
+	body := strings.Repeat(before, 12) + "attacco" + strings.Repeat(after, 32)
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{
+		ResourceType: "conditions", Slug: "prova", Name: "Prova",
+		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Descrizione", Text: body}},
+	}}}})
+	passages := NewDashboardPassageIndex(snapshots)
+	results, err := passages.Search(context.Background(), "5.5e", "attacco", "")
+	if err != nil || len(results.Items) != 1 {
+		t.Fatalf("got %v, error %v", results, err)
+	}
+	hit := results.Items[0]
+	if hit.Before != strings.Repeat(before, 80/len(before)) || hit.Match != "attacco" || hit.After != strings.Repeat(after, 80/len(after)) {
+		t.Errorf("excerpt split a word: %q, %q, %q", hit.Before, hit.Match, hit.After)
+	}
+	_, sections, err := passages.Sections(context.Background(), "5.5e")
+	var saved DashboardPreview
+	if err != nil || !restorePassage(&saved, sections, hit.Href, hit.At) ||
+		saved.Before != hit.Before || saved.Match != hit.Match || saved.After != hit.After {
+		t.Errorf("restored a different excerpt: %+v, error %v", saved, err)
+	}
+}

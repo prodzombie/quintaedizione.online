@@ -153,15 +153,8 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 				from = start + 1
 				continue
 			}
-			beforeStart := start - 80
-			if beforeStart < 0 {
-				beforeStart = 0
-			}
-			for beforeStart < start && !utf8.RuneStart(section.text[beforeStart]) {
-				beforeStart++
-			}
-			afterEnd := previewEnd(section.text, end+80)
-			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd], At: makePassageLocator(revision, section, start, end), Links: section.links}
+			before, afterText := passageContext(section.text, start, end)
+			item := DashboardPassageItem{Href: section.href, Heading: section.heading, Before: before, Match: section.text[start:end], After: afterText, At: makePassageLocator(revision, section, start, end), Links: section.links}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}

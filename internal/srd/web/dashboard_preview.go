@@ -147,21 +147,28 @@ func restorePassage(preview *DashboardPreview, sections []passageSection, href, 
 		return false
 	}
 	start, end := locator.Start, locator.End
-	beforeStart := start - 80
-	if beforeStart < 0 {
-		beforeStart = 0
-	}
-	for beforeStart < start && !utf8.RuneStart(section.text[beforeStart]) {
-		beforeStart++
-	}
-	afterEnd := previewEnd(section.text, end+80)
 	preview.Heading = section.heading
-	preview.Before = section.text[beforeStart:start]
 	preview.Match = section.text[start:end]
 	if !locator.Opening {
-		preview.After = section.text[end:afterEnd]
+		preview.Before, preview.After = passageContext(section.text, start, end)
 	}
 	return true
+}
+
+const passageBreaks = " \t\r\n"
+
+func passageContext(text string, start, end int) (before, after string) {
+	left := max(0, start-80)
+	if left > 0 && !strings.ContainsRune(passageBreaks, rune(text[left-1])) {
+		if space := strings.IndexAny(text[left:start], passageBreaks); space >= 0 {
+			left += space + 1
+		}
+	}
+	for left < start && !utf8.RuneStart(text[left]) {
+		left++
+	}
+	tail := text[end:]
+	return text[left:start], tail[:previewEnd(tail, 80)]
 }
 
 func previewEnd(text string, end int) int {
@@ -169,12 +176,17 @@ func previewEnd(text string, end int) int {
 		return len(text)
 	}
 	// Allow a little more context to complete a ruling, even in a long section.
-	for i := end - 1; i < min(len(text), end+200); i++ {
+	for i := max(0, end-1); i < min(len(text), end+200); i++ {
 		switch text[i] {
 		case '.', '!', '?':
-			if i+1 == len(text) || strings.ContainsRune(" \t\r\n", rune(text[i+1])) {
+			if i+1 == len(text) || strings.ContainsRune(passageBreaks, rune(text[i+1])) {
 				return i + 1
 			}
+		}
+	}
+	if !strings.ContainsRune(passageBreaks, rune(text[end])) {
+		if space := strings.LastIndexAny(text[:end], passageBreaks); space > 0 {
+			return space
 		}
 	}
 	for end > 0 && !utf8.RuneStart(text[end]) {
