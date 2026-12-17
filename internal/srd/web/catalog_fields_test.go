@@ -237,3 +237,14 @@ func TestRemainingDetailTypesUseItalianGameTerms(t *testing.T) {
 		}
 	}
 }
+
+func TestSavingThrowOutcomesExplainWhatSuccessMeans(t *testing.T) {
+	for _, kind := range []string{"monsters", "equipment"} {
+		for code, want := range map[string]string{"none": "Nessun effetto se il tiro salvezza riesce", "half": "Danni dimezzati se il tiro salvezza riesce"} {
+			got := catalogPage{kind: kind}.fields(map[string]any{"successType": code}, false)
+			if len(got) != 1 || got[0].Value != want {
+				t.Errorf("wrong save outcome for %s: %+v", kind, got)
+			}
+		}
+	}
+}

@@ -106,6 +106,11 @@ var catalogSizeLabels = map[string]string{
 
 var classRequirementLabels = map[string]string{"level": "Livello", "feature": "Privilegio"}
 
+var successfulSaveLabels = map[string]string{
+	"none": "Nessun effetto se il tiro salvezza riesce",
+	"half": "Danni dimezzati se il tiro salvezza riesce",
+}
+
 var catalogEnumLabels = map[string]map[string]map[string]string{
 	"proficiencies": {"type": {
 		"Armor": "Armature", "Artisan's Tools": "Strumenti da artigiano", "Gaming Sets": "Set da gioco",
@@ -117,7 +122,9 @@ var catalogEnumLabels = map[string]map[string]map[string]string{
 		"ability-scores": "Punteggi di caratteristica", "epic-boon": "Dono epico",
 		"fighting-style": "Stile di combattimento", "general": "Generale", "origin": "di origine",
 	}},
+	"equipment": {"successType": successfulSaveLabels},
 	"monsters": {
+		"successType": successfulSaveLabels,
 		"type": {
 			"aberration": "Aberrazione", "beast": "Bestia", "celestial": "Celestiale", "construct": "Costrutto",
 			"dragon": "Drago", "elemental": "Elementale", "fey": "Fatato", "fiend": "Immondo", "giant": "Gigante",
