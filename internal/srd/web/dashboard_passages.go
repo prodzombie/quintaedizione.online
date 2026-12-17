@@ -90,8 +90,12 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		if err := ctx.Err(); err != nil {
 			return DashboardPassagesResponse{}, err
 		}
-		if strings.HasPrefix(section.id, "bonus-actions/") && strings.Contains(foldPassageText(section.heading).text, needle) {
-			item := DashboardPassageItem{Href: section.href, Heading: "Azione bonus", Match: section.heading, After: section.text, At: makePassageHeadingLocator(revision, section)}
+		if _, seen := seenReferences[section.href]; seen {
+			continue
+		}
+		if section.heading != "" && section.id != "content" && strings.Contains(foldPassageText(section.heading).text, needle) {
+			end := previewEnd(section.text, 180)
+			item := DashboardPassageItem{Href: section.href, Heading: passageTimingHeading(section.id, section.heading), Match: section.heading, After: section.text[:end], At: makePassageHeadingLocator(revision, section)}
 			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
@@ -145,6 +149,26 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 		response.Items = matches[:dashboardPassagePageSize]
 	}
 	return response, nil
+}
+
+func passageTimingHeading(id, heading string) string {
+	group, _, _ := strings.Cut(id, "/")
+	switch group {
+	case "bonus-actions":
+		return "Azione bonus"
+	case "actions":
+		return "Azione"
+	case "reactions":
+		return "Reazione"
+	case "legendary-actions":
+		return "Azione leggendaria"
+	case "traits":
+		return "Tratto"
+	case "features":
+		return "Privilegio"
+	default:
+		return heading
+	}
 }
 
 func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string) (string, []passageSection, error) {
@@ -291,9 +315,13 @@ func makePassageHeadingLocator(revision string, section passageSection) string {
 }
 
 func encodePassageLocator(revision string, section passageSection, start, end int, heading bool) string {
-	digest := sha256.Sum256([]byte(section.text))
+	digest := passageSectionDigest(section)
 	data, _ := json.Marshal(passageLocator{Revision: revision, Href: section.href, Section: section.id, Start: start, End: end, Digest: base64.RawURLEncoding.EncodeToString(digest[:8]), Heading: heading})
 	return base64.RawURLEncoding.EncodeToString(data)
+}
+
+func passageSectionDigest(section passageSection) [32]byte {
+	return sha256.Sum256([]byte(section.heading + "\x00" + section.text))
 }
 
 func DashboardPassagesHandler(snapshots *catalog.SearchSnapshots, defaultEdition string, embedded ...EmbeddedPassageReader) http.Handler {

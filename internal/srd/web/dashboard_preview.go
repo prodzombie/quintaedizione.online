@@ -1,7 +1,6 @@
 package web
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -58,25 +57,23 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 			http.Error(w, "catalog passages unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		var section *passageSection
-		for i := range sections {
-			if sections[i].href == ref {
-				section = &sections[i]
-				break
-			}
-		}
-		if section == nil {
-			http.NotFound(w, r)
-			return
-		}
 		preview := DashboardPreview{Available: true, Href: ref, Name: selected.Name, Kind: selected.Kind, Alias: selected.Alias, Facts: selected.Facts}
 		locator := r.URL.Query().Get("at")
-		if locator == "" {
+		if locator != "" {
+			if !restorePassage(&preview, sections, ref, locator) {
+				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
+				return
+			}
+		} else if section := firstPreviewSection(sections, ref); section != nil {
 			end := previewEnd(section.text, 180)
 			preview.Heading = section.heading
 			preview.Match = section.text[:end]
 			preview.At = makePassageLocator(revision, *section, 0, end)
-		} else if !restorePassage(&preview, *section, locator) {
+		} else {
+			writePreview(w, http.StatusOK, preview)
+			return
+		}
+		if locator != "" && preview.At == "" {
 			writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 			return
 		}
@@ -96,27 +93,51 @@ func referenceEdition(ref string) (string, bool) {
 	return "", false
 }
 
-func restorePassage(preview *DashboardPreview, section passageSection, encoded string) bool {
+func firstPreviewSection(sections []passageSection, href string) *passageSection {
+	for i := range sections {
+		if sections[i].href == href && (sections[i].id == "definition" || sections[i].id == "description") && sections[i].text != "" {
+			return &sections[i]
+		}
+	}
+	for i := range sections {
+		if sections[i].href == href && sections[i].text != "" && !strings.Contains(sections[i].id, "actions/") && !strings.Contains(sections[i].id, "traits/") && !strings.Contains(sections[i].id, "reactions/") {
+			return &sections[i]
+		}
+	}
+	return nil
+}
+
+func restorePassage(preview *DashboardPreview, sections []passageSection, href, encoded string) bool {
 	data, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil {
 		return false
 	}
 	var locator passageLocator
-	if json.Unmarshal(data, &locator) != nil || locator.Revision == "" || locator.Href != section.href || locator.Section != section.id {
+	if json.Unmarshal(data, &locator) != nil || locator.Revision == "" || locator.Href != href {
 		return false
 	}
-	digest := sha256.Sum256([]byte(section.text))
+	var section *passageSection
+	for i := range sections {
+		if sections[i].href == href && sections[i].id == locator.Section {
+			section = &sections[i]
+			break
+		}
+	}
+	if section == nil {
+		return false
+	}
+	digest := passageSectionDigest(*section)
 	if locator.Digest != base64.RawURLEncoding.EncodeToString(digest[:8]) {
 		return false
 	}
 	preview.At = encoded
 	if locator.Heading {
-		if locator.Start != 0 || locator.End != 0 || !strings.HasPrefix(section.id, "bonus-actions/") {
+		if locator.Start != 0 || locator.End != 0 {
 			return false
 		}
-		preview.Heading = "Azione bonus"
+		preview.Heading = passageTimingHeading(section.id, section.heading)
 		preview.Match = section.heading
-		preview.After = section.text
+		preview.After = section.text[:previewEnd(section.text, 180)]
 		return true
 	}
 	if locator.Start < 0 || locator.End <= locator.Start || locator.End > len(section.text) || !utf8.RuneStart(section.text[locator.Start]) || locator.End < len(section.text) && !utf8.RuneStart(section.text[locator.End]) {

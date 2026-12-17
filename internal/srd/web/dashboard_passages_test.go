@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -241,11 +242,11 @@ func TestP10LocatorUsesSectionDigestAcrossRevisions(t *testing.T) {
 	section := newPassageSection("/catalog/conditions/5.5e/prono", "Prono", "definition", "Una creatura prona può strisciare oppure rialzarsi.")
 	locator := makePassageLocator("old-revision", section, 4, 12)
 	var restored DashboardPreview
-	if !restorePassage(&restored, section, locator) {
+	if !restorePassage(&restored, []passageSection{section}, section.href, locator) {
 		t.Fatal("unchanged passage became unavailable after an unrelated revision change")
 	}
 	changed := newPassageSection(section.href, section.heading, section.id, "Una creatura prona ora può soltanto strisciare.")
-	if restorePassage(&restored, changed, locator) {
+	if restorePassage(&restored, []passageSection{changed}, section.href, locator) {
 		t.Fatal("edited passage restored an obsolete byte range")
 	}
 }
@@ -273,6 +274,61 @@ func TestP10EditedPassageReturnsExplicitUnavailableResponse(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &unavailable); err != nil || response.Code != http.StatusGone || unavailable.Available {
 		t.Fatalf("edited passage status=%d body=%s err=%v", response.Code, response.Body, err)
 	}
+}
+
+func TestP10PreviewRestoresASelectionFromAnySection(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "rules", Slug: "combat", Name: "Combattimento", Sections: []catalog.SearchSection{
+		{ID: "a-intro", Heading: "Panoramica", Text: "Regola iniziale."},
+		{ID: "z-coverage", Heading: "Copertura", Text: "I gradi di copertura non sono cumulativi."},
+	}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	passages := DashboardPassagesHandler(snapshots, "5.5e")
+	search := httptest.NewRecorder()
+	passages.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("gradi di copertura"), nil))
+	var found DashboardPassagesResponse
+	if err := json.Unmarshal(search.Body.Bytes(), &found); err != nil || len(found.Items) != 1 {
+		t.Fatalf("passage=%s err=%v", search.Body, err)
+	}
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots))
+	target := "/dashboard/preview?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	var preview DashboardPreview
+	if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil || response.Code != http.StatusOK || preview.Heading != "Copertura" || preview.Match != "gradi di copertura" {
+		t.Fatalf("second section preview status=%d body=%s err=%v", response.Code, response.Body, err)
+	}
+}
+
+func TestP10NamedEmbeddedHeadingCanBeSearchedAsItsOriginalMatch(t *testing.T) {
+	reader := &embeddedPassageFixture{sections: []EmbeddedPassageSection{
+		{Href: "/srd/regole/5.5e/combattimento", Heading: "Combattimento", ID: "content", Text: "Prima regola."},
+		{Href: "/srd/regole/5.5e/combattimento", Heading: "Copertura", ID: "coverage", Text: "I gradi di copertura non sono cumulativi."},
+	}}
+	handler := DashboardPassagesHandler(nil, "5.5e", reader)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q=Copertura", nil))
+	var payload DashboardPassagesResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || len(payload.Items) != 1 || payload.Items[0].Match != "Copertura" || payload.Items[0].After != "I gradi di copertura non sono cumulativi." {
+		t.Fatalf("embedded heading result=%s err=%v", response.Body, err)
+	}
+}
+
+func TestP10KnownNameWithoutPassageStillReturnsFacts(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "equipment-categories", Slug: "armor", Name: "Armature", QuickFacts: []catalog.SearchQuickFact{{Label: "Categoria", Value: "Armature"}}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape("/catalog/equipment-categories/5.5e/armor"), nil))
+	var preview DashboardPreview
+	if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil || response.Code != http.StatusOK || preview.Name != "Armature" || preview.Facts != "Categoria Armature" || preview.At != "" {
+		t.Fatalf("facts-only preview status=%d body=%s err=%v", response.Code, response.Body, err)
+	}
+}
+
+type embeddedPassageFixture struct{ sections []EmbeddedPassageSection }
+
+func (reader *embeddedPassageFixture) ListDashboardPassages(context.Context, string) ([]EmbeddedPassageSection, string, error) {
+	return reader.sections, "embedded-test", nil
 }
 
 func loadActualSRDStore(t *testing.T) *datastore.Store {
