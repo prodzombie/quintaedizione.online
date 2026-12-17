@@ -323,6 +323,12 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 				}
 			}
 			return field
+		case "ability_bonus":
+			if ability, ok := v["abilityScore"].(map[string]any); ok && v["bonus"] != nil {
+				field = d.value("ability-scores", ability)
+				field.Value += " " + signedMonsterBonus(v["bonus"])
+				return field
+			}
 		case "score_prerequisite":
 			ability, _ := v["abilityScore"].(map[string]any)
 			name, _ := ability["name"].(string)

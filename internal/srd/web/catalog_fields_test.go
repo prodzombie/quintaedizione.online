@@ -168,3 +168,12 @@ func TestCountedMonsterAttacks(t *testing.T) {
 		}
 	}
 }
+
+func TestAbilityBonusChoiceHasAnAbilityLink(t *testing.T) {
+	page := catalogPage{kind: "races", edition: "5e"}
+	option := map[string]any{"optionType": "ability_bonus", "abilityScore": map[string]any{"name": "DES", "slug": "dex"}, "bonus": 1}
+	got := page.value("", option)
+	if got.Value != "DES +1" || got.Href != "/catalog/ability-scores/5e/dex" || len(got.Fields) != 0 {
+		t.Errorf("wrong bonus choice: %+v", got)
+	}
+}
