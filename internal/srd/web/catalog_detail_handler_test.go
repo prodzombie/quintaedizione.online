@@ -317,7 +317,7 @@ func TestR13ConditionAndRuleEffectsPrecedeReferences(t *testing.T) {
 		t.Run(tc.kind, func(t *testing.T) {
 			stub := catalogDetailStub{detail: catalog.Detail{ResourceType: tc.kind, Slug: tc.slug, Name: tc.name, Complete: true,
 				Fields: map[string]any{
-					"description": []any{"Una creatura Prona ha velocità 0.", "Gli attacchi contro di essa hanno vantaggio.", "Termina all'inizio del suo turno."},
+					"description": []any{"Primo contenuto della prova.", "Secondo contenuto della prova.", "Terzo contenuto della prova."},
 					"parent":      map[string]any{"slug": "movement", "name": "Movimento"},
 				}}}
 			mux := http.NewServeMux()
@@ -325,7 +325,7 @@ func TestR13ConditionAndRuleEffectsPrecedeReferences(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			ordered := []string{"Una creatura Prona ha velocità 0.", "Gli attacchi contro di essa hanno vantaggio.", "Termina all'inizio del suo turno.", "Movimento"}
+			ordered := []string{"Primo contenuto della prova.", "Secondo contenuto della prova.", "Terzo contenuto della prova.", "Movimento"}
 			last := -1
 			for _, part := range ordered {
 				index := strings.Index(article, part)
