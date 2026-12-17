@@ -253,6 +253,9 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 			(values[key] == "actions" && values["actions"] != nil || values[key] == "action_options" && values["actionOptions"] != nil) {
 			continue
 		}
+		if key == "optionType" && (values[key] == "breath" || values[key] == "damage" || values[key] == "ideal") {
+			continue
+		}
 		if values[key] == nil {
 			continue
 		}

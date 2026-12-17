@@ -265,3 +265,20 @@ func TestSimpleCharacterOptionsLeadWithTheActualValue(t *testing.T) {
 		}
 	}
 }
+
+func TestRuleChoicesRetainContentWithoutTheOptionTag(t *testing.T) {
+	for _, tc := range []struct {
+		kind, code, key string
+		source          any
+	}{
+		{"monsters", "breath", "description", []any{"Soffio di fuoco"}},
+		{"monsters", "damage", "damageDice", "1d6"},
+		{"backgrounds", "ideal", "description", "Tradizione."},
+	} {
+		source := map[string]any{"optionType": tc.code, tc.key: tc.source}
+		field := catalogPage{kind: tc.kind}.value("", source)
+		if len(field.Fields) != 1 || field.Fields[0].Label != catalogFieldLabels[tc.key] || source["optionType"] != tc.code {
+			t.Errorf("exposed option tag or lost content for %s: %+v", tc.code, field)
+		}
+	}
+}
