@@ -169,12 +169,19 @@ type CatalogDetailData struct {
 	Complete              bool
 	Markdown              string
 	JSON                  string
+	PassageParagraph      int
+	PassageStart          int
+	PassageEnd            int
+	PassageSelected       bool
 }
 
 type CatalogDetailField struct {
-	Href   string
-	Label  string
-	Value  string
-	Fields []CatalogDetailField
-	Items  []CatalogDetailField
+	Href            string
+	Label           string
+	Value           string
+	PassageStart    int
+	PassageEnd      int
+	PassageSelected bool
+	Fields          []CatalogDetailField
+	Items           []CatalogDetailField
 }

@@ -404,6 +404,51 @@ func TestP13EntryRejectsUnknownAndExternalReferencesWithoutFetching(t *testing.T
 	}
 }
 
+func TestP11EntryHighlightsOneMiddlePhraseInTheCompleteDescription(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare oppure rialzarsi."}}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	passages := NewDashboardPassageIndex(snapshots)
+	found, err := passages.Search(context.Background(), "5.5e", "strisciare", "")
+	if err != nil || len(found.Items) != 1 {
+		t.Fatalf("passage search=%#v err=%v", found, err)
+	}
+	detail := catalog.Detail{ResourceType: "conditions", Slug: "prono", Name: "Prono", Complete: true, Fields: map[string]any{"description": "La condizione ha inizio. Una creatura prona può strisciare oppure rialzarsi. La condizione termina dopo l'azione."}}
+	mux := http.NewServeMux()
+	RegisterDashboardRoutesWithDetails(mux, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	target := "/dashboard/entry?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || strings.Count(body, "data-passage") != 1 || !strings.Contains(body, "<mark>strisciare</mark>") || !strings.Contains(body, "La condizione termina dopo l&#39;azione.") || strings.Contains(body, "<html") {
+		t.Fatalf("middle phrase fragment status=%d body=%s", response.Code, body)
+	}
+}
+
+func TestP11NestedActionPhraseIsAnchoredInItsOwnField(t *testing.T) {
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua Disimpegno o Nascondersi."}}}}}
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
+	passages := NewDashboardPassageIndex(snapshots)
+	revision, sections, err := passages.Sections(context.Background(), "5.5e")
+	if err != nil || len(sections) != 1 {
+		t.Fatalf("sections=%#v err=%v", sections, err)
+	}
+	start := strings.Index(sections[0].text, "Disimpegno")
+	at := makePassageLocator(revision, sections[0], start, start+len("Disimpegno"))
+	detail := catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true, Fields: map[string]any{
+		"actions":      []any{map[string]any{"name": "Fendente", "description": "Questo attacco può essere evitato con Disimpegno."}},
+		"bonusActions": []any{map[string]any{"name": "Fuga agile", "description": "Il goblin effettua Disimpegno o Nascondersi."}},
+	}}
+	mux := http.NewServeMux()
+	RegisterDashboardRoutesWithDetails(mux, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	target := "/dashboard/entry?ref=" + url.QueryEscape("/catalog/monsters/5.5e/goblin-guerriero") + "&at=" + url.QueryEscape(at)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || strings.Count(body, "data-passage") != 1 || strings.Index(body, "Fuga agile") > strings.Index(body, "data-passage") || !strings.Contains(body, "<mark>Disimpegno</mark>") {
+		t.Fatalf("nested selection was not scoped to Fuga agile: status=%d body=%s", response.Code, body)
+	}
+}
+
 type countedDetailReader struct {
 	detail catalog.Detail
 	calls  int
