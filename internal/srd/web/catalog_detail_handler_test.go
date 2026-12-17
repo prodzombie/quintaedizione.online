@@ -1106,7 +1106,7 @@ func TestCatalogPageRendersNestedValuesAsItalianFields(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5e/fireball", nil))
 	body := response.Body.String()
-	for _, text := range []string{"Incantesimo · 5e", "Livello", ">0<", "Tempo di lancio", ">1 azione<", "Gittata", ">45 m<", "Rituale", ">No<", "Prima &lt;nota&gt;", "Seconda nota"} {
+	for _, text := range []string{"Incantesimo · 2014", "Livello", ">0<", "Tempo di lancio", ">1 azione<", "Gittata", ">45 m<", "Rituale", ">No<", "Prima &lt;nota&gt;", "Seconda nota"} {
 		if !strings.Contains(body, text) {
 			t.Errorf("missing readable property %q", text)
 		}
