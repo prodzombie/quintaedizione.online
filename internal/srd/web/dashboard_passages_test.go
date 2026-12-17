@@ -386,6 +386,34 @@ func TestP12EmbeddedRuleEntryKeepsFullCoperturaSection(t *testing.T) {
 	}
 }
 
+func TestP13EntryRejectsUnknownAndExternalReferencesWithoutFetching(t *testing.T) {
+	reader := &countedDetailReader{detail: catalog.Detail{ResourceType: "conditions", Slug: "prono", Name: "Prono", Fields: map[string]any{"description": "test"}, Complete: true}}
+	snapshot := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare."}}}}}})
+	mux := http.NewServeMux()
+	RegisterDashboardRoutesWithDetails(mux, snapshot, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": reader})
+	for _, ref := range []string{"https://example.com/5.5e/prono", "//example.com/catalog/conditions/5.5e/prono", "/catalog/conditions/5.5e/unknown"} {
+		request := httptest.NewRequest(http.MethodGet, "/dashboard/entry?ref="+url.QueryEscape(ref), nil)
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("reference %q status=%d body=%s", ref, response.Code, response.Body)
+		}
+	}
+	if reader.calls != 0 {
+		t.Fatalf("unknown references triggered %d detail reads", reader.calls)
+	}
+}
+
+type countedDetailReader struct {
+	detail catalog.Detail
+	calls  int
+}
+
+func (reader *countedDetailReader) GetDetail(context.Context, string, string, string) (catalog.Detail, error) {
+	reader.calls++
+	return reader.detail, nil
+}
+
 func htmlText(fragment string) string {
 	root, err := htmlparser.Parse(strings.NewReader(fragment))
 	if err != nil {
