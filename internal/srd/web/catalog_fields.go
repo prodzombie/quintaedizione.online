@@ -11,6 +11,8 @@ import (
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
 
+var catalogAbilityNames = map[string]string{"str": "Forza", "dex": "Destrezza", "con": "Costituzione", "int": "Intelligenza", "wis": "Saggezza", "cha": "Carisma"}
+
 var catalogResourceLabels = map[string]string{
 	"ability-scores": "Caratteristica", "alignments": "Allineamento",
 	"backgrounds": "Background", "classes": "Classe", "subclasses": "Sottoclasse",
@@ -372,7 +374,7 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 			ability, _ := v["abilityScore"].(map[string]any)
 			name, _ := ability["name"].(string)
 			slug, _ := ability["slug"].(string)
-			if label := map[string]string{"str": "Forza", "dex": "Destrezza", "con": "Costituzione", "int": "Intelligenza", "wis": "Saggezza", "cha": "Carisma"}[slug]; label != "" {
+			if label := catalogAbilityNames[slug]; label != "" {
 				name = label
 			}
 			if minimum := v["minimumScore"]; minimum != nil {

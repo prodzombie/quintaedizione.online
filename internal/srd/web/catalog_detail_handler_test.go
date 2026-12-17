@@ -1297,3 +1297,23 @@ func TestR30SpellWithSpecialSaveKeepsItsConditions(t *testing.T) {
 		}
 	}
 }
+
+func TestR31SpellSaveNamesItsAbilityInFull(t *testing.T) {
+	for _, tc := range []struct{ slug, name, want string }{
+		{"str", "FOR", "Forza"}, {"dex", "DES", "Destrezza"},
+		{"con", "COS", "Costituzione"}, {"int", "INT", "Intelligenza"},
+		{"wis", "SAG", "Saggezza"}, {"cha", "CAR", "Carisma"},
+		{"", "DES", "Destrezza"}, {"", "Speciale", "Speciale"},
+	} {
+		got := catalogSpellResolution(map[string]any{
+			"level": 1,
+			"effects": map[string]any{
+				"savingThrow": map[string]any{"dcType": map[string]any{"slug": tc.slug, "name": tc.name}, "dcSuccess": "half"},
+				"damage":      []any{map[string]any{"damageAtSlotLevel": map[string]any{"1": "1d8"}}},
+			},
+		})
+		if got == nil || got.Ability != tc.want {
+			t.Errorf("save for %q should read %q, got %+v", tc.name, tc.want, got)
+		}
+	}
+}

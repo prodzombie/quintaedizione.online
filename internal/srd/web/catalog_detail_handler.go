@@ -876,7 +876,10 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 	if ability == "" || failure == "" {
 		return nil
 	}
-	if ability == "DES" {
+	slug, _ := dcType["slug"].(string)
+	if fullName := catalogAbilityNames[slug]; fullName != "" {
+		ability = fullName
+	} else if ability == "DES" {
 		ability = "Destrezza"
 	}
 	details, _ := savingThrow["description"].(string)
