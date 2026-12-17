@@ -23,3 +23,20 @@ func TestClassProgressionFeaturesAreOrderedByLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestClassMapperCarriesParsedHitPointsAndLevelTable(t *testing.T) {
+	doc := &domain.Document{Fields: map[string]any{
+		"hit_points_html": `<p>6 al 1° livello.</p>`,
+		"level_table": []map[string]any{{
+			"level": "1°", "proficiency_bonus": "+2", "features": "Incantesimi",
+			"cantrips": "3", "spell_slots": []string{"2", "—"},
+		}},
+	}}
+	class := buildClassStatBlock(doc)
+	if class.HitPointsHTML != `<p>6 al 1° livello.</p>` {
+		t.Fatalf("hit points HTML = %q", class.HitPointsHTML)
+	}
+	if len(class.LevelTable) != 1 || class.LevelTable[0].Level != "1°" || class.LevelTable[0].Features != "Incantesimi" || len(class.LevelTable[0].SpellSlots) != 2 {
+		t.Fatalf("mapped level table = %#v", class.LevelTable)
+	}
+}

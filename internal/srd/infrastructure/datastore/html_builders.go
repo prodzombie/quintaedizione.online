@@ -2,6 +2,8 @@ package datastore
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -226,6 +228,115 @@ func (l *Loader) buildClassMarkdown(c jsonClass) string {
 	}
 
 	return b.String()
+}
+
+var classLevelToken = regexp.MustCompile(`^\d{1,2}°$`)
+var classBonusToken = regexp.MustCompile(`^\+\d+$`)
+var classCountToken = regexp.MustCompile(`^\d+$`)
+
+func splitClassProficiencies(source, className string) (hitPoints, proficiencies string, levelTable []map[string]any) {
+	competencyIndex := strings.Index(strings.ToLower(source), "competenze")
+	if competencyIndex > 0 {
+		hitPoints = strings.TrimSpace(source[:competencyIndex])
+		hitPoints = strings.TrimPrefix(hitPoints, "Punti Ferita**")
+		hitPoints = strings.TrimPrefix(hitPoints, "**Punti Ferita**")
+		hitPoints = strings.TrimSpace(hitPoints)
+		hitPoints = strings.NewReplacer(":**", ":** ", " **Punti Ferita al", "\n\n**Punti Ferita al", " **Punti Ferita ai", "\n\n**Punti Ferita ai").Replace(hitPoints)
+		source = source[competencyIndex+len("Competenze"):]
+		source = strings.TrimLeft(source, "* \t\r\n")
+	}
+	tableStart := strings.Index(strings.ToLower(source), "#table")
+	if tableStart >= 0 {
+		proficiencies = strings.TrimSpace(source[:tableStart])
+		source = source[tableStart+len("#table"):]
+	} else if heading := classLevelTableStart(source, className); heading >= 0 {
+		proficiencies = strings.TrimSpace(source[:heading])
+		source = source[heading:]
+	} else {
+		proficiencies = strings.TrimSpace(source)
+		return hitPoints, proficiencies, nil
+	}
+	if strings.HasPrefix(strings.ToLower(proficiencies), "**") && strings.HasPrefix(strings.ToLower(strings.TrimSpace(proficiencies)), "**competenze") {
+		proficiencies = strings.TrimSpace(proficiencies[len("**Competenze**"):])
+	}
+	levelTable = parseClassLevelTable(source)
+	return hitPoints, proficiencies, levelTable
+}
+
+func classLevelTableStart(source, className string) int {
+	if className == "" {
+		return -1
+	}
+	for offset := 0; offset < len(source); {
+		lineEnd := strings.IndexByte(source[offset:], '\n')
+		if lineEnd < 0 {
+			return -1
+		}
+		lineEnd += offset
+		if strings.TrimSpace(source[offset:lineEnd]) == className {
+			remainder := strings.TrimSpace(source[lineEnd+1:])
+			if strings.HasPrefix(remainder, "Bonus di") || strings.HasPrefix(remainder, "|Bonus di") {
+				return offset
+			}
+		}
+		offset = lineEnd + 1
+	}
+	return -1
+}
+
+func parseClassLevelTable(source string) []map[string]any {
+	if !strings.Contains(strings.ToLower(source), "trucchetti") || !strings.Contains(strings.ToLower(source), "slot incantesimo") {
+		return nil
+	}
+	for _, marker := range []string{"\n---", "\n## "} {
+		if end := strings.Index(source, marker); end >= 0 {
+			source = source[:end]
+		}
+	}
+	tokens := strings.Fields(strings.NewReplacer("|", " ", "#table", " ").Replace(source))
+	var starts []int
+	for index := 0; index+1 < len(tokens); index++ {
+		if classLevelToken.MatchString(tokens[index]) && classBonusToken.MatchString(tokens[index+1]) {
+			starts = append(starts, index)
+		}
+	}
+	var rows []map[string]any
+	for index, start := range starts {
+		end := len(tokens)
+		if index+1 < len(starts) {
+			end = starts[index+1]
+		}
+		row := tokens[start:end]
+		if len(row) < 12 {
+			continue
+		}
+		values := row[len(row)-10:]
+		valid := true
+		for _, value := range values {
+			if !classCountToken.MatchString(value) && value != "—" && value != "–" && value != "-" {
+				valid = false
+				break
+			}
+		}
+		if !valid {
+			continue
+		}
+		feature := strings.TrimSpace(strings.Join(row[2:len(row)-10], " "))
+		if feature == "—" || feature == "–" || feature == "-" {
+			feature = ""
+		}
+		levelNumber, _ := strconv.Atoi(strings.TrimSuffix(row[0], "°"))
+		spellSlots := append([]string(nil), values[1:]...)
+		rows = append(rows, map[string]any{
+			"level":             row[0],
+			"level_number":      levelNumber,
+			"proficiency_bonus": row[1],
+			"features":          feature,
+			"cantrips":          values[0],
+			"spell_slots":       spellSlots,
+		})
+	}
+	return rows
 }
 
 func (l *Loader) buildSpeciesMarkdown(s jsonSpecies) string {

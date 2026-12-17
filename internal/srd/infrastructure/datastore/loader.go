@@ -385,9 +385,13 @@ func (l *Loader) loadClasses(result map[string][]map[string]any) error {
 		if len(c.Description) > 0 {
 			descHTML = l.renderContent(c.Description.toMarkdown(src))
 		}
-		var profHTML string
-		if c.Proficiencies != "" {
-			profHTML = l.renderer.Render(c.Proficiencies)
+		hitPoints, proficiencies, levelTable := splitClassProficiencies(c.Proficiencies, c.Name)
+		var profHTML, hitPointsHTML string
+		if proficiencies != "" {
+			profHTML = l.renderer.Render(proficiencies)
+		}
+		if hitPoints != "" {
+			hitPointsHTML = l.renderer.Render(hitPoints)
 		}
 
 		doc := map[string]any{
@@ -395,6 +399,8 @@ func (l *Loader) loadClasses(result map[string][]map[string]any) error {
 			"title":              c.Name,
 			"raw_content":        l.buildClassMarkdown(c),
 			"hit_die":            c.HitDie,
+			"hit_points_html":    hitPointsHTML,
+			"level_table":        levelTable,
 			"description_html":   descHTML,
 			"proficiencies_html": profHTML,
 			"features":           features,

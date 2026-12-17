@@ -112,11 +112,17 @@ templ MonsterStatBlock(m models.MonsterStatBlock) {
 
 templ ClassStatBlock(c models.ClassStatBlock) {
 	<div class="stat-block">
-		if c.HitDie != "" || c.ProficienciesHTML != "" {
+		if c.HitDie != "" || c.HitPointsHTML != "" || c.ProficienciesHTML != "" {
 			<section class="class-essentials" aria-labelledby="class-essentials-title">
 				<h2 id="class-essentials-title">Essenziali della classe</h2>
 				if c.HitDie != "" {
 					<p><strong>Dado vita:</strong> { c.HitDie }</p>
+				}
+				if c.HitPointsHTML != "" {
+					<h3>Punti ferita</h3>
+					<div class="stat-block-description">
+						@templ.Raw(c.HitPointsHTML)
+					</div>
 				}
 				if c.ProficienciesHTML != "" {
 					<h3>Competenze</h3>
@@ -124,6 +130,29 @@ templ ClassStatBlock(c models.ClassStatBlock) {
 						@templ.Raw(c.ProficienciesHTML)
 					</div>
 				}
+			</section>
+		}
+		if len(c.LevelTable) > 0 {
+			<section class="class-level-table" aria-labelledby="class-level-table-title">
+				<h2 id="class-level-table-title">Progressione per livello</h2>
+				<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
+					<table>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Bonus competenza</th><th scope="col">Privilegi</th><th scope="col">Trucchetti conosciuti</th>
+							for level := 1; level <= 9; level++ {
+								<th scope="col">Slot { strconv.Itoa(level) }°</th>
+							}
+						</tr></thead>
+						<tbody>
+							for _, row := range c.LevelTable {
+								<tr><th scope="row">{ row.Level }</th><td>{ row.ProficiencyBonus }</td><td>{ row.Features }</td><td>{ row.Cantrips }</td>
+									for _, slots := range row.SpellSlots {
+										<td>{ slots }</td>
+									}
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
 			</section>
 		}
 		if len(c.Progression) > 0 {

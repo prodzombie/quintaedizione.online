@@ -72,11 +72,21 @@ type Subclass struct {
 // ClassStatBlock holds the view model for rendering a class stat block.
 type ClassStatBlock struct {
 	HitDie            string
+	HitPointsHTML     string
 	DescriptionHTML   string
 	ProficienciesHTML string
+	LevelTable        []ClassLevelTableRow
 	Progression       []ClassFeature
 	Features          []ClassFeature
 	Subclasses        []Subclass
+}
+
+type ClassLevelTableRow struct {
+	Level            string
+	ProficiencyBonus string
+	Features         string
+	Cantrips         string
+	SpellSlots       []string
 }
 
 // SpeciesStatBlock holds the view model for rendering a species stat block.

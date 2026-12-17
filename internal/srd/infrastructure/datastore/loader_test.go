@@ -73,6 +73,73 @@ func TestLoadAll_DiscoversSources(t *testing.T) {
 	}
 }
 
+func TestClassProficienciesSeparateHitPointsAndParseLevelTable(t *testing.T) {
+	raw := `Punti Ferita**
+
+**Dadi Vita:**1d6 per ogni livello da mago **Punti Ferita al 1° Livello:**6 + il modificatore di Costituzione **Punti Ferita ai Livelli Successivi:**1d6 (o 4) + il modificatore di Costituzione
+
+**Competenze**
+
+**Armature:** Nessuno
+
+**Armi:** Balestre leggere, bastoni ferrati
+
+#table
+Mago
+Bonus di
+Trucchetti
+—Slot incantesimo per livello di incantesimo—
+Livello
+Competenza
+Privilegi
+conosciuti
+1°
+2°
+3°
+4°
+5°
+6°
+7°
+8°
+9°
+1°
++2
+Incantesimi, Recupero Arcano
+3
+2
+—
+—
+—
+—
+—
+—
+—
+—
+2°
++2
+Tradizione Arcana
+3
+3
+—
+—
+—
+—
+—
+—
+—
+—`
+	hitPoints, proficiencies, table := splitClassProficiencies(raw, "Mago")
+	if !strings.Contains(hitPoints, "Punti Ferita al 1° Livello") || !strings.Contains(hitPoints, "Dadi Vita") {
+		t.Fatalf("hit point rules were not isolated: %q", hitPoints)
+	}
+	if strings.Contains(proficiencies, "Punti Ferita") || strings.Contains(proficiencies, "Dadi Vita") || strings.Contains(proficiencies, "Mago\nBonus di") || !strings.Contains(proficiencies, "Armature") || !strings.Contains(proficiencies, "Armi") {
+		t.Fatalf("competencies contain unrelated source sections: %q", proficiencies)
+	}
+	if len(table) != 2 || table[0]["level"] != "1°" || table[0]["features"] != "Incantesimi, Recupero Arcano" || table[0]["cantrips"] != "3" || len(table[0]["spell_slots"].([]string)) != 9 || table[0]["spell_slots"].([]string)[0] != "2" || table[1]["level"] != "2°" || table[1]["features"] != "Tradizione Arcana" {
+		t.Fatalf("class progression table was not parsed: %#v", table)
+	}
+}
+
 func TestLoadAll_TagsDocumentsWithSource(t *testing.T) {
 	loader := NewLoader(newTestFS(), parsers.NewMarkdownRenderer(nil))
 	data, _, err := loader.LoadAll()

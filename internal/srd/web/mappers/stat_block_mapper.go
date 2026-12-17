@@ -116,8 +116,21 @@ func buildMonsterStatBlock(doc *domain.Document) *models.MonsterStatBlock {
 func buildClassStatBlock(doc *domain.Document) *models.ClassStatBlock {
 	c := &models.ClassStatBlock{
 		HitDie:            getStr(doc, "hit_die"),
+		HitPointsHTML:     getStr(doc, "hit_points_html"),
 		DescriptionHTML:   getStr(doc, "description_html"),
 		ProficienciesHTML: getStr(doc, "proficiencies_html"),
+	}
+	if rows, ok := doc.Fields["level_table"].([]map[string]any); ok {
+		for _, row := range rows {
+			spellSlots, _ := row["spell_slots"].([]string)
+			c.LevelTable = append(c.LevelTable, models.ClassLevelTableRow{
+				Level:            strFromMap(row, "level"),
+				ProficiencyBonus: strFromMap(row, "proficiency_bonus"),
+				Features:         strFromMap(row, "features"),
+				Cantrips:         strFromMap(row, "cantrips"),
+				SpellSlots:       spellSlots,
+			})
+		}
 	}
 
 	// Features

@@ -12,7 +12,12 @@ import (
 func TestEmbeddedClassLeadsWithEssentialsAndLevelGainLinks(t *testing.T) {
 	class := models.ClassStatBlock{
 		HitDie:            "d6",
+		HitPointsHTML:     `<p>6 al 1° livello; 1d6 ai livelli successivi.</p>`,
 		ProficienciesHTML: `<p>Nessuna armatura.</p>`,
+		LevelTable: []models.ClassLevelTableRow{{
+			Level: "1°", ProficiencyBonus: "+2", Features: "Incantesimi, Recupero Arcano", Cantrips: "3",
+			SpellSlots: []string{"2", "—", "—", "—", "—", "—", "—", "—", "—"},
+		}},
 		Features: []models.ClassFeature{
 			{Anchor: "class-feature-0", Name: "Incantesimi", Level: 1, DescriptionHTML: "<p>Testo completo di Incantesimi.</p>"},
 			{Anchor: "class-feature-1", Name: "Recupero Arcano", Level: 1, DescriptionHTML: "<p>Testo completo di Recupero Arcano.</p>"},
@@ -29,7 +34,8 @@ func TestEmbeddedClassLeadsWithEssentialsAndLevelGainLinks(t *testing.T) {
 	}
 	html := rendered.String()
 	ordered := []string{
-		"Dado vita", "d6", "Competenze", "Nessuna armatura.",
+		"Dado vita", "d6", "Punti ferita", "6 al 1° livello", "Competenze", "Nessuna armatura.",
+		"Progressione per livello", "Bonus competenza", "Trucchetti conosciuti", `scope="col">Slot 1°`, `scope="row">1°`,
 		"Progressione della classe", `href="#class-feature-0">Incantesimi`, `href="#class-feature-1">Recupero Arcano`,
 		"Un mago ottiene i seguenti privilegi di classe.",
 		`id="class-feature-0"`, "Testo completo di Incantesimi.",
