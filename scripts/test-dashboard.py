@@ -1416,6 +1416,16 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual(sample["responses"], 0)
                 self.assertEqual(sample["detached"], 0)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_X10_stale_pin_on_the_live_preview_endpoint(self):
+        path = "/catalog/monsters/5.5e/goblin-warrior"
+        self.restore_pins({"href": path, "title": "Goblin guerriero", "edition": "5.5e", "at": "expired"})
+        card = self.page.get_by_role("article", name="Goblin guerriero")
+        expect(card).to_contain_text("Passaggio non più disponibile")
+        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
+        expect(card.get_by_role("button", name="Espandi")).not_to_be_visible()
+        expect(card.get_by_role("button", name="Riprova")).to_have_count(0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

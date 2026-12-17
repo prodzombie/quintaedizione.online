@@ -111,7 +111,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         toggle.disabled = true;
         try {
             const response = await fetch('/dashboard/preview?' + params, { signal: request.signal });
-            if (!response.ok) throw new Error('preview');
+            if (!response.ok && response.status !== 410) throw new Error('preview');
             const preview = await response.json();
             if (request.signal.aborted) return;
             item.kind = preview.kind;
