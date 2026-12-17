@@ -1567,6 +1567,32 @@ class Dashboard(unittest.TestCase):
         expect(card.locator("mark")).to_have_text("Fuga agile")
         expect(card.locator("mark")).to_be_in_viewport()
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyC_read_accents_and_recover_missing_passages(self):
+        self.home("?edition=5.5e")
+        self.ready()
+        self.page.route("**/dashboard/passages?*", lambda r: r.abort(), times=1)
+        self.query.fill("meta dei danni subiti")
+        results = self.page.locator("#landing-search-results")
+        expect(results.get_by_text("Ricerca nel testo non disponibile")).to_be_visible()
+        results.get_by_role("button", name="Riprova").click()
+        for title, phrase in (("Concentrazione", "metà dei danni subiti"),
+                              ("Combattimento", "i gradi non sono cumulativi")):
+            if title == "Combattimento":
+                self.query.fill(phrase)
+                expect(results.get_by_text("Copertura", exact=True)).to_be_visible()
+            expect(results.locator("mark").first).to_have_text(phrase)
+            self.query.press("ArrowDown")
+            preview = self.page.get_by_role("region", name="Anteprima di " + title)
+            expect(preview.locator("mark")).to_have_text(phrase)
+            self.page.keyboard.press("Shift+Enter")
+            card = self.page.get_by_role("article", name=title)
+            expect(card.locator("mark")).to_have_text(phrase)
+            card.get_by_role("button", name="Espandi").click()
+            selected = card.locator("mark[data-passage]")
+            expect(selected.first).to_be_in_viewport()
+            self.assertEqual("".join(selected.all_inner_texts()), phrase)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
