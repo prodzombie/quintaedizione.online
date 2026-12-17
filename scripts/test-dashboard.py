@@ -1465,6 +1465,34 @@ class Dashboard(unittest.TestCase):
                     .map(part => part.className)""")
                 self.assertEqual(clipped, [], path)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyA_spell_ruling_during_a_passage_outage(self):
+        self.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        self.page.set_default_timeout(10000)
+        held = []
+        self.page.route("**/dashboard/passages?*", lambda r: held.append(r))
+        self.home("?edition=5.5e")
+        self.ready()
+        result = self.page.locator("#landing-search-results a").first
+        for spelling in ("palla di fu", "fireball", "pala fuoco"):
+            self.query.fill(spelling)
+            expect(result).to_have_attribute("href", "/catalog/spells/5.5e/fireball")
+            expect(result).to_contain_text("3° livello · 45 metri · azione")
+        self.query.press("Enter")
+        expect(self.page).to_have_url(self.base + "/catalog/spells/5.5e/fireball")
+        answer = self.page.get_by_text("Metà dei danni", exact=True).first
+        expect(answer).to_be_in_viewport()
+        answer.evaluate("""element => {
+            window.getSelection().selectAllChildren(element);
+            element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        }""")
+        self.page.wait_for_function("async () => (await navigator.clipboard.readText()).trim() === 'Metà dei danni'")
+        self.page.go_back(wait_until="domcontentloaded")
+        self.ready()
+        expect(self.query).to_have_value("pala fuoco")
+        expect(result).to_contain_text("Palla di fuoco")
+        expect(result).to_be_in_viewport()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
