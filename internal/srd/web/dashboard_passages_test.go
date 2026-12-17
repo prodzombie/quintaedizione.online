@@ -384,6 +384,11 @@ func TestP12EmbeddedRuleEntryKeepsFullCoperturaSection(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Copertura") || !strings.Contains(normalizePassageText(htmlText(body)), normalizePassageText(coverage.Text)) || !strings.Contains(body, `href="/srd/regole/5.5e/le-sei-caratteristiche"`) || strings.Contains(body, "<html") || strings.Contains(body, "<script>") {
 		t.Fatalf("embedded full rule status=%d length=%d body=%s", response.Code, len(body), body)
 	}
+	withoutSelection := httptest.NewRecorder()
+	handler.ServeHTTP(withoutSelection, httptest.NewRequest(http.MethodGet, "/dashboard/entry?ref="+url.QueryEscape(coverage.Href), nil))
+	if withoutSelection.Code != http.StatusOK || strings.Contains(withoutSelection.Body.String(), "data-passage") {
+		t.Fatalf("entry without locator status=%d contains a passage marker: %s", withoutSelection.Code, withoutSelection.Body)
+	}
 }
 
 func TestP13EntryRejectsUnknownAndExternalReferencesWithoutFetching(t *testing.T) {

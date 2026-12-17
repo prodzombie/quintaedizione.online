@@ -319,7 +319,7 @@ func sanitizeEmbeddedEntry(body, slug, selectedID string, knownLinks map[string]
 		}
 		out.WriteByte('<')
 		out.WriteString(node.Data)
-		if id == selectedID {
+		if selectedID != "" && id != "" && id == selectedID {
 			out.WriteString(" data-passage")
 		}
 		if node.Data == "a" {
@@ -338,7 +338,7 @@ func sanitizeEmbeddedEntry(body, slug, selectedID string, knownLinks map[string]
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			visit(child)
 		}
-		if node.Data != "br" {
+		if node.Data != "br" && node.Data != "hr" {
 			out.WriteString("</")
 			out.WriteString(node.Data)
 			out.WriteByte('>')
