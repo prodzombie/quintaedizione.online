@@ -75,6 +75,7 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 		{"specie", "5e", "races"},
 		{"specie", "5.5e", "species"},
 		{"equipaggiamenti", "5e", "equipment"},
+		{"servizi", "5e", "equipment"},
 		{"regole", "5e", "rules"},
 		{"glossario", "5.5e", "conditions"},
 	} {
@@ -98,6 +99,22 @@ func TestLegacyCollectionRedirectsOnlyToMatchingCatalogType(t *testing.T) {
 				t.Fatalf("GET %s returned %d %q, want %s", path, response.Code, response.Header().Get("Location"), want)
 			}
 		})
+	}
+}
+
+func TestR27Unmatched2014MagoKeepsItsEmbeddedAddress(t *testing.T) {
+	searcher := &testLegacyCatalogSearcher{results: map[string][]catalog.SearchResult{}}
+	lookup := func(context.Context, string, string, string) (string, error) { return "Mago", nil }
+	fallback := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("Mago embedded reader")) })
+	mux := http.NewServeMux()
+	mux.Handle("GET /srd/{collection}/{source}/{slug}", LegacyCatalogDetailHandler(
+		map[string]CatalogSearcher{"5e": searcher},
+		map[string]CatalogDetailReader{"5e": legacyCatalogDetailReader{}}, lookup, fallback))
+	response := httptest.NewRecorder()
+	path := "/srd/classi/5e/mago"
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	if response.Code != http.StatusOK || response.Header().Get("Location") != "" || response.Body.String() != "Mago embedded reader" {
+		t.Fatalf("GET %s returned %d, Location %q, body %q; want embedded 2014 reader at the existing address", path, response.Code, response.Header().Get("Location"), response.Body.String())
 	}
 }
 
