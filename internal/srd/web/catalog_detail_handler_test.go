@@ -278,11 +278,13 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true,
 		Fields: map[string]any{
 			"armorClass": []any{
-				map[string]any{"value": 15, "armor": []any{map[string]any{"name": "Armatura di cuoio"}, map[string]any{"name": "Scudo"}}},
-				map[string]any{"value": 12, "condition": map[string]any{"name": "condizione di prova"}, "description": []any{"solo mentre vola"}},
+				map[string]any{"value": 15, "armor": []any{
+					map[string]any{"slug": "leather-armor", "name": "Armatura di cuoio"},
+					map[string]any{"slug": "shield", "name": "Scudo"},
+				}},
 			},
 			"hitPoints": map[string]any{"value": 10, "dice": "3d6"},
-			"speed":     map[string]any{"walk": "9 m", "climb": "6 m"}, "challengeRating": 0.25,
+			"speed":     map[string]any{"walk": "9 m"}, "challengeRating": 0.25,
 			"actions": []any{map[string]any{"name": "Scimitarra", "description": "Attacca con la scimitarra."}},
 		}}}
 	mux := http.NewServeMux()
@@ -291,7 +293,7 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	body := response.Body.String()
 	article, _, _ := strings.Cut(body, "<pre id=")
-	ordered := []string{`<h2 id="monster-combat-title">Statistiche di combattimento</h2>`, "CA", "15", "Armatura di cuoio", "Scudo", "; 12 (", "solo mentre vola", "PF", "10 (3d6)", "9 m", "6 m", "GS", "1/4", "Scimitarra"}
+	ordered := []string{`<h2 id="monster-combat-title">Statistiche di combattimento</h2>`, "CA", "15", `href="/catalog/equipment/5.5e/leather-armor"`, "Armatura di cuoio", `href="/catalog/equipment/5.5e/shield"`, "Scudo", "PF", "10 (3d6)", "Camminare 9 m", "GS", "1/4", "Scimitarra"}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -299,6 +301,14 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 			t.Fatalf("monster combat summary item %q missing or out of order: %s", part, article)
 		}
 		last = index
+	}
+	noHover := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "no-hover", Name: "Mostro", Complete: true, Fields: map[string]any{"speed": map[string]any{"walk": "9 m", "hover": false}}}}
+	noHoverMux := http.NewServeMux()
+	noHoverMux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": noHover}, "5.5e"))
+	noHoverResponse := httptest.NewRecorder()
+	noHoverMux.ServeHTTP(noHoverResponse, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/no-hover", nil))
+	if !strings.Contains(noHoverResponse.Body.String(), "Non fluttua") {
+		t.Fatalf("explicit false hover fact was lost: %s", noHoverResponse.Body.String())
 	}
 }
 

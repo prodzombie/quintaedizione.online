@@ -195,6 +195,7 @@ type CatalogSpellDamageLevel struct {
 
 type CatalogMonsterCombat struct {
 	ArmorClass      string
+	ArmorClassHTML  string
 	HitPoints       string
 	Speed           string
 	ChallengeRating string

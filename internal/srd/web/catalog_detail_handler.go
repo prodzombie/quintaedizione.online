@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	stdhtml "html"
 	"io"
 	"net/http"
 	"net/url"
@@ -84,7 +85,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	if detail.ResourceType == "monsters" {
-		data.MonsterCombat = catalogMonsterCombat(detail.Fields)
+		data.MonsterCombat = catalogMonsterCombat(detail.Fields, edition)
 		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
 		if data.MonsterCombat != nil {
 			displayFields = withoutMonsterCombatFields(detail.Fields)
@@ -412,12 +413,14 @@ func withoutMonsterCombatFields(fields map[string]any) map[string]any {
 	return copy
 }
 
-func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
+func catalogMonsterCombat(fields map[string]any, edition string) *models.CatalogMonsterCombat {
 	var combat models.CatalogMonsterCombat
 	if value, ok := fields["armorClass"]; ok && value != nil {
 		switch armor := value.(type) {
 		case []any:
 			var entries []string
+			var htmlEntries []string
+			page := catalogPage{edition: edition, kind: "monsters"}
 			for _, raw := range armor {
 				entry, ok := raw.(map[string]any)
 				if !ok || entry["value"] == nil {
@@ -425,29 +428,40 @@ func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
 				}
 				formatted := fmt.Sprint(entry["value"])
 				var details []string
+				var htmlDetails []string
 				if items, ok := entry["armor"].([]any); ok {
 					for _, item := range items {
 						if ref, ok := item.(map[string]any); ok && ref["name"] != nil {
-							details = append(details, fmt.Sprint(ref["name"]))
+							name := fmt.Sprint(ref["name"])
+							details = append(details, name)
+							htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, "equipment", ref, name))
 						}
 					}
 				}
-				for _, key := range []string{"condition", "spell"} {
-					if ref, ok := entry[key].(map[string]any); ok && ref["name"] != nil {
-						details = append(details, fmt.Sprint(ref["name"]))
+				for _, reference := range []struct{ key, kind string }{{"condition", "conditions"}, {"spell", "spells"}} {
+					if ref, ok := entry[reference.key].(map[string]any); ok && ref["name"] != nil {
+						name := fmt.Sprint(ref["name"])
+						details = append(details, name)
+						htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, reference.kind, ref, name))
 					}
 				}
 				if notes, ok := entry["description"].([]any); ok {
 					for _, note := range notes {
-						details = append(details, fmt.Sprint(note))
+						noteText := fmt.Sprint(note)
+						details = append(details, noteText)
+						htmlDetails = append(htmlDetails, stdhtml.EscapeString(noteText))
 					}
 				}
+				entryHTML := stdhtml.EscapeString(formatted)
 				if len(details) > 0 {
 					formatted += " (" + strings.Join(details, "; ") + ")"
+					entryHTML += " (" + strings.Join(htmlDetails, "; ") + ")"
 				}
 				entries = append(entries, formatted)
+				htmlEntries = append(htmlEntries, entryHTML)
 			}
 			combat.ArmorClass = strings.Join(entries, "; ")
+			combat.ArmorClassHTML = strings.Join(htmlEntries, "; ")
 		default:
 			combat.ArmorClass = fmt.Sprint(value)
 		}
@@ -474,11 +488,15 @@ func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
 		var movement []string
 		for _, mode := range []struct{ key, label string }{{"walk", "Camminare"}, {"burrow", "Scavare"}, {"climb", "Scalare"}, {"fly", "Volare"}, {"swim", "Nuotare"}} {
 			if value := speed[mode.key]; value != nil && value != "" {
-				movement = append(movement, fmt.Sprint(value))
+				movement = append(movement, mode.label+" "+fmt.Sprint(value))
 			}
 		}
-		if hover, ok := speed["hover"].(bool); ok && hover {
-			movement = append(movement, "Fluttuare")
+		if hover, ok := speed["hover"].(bool); ok {
+			if hover {
+				movement = append(movement, "Fluttuare")
+			} else {
+				movement = append(movement, "Non fluttua")
+			}
 		}
 		combat.Speed = strings.Join(movement, "; ")
 	}
@@ -489,6 +507,15 @@ func catalogMonsterCombat(fields map[string]any) *models.CatalogMonsterCombat {
 		return nil
 	}
 	return &combat
+}
+
+func monsterCombatReferenceHTML(page catalogPage, kind string, reference map[string]any, name string) string {
+	slug, _ := reference["slug"].(string)
+	href := page.referenceURL(kind, slug)
+	if href == "" {
+		return stdhtml.EscapeString(name)
+	}
+	return `<a href="` + stdhtml.EscapeString(href) + `">` + stdhtml.EscapeString(name) + `</a>`
 }
 
 func formatChallengeRating(value any) string {

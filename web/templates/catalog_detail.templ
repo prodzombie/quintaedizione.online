@@ -56,7 +56,13 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 					<h2 id="monster-combat-title">Statistiche di combattimento</h2>
 					<dl>
 						if data.MonsterCombat.ArmorClass != "" {
-							<div><dt>CA</dt><dd>{ data.MonsterCombat.ArmorClass }</dd></div>
+							<div><dt>CA</dt><dd>
+								if data.MonsterCombat.ArmorClassHTML != "" {
+									@templ.Raw(data.MonsterCombat.ArmorClassHTML)
+								} else {
+									{ data.MonsterCombat.ArmorClass }
+								}
+							</dd></div>
 						}
 						if data.MonsterCombat.HitPoints != "" {
 							<div><dt>PF</dt><dd>{ data.MonsterCombat.HitPoints }</dd></div>
