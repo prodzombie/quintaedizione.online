@@ -12,7 +12,7 @@
     let listRequest;
 
     const results = document.querySelector('#landing-search-results');
-    const pinTemplate = desk.querySelector('#desk-pin-template');
+    const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
     const pin = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks);
     let pending;
     const rail = desk.querySelector('.desk-rail');
@@ -54,7 +54,7 @@
         } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.trigger) {
             event.preventDefault();
             inspection.panel.querySelector('button').focus();
-        } else if (event.key === 'Tab' && event.shiftKey && event.target.matches('.desk-preview-close')) {
+        } else if (event.key === 'Tab' && event.shiftKey && event.target === inspection.panel.querySelector('button')) {
             event.preventDefault();
             closePreview();
         } else if (event.key === 'Tab' && !event.shiftKey && event.target === inspection.panel.lastElementChild) {
@@ -159,6 +159,8 @@
         const controller = new AbortController();
         const layer = inspection = { trigger, panel, hit, controller, parent };
 
+        const head = document.createElement('div');
+        head.className = 'desk-preview-head';
         const caption = document.createElement('small');
         caption.textContent = 'Anteprima';
         const title = document.createElement('h2');
@@ -176,13 +178,11 @@
         close.className = 'desk-preview-close';
         close.setAttribute('aria-label', 'Chiudi anteprima');
         close.addEventListener('click', () => closePreview(layer));
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.textContent = 'Fissa';
-        save.className = 'desk-pin';
+        const save = pinTemplate.cloneNode(true);
         save.setAttribute('aria-keyshortcuts', 'Shift+Enter');
         save.addEventListener('click', () => pin(item, hit.edition || edition.value, layer.passage));
-        panel.append(caption, close, title, facts, body, save, open);
+        head.append(caption, save, close);
+        panel.append(head, title, facts, body, open);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
         desk.append(panel);
@@ -280,7 +280,7 @@
         bindReference(link, hit);
         const row = document.createElement('div');
         row.className = 'desk-hit';
-        const save = pinTemplate.content.firstElementChild.cloneNode(true);
+        const save = pinTemplate.cloneNode(true);
         save.setAttribute('aria-label', 'Fissa ' + item.name);
         save.addEventListener('click', () => pin(item, edition.value, hit.passage));
         const preview = document.createElement('button');
