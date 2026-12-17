@@ -892,24 +892,19 @@ class Dashboard(unittest.TestCase):
         expect(first).to_be_in_viewport(ratio=0.99)
         self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
 
-    def test_C14_reorder_one_neighbor_and_keep_reading_position(self):
-        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
-        first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
-        second.get_by_role("button", name="Espandi").click()
-        expect(second.locator("[data-passage]")).to_be_in_viewport()
-        body = second.locator(".desk-card-reading")
-        body.evaluate("node => node.scrollTop = 470")
-        second.get_by_role("button", name="Sposta a sinistra").press("Enter")
-        expect(second).to_be_focused()
-        expect(second.get_by_role("button", name="Sposta a sinistra")).to_be_disabled()
-        titles = self.page.locator(".desk-card h2")
-        expect(titles).to_have_text(["Attacco", "Prono", "Vantaggio"])
-        self.assertEqual(body.evaluate("node => node.scrollTop"), 470)
-        second.get_by_role("button", name="Sposta a destra").click()
-        expect(titles).to_have_text(["Prono", "Attacco", "Vantaggio"])
-        expect(third.get_by_role("button", name="Sposta a destra")).to_be_disabled()
-        expect(second).to_be_focused()
-        self.assertEqual(body.evaluate("node => node.scrollTop"), 470)
+    def test_C14_cards_keep_reading_actions_without_move_buttons(self):
+        first, second = self.pin_names("Prono", "Attacco")
+        for card in (first, second):
+            buttons = card.get_by_role("button")
+            self.assertEqual(buttons.evaluate_all(
+                "els => els.map(el => el.getAttribute('aria-label') || el.textContent.trim())"
+            ), ["Chiudi", "Espandi", "Metti da parte"])
+            expect(card.get_by_role("link", name="Apri pagina")).to_be_visible()
+        self.query.press("ArrowDown")
+        expect(self.results.get_by_role("link").first).to_be_focused()
+        self.page.keyboard.press("ArrowUp")
+        expect(self.query).to_be_focused()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Attacco"])
 
     def test_C15_card_link_returns_without_moving_the_card(self):
         ref = "/srd/glossario/5.5e/attacco"
@@ -1020,7 +1015,10 @@ class Dashboard(unittest.TestCase):
         first, second, third, fourth = self.pin_names("Prono", "Attacco", "Vantaggio", "Concentrazione")
         fourth.get_by_role("button", name="Metti da parte").click()
         first.get_by_role("button", name="Metti da parte").click()
-        third.get_by_role("button", name="Sposta a sinistra").click()
+        second.get_by_role("button", name="Metti da parte").click()
+        self.drawer().locator("summary").click()
+        self.drawer().get_by_role("button", name="Ripristina Attacco").click()
+        self.drawer().locator("summary").click()
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
         third.get_by_role("button", name="Espandi").click()
         expect(third.locator("[data-passage]")).to_be_in_viewport()
