@@ -943,6 +943,24 @@ class Dashboard(unittest.TestCase):
         self.assertAlmostEqual(right["x"], green.bounding_box()["x"], delta=1)
         expect(green).to_be_in_viewport(ratio=0.99)
 
+    def test_D04_pin_uses_the_first_roomy_column_until_the_table_is_cleared(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        self.results.get_by_role("button", name="Fissa Drago verde").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        self.assertLess(green.bounding_box()["x"], red.bounding_box()["x"])
+        green.get_by_role("button", name="Espandi").click()
+        expect(green.locator("[data-passage]")).to_be_visible()
+        self.results.get_by_role("button", name="Fissa Drago bianco").click()
+        white = self.page.get_by_role("article", name="Drago bianco")
+        self.assertEqual(red.bounding_box()["x"], white.bounding_box()["x"])
+        for card in (green, white, red):
+            card.get_by_role("button", name="Chiudi", exact=True).click()
+        expect(self.page.locator(".desk-empty")).to_be_visible()
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage['desk.workspace']).row"), [])
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

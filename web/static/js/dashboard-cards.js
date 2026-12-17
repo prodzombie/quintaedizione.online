@@ -316,9 +316,22 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
             const groups = restoring ? [] : columns();
             for (const group of groups) addColumn(group);
         }
-        const column = target?.column ?? row.childElementCount - 1;
+        if (!target) {
+            if (narrow.matches) {
+                row.lastElementChild.append(card);
+                return;
+            }
+            const visible = Number(getComputedStyle(row).getPropertyValue('--columns'));
+            while (row.childElementCount < visible) addColumn();
+            for (const col of row.children) {
+                col.append(card);
+                if (col.scrollHeight <= col.clientHeight) break;
+            }
+            return;
+        }
+        const { column, before } = target;
         while (row.childElementCount <= column) addColumn();
-        row.children[column].insertBefore(card, target?.before || null);
+        row.children[column].insertBefore(card, before || null);
         for (const [reader, top] of offsets) reader.scrollTop = top;
     }
 
