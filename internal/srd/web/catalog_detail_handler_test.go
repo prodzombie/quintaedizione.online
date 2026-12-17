@@ -813,14 +813,14 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 }
 
 func TestR24MagicItemEffectAndAttunementPrecedeRarity(t *testing.T) {
-	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "magic-items", Slug: "ring", Name: "Anello", Complete: true,
-		Fields: map[string]any{"description": "Protegge chi lo indossa.", "attunement": "richiede sintonia", "rarity": "raro", "variants": []any{map[string]any{"name": "Variante"}}}}}
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "magic-items", Slug: "cloak-of-protection", Name: "Mantello della protezione", Complete: true,
+		Fields: map[string]any{"description": []any{"Oggetto meraviglioso", "Finché il personaggio indossa questo mantello riceve un bonus di +1 alla Classe Armatura e ai tiri salvezza."}, "attunement": map[string]any{"required": true}, "rarity": map[string]any{"name": "Non comune"}, "variants": []any{}}}}
 	mux := http.NewServeMux()
-	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5.5e": stub}, "5.5e"))
 	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/magic-items/5e/ring", nil))
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/magic-items/5.5e/cloak-of-protection", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Protegge chi lo indossa.", "richiede sintonia", "Rarità", "raro", "Variante"}
+	ordered := []string{"Mantello della protezione", "Finché il personaggio indossa questo mantello", "Sintonia", "Richiede sintonia", "Rarità", "Non comune"}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -828,6 +828,9 @@ func TestR24MagicItemEffectAndAttunementPrecedeRarity(t *testing.T) {
 			t.Fatalf("magic item effect/restriction %q missing or out of order: %s", part, article)
 		}
 		last = index
+	}
+	if strings.Contains(article, "required") {
+		t.Fatal("technical protobuf field should not appear as the attunement label")
 	}
 }
 

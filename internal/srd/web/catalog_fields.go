@@ -178,7 +178,20 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 		if values[key] == nil {
 			continue
 		}
-		field := d.value(referenceTypes[key], values[key])
+		var field models.CatalogDetailField
+		if d.kind == "magic-items" && key == "attunement" {
+			attunement, _ := values[key].(map[string]any)
+			if required, ok := attunement["required"].(bool); ok && required {
+				field.Value = "Richiede sintonia"
+			} else {
+				field.Value = "Non richiede sintonia"
+			}
+			if restriction, ok := attunement["restriction"].(string); ok && restriction != "" {
+				field.Value += ": " + restriction
+			}
+		} else {
+			field = d.value(referenceTypes[key], values[key])
+		}
 		if d.kind == "monsters" && key == "value" && values["proficiency"] != nil && field.Value != "0" && !strings.HasPrefix(field.Value, "-") {
 			field.Value = "+" + field.Value
 		}
