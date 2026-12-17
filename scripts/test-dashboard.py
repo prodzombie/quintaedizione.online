@@ -1611,6 +1611,26 @@ class Dashboard(unittest.TestCase):
             href = f"/catalog/{kind}/5.5e/shield"
             expect(self.page.locator(f'#landing-search-results a[href="{href}"]')).to_have_count(1)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V06_wizard_level_labels_stay_with_their_slots(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.set_default_timeout(12000)
+        self.page.goto(self.base + "/srd/classi/5e/mago", wait_until="domcontentloaded")
+        progress = self.page.get_by_role("region", name="Tabella della progressione per livello")
+        expect(progress.locator("tbody tr")).to_have_count(20)
+        progress.focus()
+        self.page.keyboard.press("ArrowRight")
+        self.page.wait_for_function("() => document.activeElement.scrollLeft > 0", timeout=1500)
+        progress.evaluate("el => el.scrollLeft = el.scrollWidth")
+        row = progress.get_by_role("row").last
+        last_level = row.get_by_role("rowheader", name="20°")
+        expect(last_level).to_have_count(1)
+        self.assertGreaterEqual(last_level.bounding_box()["x"], progress.bounding_box()["x"] - 1)
+        last_slot = row.get_by_role("cell").last
+        self.assertLessEqual(last_slot.bounding_box()["x"] + last_slot.bounding_box()["width"], 390)
+        expect(last_slot).to_have_text("1")
+        self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

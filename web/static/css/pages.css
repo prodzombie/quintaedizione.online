@@ -1293,6 +1293,23 @@ html.dark .page-header-map::before { opacity: 0.04; mix-blend-mode: screen; filt
   .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 }
 
+.class-level-table-scroll {
+  overflow-x: auto;
+  margin-block: var(--space-4);
+}
+.class-level-table-scroll table {
+  display: table;
+  overflow: visible;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.class-level-table-scroll th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-bg-secondary);
+  box-shadow: 1px 0 var(--color-border-strong);
+}
+
 /* One level at a time on narrow screens. Keep the table headings for readers. */
 @media (max-width: 640px) {
   .catalog-class-progressions :is(table, tbody) { display: block; width: 100%; }

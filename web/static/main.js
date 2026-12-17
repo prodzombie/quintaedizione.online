@@ -1312,6 +1312,9 @@ function initItemKeyboardNav() {
 	if (!prevBtn && !nextBtn) return;
 
 	function handleItemNav(e) {
+		// Keep horizontal scrolling inside the focused class table.
+		if (document.activeElement.closest('.class-level-table-scroll')) return;
+
 		// Skip when user is typing
 		var tag = document.activeElement.tagName;
 		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement.isContentEditable) return;
