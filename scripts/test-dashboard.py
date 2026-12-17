@@ -1854,5 +1854,17 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card-compact")).to_contain_text("prono, puoi strisciare.")
 
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V09_repeated_class_feature_names_link_to_their_own_rulings(self):
+        self.page.goto(self.base + "/catalog/classes/5.5e/barbarian", wait_until="domcontentloaded")
+        headings = self.page.locator(".item-content h3").filter(has_text="Colpo brutale migliorato")
+        expect(headings).to_have_count(2)
+        expect(headings.first.locator(".heading-anchor")).to_have_attribute("href", "#colpo-brutale-migliorato")
+        for heading in headings.all():
+            self.assertTrue(heading.evaluate("""node =>
+                document.getElementById(node.querySelector('.heading-anchor').hash.slice(1)) === node
+            """), "The copied link must reach the chosen improvement, even when titles repeat")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

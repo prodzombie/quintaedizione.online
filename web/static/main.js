@@ -1350,6 +1350,11 @@ function initHeadingAnchors() {
 			.replace(/-+/g, '-');
 		if (!id) return;
 
+		var baseId = id;
+		var suffix = 2;
+		while (document.getElementById(id)) {
+			id = baseId + '-' + suffix++;
+		}
 		heading.id = id;
 		heading.style.position = 'relative';
 
