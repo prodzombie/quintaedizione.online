@@ -114,9 +114,9 @@ func CatalogDetailPage(data models.CatalogDetailData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(data.Edition)
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(catalogEditionYear(data.Edition))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/catalog_detail.templ`, Line: 14, Col: 70}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/catalog_detail.templ`, Line: 14, Col: 90}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
@@ -1041,9 +1041,9 @@ func CatalogDetailFragment(data models.CatalogDetailData, passage string) templ.
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var50 string
-		templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(data.Edition)
+		templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(catalogEditionYear(data.Edition))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/catalog_detail.templ`, Line: 207, Col: 69}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/catalog_detail.templ`, Line: 207, Col: 89}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
 		if templ_7745c5c3_Err != nil {
@@ -1882,6 +1882,17 @@ func turnDetails(heading, group string, actions []models.CatalogMonsterTurnActio
 		}
 		return nil
 	})
+}
+
+func catalogEditionYear(edition string) string {
+	switch edition {
+	case "5e":
+		return "2014"
+	case "5.5e":
+		return "2024"
+	default:
+		return edition
+	}
 }
 
 var _ = templruntime.GeneratedTemplate

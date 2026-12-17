@@ -11,7 +11,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 			<span class="breadcrumb-current">{ data.Name }</span>
 		</nav>
 		<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
-			<p class="catalog-edition">{ data.ResourceLabel } · { data.Edition }</p>
+			<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 			<h1 id="item-title" class="item-title">{ data.Name }</h1>
 			@catalogFields(data.AncestrySummary)
 			if data.ItemSummary != nil {
@@ -204,7 +204,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 
 templ CatalogDetailFragment(data models.CatalogDetailData, passage string) {
 	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
-		<p class="catalog-edition">{ data.ResourceLabel } · { data.Edition }</p>
+		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 		<h2>{ data.Name }</h2>
 		if len(data.DescriptionParagraphs) > 0 {
 			<div class="item-description">
@@ -347,5 +347,16 @@ templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnActi
 				}
 			</ul>
 		</section>
+	}
+}
+
+func catalogEditionYear(edition string) string {
+	switch edition {
+	case "5e":
+		return "2014"
+	case "5.5e":
+		return "2024"
+	default:
+		return edition
 	}
 }
