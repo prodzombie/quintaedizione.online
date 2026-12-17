@@ -1370,6 +1370,17 @@ class Dashboard(unittest.TestCase):
                 expect(group).to_be_in_viewport(ratio=1)
                 self.assertEqual(self.page.evaluate("scrollY"), 0)
 
+    def test_X09_no_matching_name_is_clear_while_the_server_is_busy(self):
+        requests = []
+        self.page.route("**/dashboard/passages?*", lambda route: requests.append(route))
+        self.lookup()
+        self.query.fill("zzzzz")
+        status = self.results.get_by_role("status")
+        expect(status).to_contain_text("Nessun nome corrispondente")
+        expect(status).to_contain_text("Cerco anche nel testo…")
+        requests[0].fulfill(json={"items": []})
+        expect(status).to_have_text("Nessun risultato")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

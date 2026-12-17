@@ -407,7 +407,8 @@
         }
 
         async function loadPage(after) {
-            status.textContent = 'Cerco anche nel testo…';
+            status.textContent = byHref.size ? 'Cerco anche nel testo…' :
+                'Nessun nome corrispondente. Cerco anche nel testo…';
             const params = new URLSearchParams({ q: text, edition: edition.value });
             if (after) params.set('after', after);
             try {
