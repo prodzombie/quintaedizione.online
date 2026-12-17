@@ -118,18 +118,30 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 						<p>Dado vita: { data.ClassHitDie }</p>
 					}
 					<table>
-						<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Scelte</th></tr></thead>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
 						<tbody>
 							for _, row := range data.ClassProgression.Rows {
 								<tr><th scope="row">{ row.Level }</th><td>
+									<ul>
 									for _, feature := range row.Features {
 										if feature.Slug != "" {
-											<a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a>
+											<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
 										} else {
-											{ feature.Name }
+											<li>{ feature.Name }</li>
 										}
 									}
+									</ul>
 								</td><td><ul>
+									for _, subclass := range row.Subclasses {
+										<li>
+											if subclass.Href != "" {
+												<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
+											} else {
+												{ subclass.Name }: { subclass.Feature.Name }
+											}
+										</li>
+									}
+								</ul></td><td><ul>
 									for _, choice := range row.Choices {
 										<li>{ choice }</li>
 									}

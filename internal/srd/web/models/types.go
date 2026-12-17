@@ -220,9 +220,16 @@ type CatalogClassProgression struct {
 }
 
 type CatalogClassProgressionRow struct {
-	Level    int
-	Features []CatalogClassFeature
-	Choices  []string
+	Level      int
+	Features   []CatalogClassFeature
+	Subclasses []CatalogClassSubclassGrant
+	Choices    []string
+}
+
+type CatalogClassSubclassGrant struct {
+	Href    string
+	Name    string
+	Feature CatalogClassFeature
 }
 
 type CatalogClassFeature struct {

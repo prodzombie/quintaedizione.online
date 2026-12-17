@@ -588,19 +588,27 @@ func TestR18SubclassNamesParentBeforeOrderedFeatures(t *testing.T) {
 func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "classes", Slug: "barbarian", Name: "Barbaro", Complete: true,
 		Fields: map[string]any{"progression": map[string]any{
-			"events": []any{map[string]any{
-				"level":   1,
-				"grants":  map[string]any{"featureIds": []any{"rage"}},
-				"choices": []any{map[string]any{"pool": "competenze", "count": 2, "eligibleIds": []any{"athletics", "survival"}}},
-			}},
-			"features": []any{map[string]any{"slug": "rage", "name": "Ira", "description": []any{"Ottieni benefici in ira."}}},
+			"events": []any{
+				map[string]any{"level": 1, "type": "class_level", "grants": []any{"barbarian-rage", "barbarian-unarmored-defense"}, "choices": []any{map[string]any{"pool": "skill_proficiencies", "count": 2, "eligibleIds": []any{"athletics", "survival"}, "source": map[string]any{"desc": "Scegli 2 abilità tra Atletica e Sopravvivenza."}}}},
+				map[string]any{"level": 3, "type": "class_level", "subclassSlug": "path-of-the-berserker", "grants": []any{"berserker-frenzy"}},
+			},
+			"features": []any{
+				map[string]any{"slug": "barbarian-rage", "name": "Ira", "description": []any{"Descrizione dell'ira."}},
+				map[string]any{"slug": "barbarian-unarmored-defense", "name": "Difesa senza armatura", "description": []any{"Descrizione della difesa."}},
+				map[string]any{"slug": "berserker-frenzy", "name": "Frenesia", "description": []any{"Descrizione della frenesia."}},
+			},
+			"subclasses": []any{map[string]any{"slug": "path-of-the-berserker", "name": "Cammino del berserker"}},
 		}}}}
+	progression := catalogClassProgression(stub.detail.Fields, "5e", "barbarian")
+	if len(progression.Rows) < 2 || len(progression.Rows[1].Subclasses) != 1 {
+		t.Fatalf("subclass event was not separated: %#v", progression.Rows)
+	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5e"))
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5e/barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Benefici automatici", "Scelte", "Ira", "Scegli 2", "athletics", "survival"}
+	ordered := []string{"Benefici automatici", "Benefici di sottoclasse", "Scelte", "Ira", "Difesa senza armatura", "Scegli 2 abilità tra Atletica e Sopravvivenza", `<a href="/catalog/subclasses/5e/path-of-the-berserker?class_slug=barbarian#berserker-frenzy">Cammino del berserker: Frenesia</a>`}
 	last := -1
 	for _, part := range ordered {
 		index := strings.Index(article, part)
@@ -608,6 +616,14 @@ func TestR19ClassChoicesRemainSeparateFromAutomaticFeatures(t *testing.T) {
 			t.Fatalf("class grant/choice %q missing or out of order: %s", part, article)
 		}
 		last = index
+	}
+	if strings.Count(article, "Scegli 2 abilità tra Atletica e Sopravvivenza") != 1 {
+		t.Fatalf("choice must appear once regardless of automatic grants: %s", article)
+	}
+	for _, technical := range []string{"skill_proficiencies", "athletics", "survival", ">barbarian-rage<", ">berserker-frenzy<", "<nil>"} {
+		if strings.Contains(article, technical) {
+			t.Errorf("internal identifier %q leaked into progression: %s", technical, article)
+		}
 	}
 }
 

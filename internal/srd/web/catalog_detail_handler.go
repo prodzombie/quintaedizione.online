@@ -93,9 +93,11 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		displayFields = withoutMonsterTurnFields(displayFields)
 	}
 	if detail.ResourceType == "classes" {
-		data.ClassProgression = catalogClassProgression(detail.Fields)
+		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
 		if data.ClassProgression != nil {
-			data.ClassHitDie = fmt.Sprint(detail.Fields["hitDie"])
+			if hitDie := detail.Fields["hitDie"]; hitDie != nil {
+				data.ClassHitDie = fmt.Sprint(hitDie)
+			}
 			displayFields = withoutClassProgressionFields(detail.Fields)
 		}
 	}
@@ -231,10 +233,22 @@ func withoutClassProgressionFields(fields map[string]any) map[string]any {
 	return copy
 }
 
-func catalogClassProgression(fields map[string]any) *models.CatalogClassProgression {
+func catalogClassProgression(fields map[string]any, edition, classSlug string) *models.CatalogClassProgression {
 	progression, ok := fields["progression"].(map[string]any)
 	if !ok {
 		return nil
+	}
+	subclassNames := map[string]string{}
+	if subclasses, ok := progression["subclasses"].([]any); ok {
+		for _, raw := range subclasses {
+			if subclass, ok := raw.(map[string]any); ok {
+				slug, _ := subclass["slug"].(string)
+				name, _ := subclass["name"].(string)
+				if slug != "" && name != "" {
+					subclassNames[slug] = name
+				}
+			}
+		}
 	}
 	featureBySlug := map[string]models.CatalogClassFeature{}
 	if sourceFeatures, ok := progression["features"].([]any); ok {
@@ -253,6 +267,8 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 		}
 	}
 	levels := map[int]models.CatalogClassProgressionRow{}
+	classFeatureSlugs := map[string]bool{}
+	page := catalogPage{edition: edition, kind: "classes", slug: classSlug}
 	if events, ok := progression["events"].([]any); ok {
 		for _, raw := range events {
 			event, ok := raw.(map[string]any)
@@ -263,25 +279,37 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 			if err != nil {
 				continue
 			}
-			grants, _ := event["grants"].(map[string]any)
-			ids, _ := grants["featureIds"].([]any)
+			ids := classEventFeatureIDs(event["grants"])
 			choices := classEventChoices(event["choices"])
+			subclassSlug, _ := event["subclassSlug"].(string)
+			row := levels[level]
+			row.Level = level
+			row.Choices = append(row.Choices, choices...)
 			for _, rawID := range ids {
-				slug := fmt.Sprint(rawID)
+				slug, ok := rawID.(string)
+				if !ok || slug == "" {
+					continue
+				}
 				feature, ok := featureBySlug[slug]
 				if !ok {
-					feature = models.CatalogClassFeature{Name: slug}
+					feature = models.CatalogClassFeature{Name: "Privilegio"}
 				}
-				row := levels[level]
+				if subclassSlug != "" {
+					name := subclassNames[subclassSlug]
+					if name == "" {
+						name = "Sottoclasse"
+					}
+					href := page.referenceURL("subclasses", subclassSlug)
+					if href != "" && feature.Slug != "" {
+						href += "#" + url.PathEscape(feature.Slug)
+					}
+					row.Subclasses = append(row.Subclasses, models.CatalogClassSubclassGrant{Href: href, Name: name, Feature: feature})
+					continue
+				}
+				classFeatureSlugs[slug] = true
 				row.Features = append(row.Features, feature)
-				row.Choices = append(row.Choices, choices...)
-				levels[level] = row
 			}
-			if len(ids) == 0 && len(choices) > 0 {
-				row := levels[level]
-				row.Choices = append(row.Choices, choices...)
-				levels[level] = row
-			}
+			levels[level] = row
 		}
 	}
 	orderedLevels := make([]int, 0, len(levels))
@@ -296,8 +324,10 @@ func catalogClassProgression(fields map[string]any) *models.CatalogClassProgress
 		result.Rows = append(result.Rows, row)
 	}
 	features := make([]models.CatalogClassFeature, 0, len(featureBySlug))
-	for _, feature := range featureBySlug {
-		features = append(features, feature)
+	for slug, feature := range featureBySlug {
+		if classFeatureSlugs[slug] {
+			features = append(features, feature)
+		}
 	}
 	sort.Slice(features, func(i, j int) bool { return features[i].Name < features[j].Name })
 	result.Features = features
@@ -315,23 +345,45 @@ func classEventChoices(value any) []string {
 		if !ok {
 			continue
 		}
-		count := fmt.Sprint(choice["count"])
-		label := "Scegli " + count
-		if pool, ok := choice["pool"].(string); ok && pool != "" {
-			label += " " + pool
-		}
-		if options, ok := choice["eligibleIds"].([]any); ok {
-			var names []string
-			for _, option := range options {
-				names = append(names, fmt.Sprint(option))
+		source, _ := choice["source"].(map[string]any)
+		label, _ := source["desc"].(string)
+		if label == "" {
+			count := choice["count"]
+			if count == nil {
+				count = source["choose"]
 			}
-			if len(names) > 0 {
-				label += ": " + strings.Join(names, ", ")
+			if count != nil {
+				label = "Scegli " + fmt.Sprint(count)
+			} else {
+				label = "Scegli tra le opzioni disponibili"
+			}
+			if pool, ok := choice["pool"].(string); ok {
+				if human, exists := classChoicePoolLabels[pool]; exists {
+					label += " " + human
+				}
 			}
 		}
 		choices = append(choices, label)
 	}
 	return choices
+}
+
+var classChoicePoolLabels = map[string]string{
+	"skill_proficiencies": "competenze nelle abilità",
+	"starting_equipment":  "equipaggiamento iniziale",
+	"saving_throws":       "tiri salvezza",
+}
+
+func classEventFeatureIDs(value any) []any {
+	if ids, ok := value.([]any); ok {
+		return ids
+	}
+	if grants, ok := value.(map[string]any); ok {
+		if ids, ok := grants["featureIds"].([]any); ok {
+			return ids
+		}
+	}
+	return nil
 }
 
 func withoutMonsterTurnFields(fields map[string]any) map[string]any {
