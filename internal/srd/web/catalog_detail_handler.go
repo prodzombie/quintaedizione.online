@@ -82,6 +82,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
 		if data.ItemSummary != nil {
 			displayFields = withoutField(detail.Fields, "cost")
+			if detail.ResourceType == "poisons" && detail.Fields["costUnit"] != nil {
+				displayFields = withoutField(displayFields, "costUnit")
+			}
 		}
 	}
 	if detail.ResourceType == "monsters" {
@@ -207,7 +210,9 @@ func catalogItemSummary(fields map[string]any, resourceType string) *models.Cata
 	} else if cost != nil {
 		costText = fmt.Sprint(cost)
 		if resourceType == "poisons" {
-			costText += " mo"
+			if unit, ok := fields["costUnit"].(string); ok && unit != "" {
+				costText += " " + unit
+			}
 		}
 	}
 	if len(paragraphs) == 0 || costText == "" {

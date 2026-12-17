@@ -794,7 +794,8 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 		fields                          map[string]any
 	}{
 		{"equipment", "acid", "Acido", "Quando il personaggio effettua un'azione di Attacco", "25 mo", map[string]any{"description": "Quando il personaggio effettua un'azione di Attacco, puoi sostituire uno dei suoi attacchi con il lancio di una fiala di acido.", "cost": map[string]any{"quantity": 25, "unit": "mo"}, "weight": 1}},
-		{"poisons", "assassins-blood", "Sangue dell'assassino", "Una creatura vittima del veleno sangue dell'assassino", "150 mo", map[string]any{"description": "Una creatura vittima del veleno sangue dell'assassino deve effettuare un tiro salvezza su Costituzione con CD 10.", "cost": 150, "type": "ingested"}},
+		{"poisons", "assassins-blood", "Sangue dell'assassino", "Una creatura vittima del veleno sangue dell'assassino", "150", map[string]any{"description": "Una creatura vittima del veleno sangue dell'assassino deve effettuare un tiro salvezza su Costituzione con CD 10.", "cost": 150, "type": "ingested"}},
+		{"poisons", "assassins-blood", "Sangue dell'assassino", "Una creatura vittima del veleno sangue dell'assassino", "150 gp", map[string]any{"description": "Una creatura vittima del veleno sangue dell'assassino deve effettuare un tiro salvezza su Costituzione con CD 10.", "cost": 150, "costUnit": "gp", "type": "ingested"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
@@ -804,9 +805,12 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, tc.cost)
+			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, "<strong>Costo:</strong> "+tc.cost+"</p>")
 			if purpose < 0 || cost < 0 || purpose >= cost {
 				t.Fatalf("purpose and price are not shown together before secondary fields: %s", article)
+			}
+			if strings.Contains(article, "Cost Unit") || strings.Contains(article, "costUnit") {
+				t.Fatal("explicit unit was duplicated as a technical detail")
 			}
 		})
 	}
