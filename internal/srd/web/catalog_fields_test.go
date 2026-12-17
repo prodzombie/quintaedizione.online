@@ -248,3 +248,20 @@ func TestSavingThrowOutcomesExplainWhatSuccessMeans(t *testing.T) {
 		}
 	}
 }
+
+func TestSimpleCharacterOptionsLeadWithTheActualValue(t *testing.T) {
+	for _, tc := range []struct {
+		kind, code, key string
+		source          any
+		display         string
+	}{
+		{"backgrounds", "string", "string", "Difendo il mio tempio.", "Difendo il mio tempio."},
+		{"species", "size", "size", "Piccola", "Piccola"},
+		{"races", "reference", "item", map[string]any{"slug": "dwarvish", "name": "Nanico"}, "Nanico"},
+	} {
+		field := catalogPage{kind: tc.kind}.value("", map[string]any{"optionType": tc.code, tc.key: tc.source})
+		if field.Value != tc.display || len(field.Fields) > 0 {
+			t.Errorf("wrong option value: %+v", field)
+		}
+	}
+}

@@ -307,6 +307,15 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 		}
 		optionType, _ := v["optionType"].(string)
 		switch optionType {
+		case "reference":
+			if item, ok := v["item"].(map[string]any); ok {
+				return d.value(kind, item)
+			}
+		case "string", "size":
+			if text, ok := v[optionType].(string); ok {
+				field.Value = translateCatalogEnum(d.kind, optionType, text)
+				return field
+			}
 		case "choice":
 			if choice, ok := v["choice"].(map[string]any); ok {
 				return d.value("", choice)
