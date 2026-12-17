@@ -237,7 +237,7 @@ func withoutField(fields map[string]any, excluded string) map[string]any {
 func withoutSubclassProgressionFields(fields map[string]any) map[string]any {
 	copy := make(map[string]any, len(fields))
 	for key, value := range fields {
-		if key != "class" && key != "features" {
+		if key != "class" && key != "features" && key != "progression" {
 			copy[key] = value
 		}
 	}

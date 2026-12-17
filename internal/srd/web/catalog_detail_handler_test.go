@@ -1225,3 +1225,23 @@ func TestStandaloneSpellShowsResolutionThenCompactCastingDetails(t *testing.T) {
 		t.Error("spell class references were lost")
 	}
 }
+
+func TestSubclassProgressionDoesNotRepeatRawMarkdown(t *testing.T) {
+	detail := catalog.Detail{ResourceType: "subclasses", Slug: "champion", Name: "Campione", Complete: true, Fields: map[string]any{
+		"class": map[string]any{"slug": "fighter", "name": "Guerriero"},
+		"progression": map[string]any{"levels": []any{map[string]any{"level": 18, "features": []any{
+			map[string]any{"slug": "survivor", "name": "Sopravvissuto", "description": []any{"**Sfuggire alla morte.** Disponi di vantaggio."}},
+		}}}},
+		"summary": "Una breve introduzione.",
+	}}
+	data := catalogDetailPageData(detail, "5.5e")
+	if data.SubclassProgression == nil || !strings.Contains(data.SubclassProgression.Features[0].DescriptionHTML, "<strong>Sfuggire alla morte.</strong>") {
+		t.Fatal("missing rendered feature")
+	}
+	if len(data.Fields) != 1 || data.Fields[0].Value != "Una breve introduzione." {
+		t.Fatal("the reader repeated the structured progression in its trailing fields")
+	}
+	if !strings.Contains(data.JSON, "**Sfuggire alla morte.**") {
+		t.Fatal("lost original progression in the export")
+	}
+}
