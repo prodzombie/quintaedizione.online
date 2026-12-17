@@ -331,8 +331,9 @@
     function rank(name, term, words) {
         if (name === term) return 0;
         if (name.startsWith(term)) return 1;
-        if (Array.from(term).length < 3) return Infinity;
+        if (!words) return Infinity;
         if (name.includes(term)) return 2;
+        if (words.length === 1 && term.length < 4) return Infinity;
         const tokens = name.split(' ');
         if (words.length > 1 && ordered(tokens, words)) return 3;
         if (similar(tokens, words)) return 4;
@@ -342,11 +343,11 @@
     const italian = new Intl.Collator('it');
     function matchNames(text) {
         const term = fold(text);
-        const words = term.split(' ');
+        const words = Array.from(term).length >= 3 ? term.split(' ') : null;
         const matches = [];
         for (const item of names.values()) {
-            const it = rank(fold(item.name), term, words);
-            const en = item.alias ? rank(fold(item.alias), term, words) : Infinity;
+            const it = rank(item.nameKey, term, words);
+            const en = item.aliasKey ? rank(item.aliasKey, term, words) : Infinity;
             const score = Math.min(it, en);
             if (score !== Infinity) matches.push({ item, score, english: en < it });
         }
@@ -514,7 +515,13 @@
             if (!response.ok) throw new Error('catalog');
             const data = await response.json();
             if (request.signal.aborted) return;
-            for (const item of data.items) names.set(item.href, item);
+            // Fold each short title once. Neither token arrays nor passage text
+            // belong in the local index.
+            for (const item of data.items) {
+                item.nameKey = fold(item.name);
+                item.aliasKey = item.alias ? fold(item.alias) : '';
+                names.set(item.href, item);
+            }
             count.textContent = names.size === 1 ? '1 voce' : names.size + ' voci';
             desk.dataset.ready = 'true';
             search();

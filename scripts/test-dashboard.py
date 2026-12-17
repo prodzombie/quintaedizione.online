@@ -1381,6 +1381,16 @@ class Dashboard(unittest.TestCase):
         requests[0].fulfill(json={"items": []})
         expect(status).to_have_text("Nessun risultato")
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V01_name_latency_at_the_table(self):
+        from dashboard_metrics import measure_names
+
+        for edition in ("5e", "5.5e"):
+            for hold_ms in (0, 2000):
+                with self.subTest(edition=edition, hold_ms=hold_ms):
+                    report = measure_names(self.browser, self.base, edition, hold_ms)
+                    self.assertLess(report["p95_ms"], 200, report)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
