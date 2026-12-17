@@ -234,6 +234,10 @@ func (d catalogPage) fields(values map[string]any, root bool) []models.CatalogDe
 	})
 	fields := make([]models.CatalogDetailField, 0, len(keys))
 	for _, key := range keys {
+		if d.kind == "monsters" && key == "multiattackType" &&
+			(values[key] == "actions" && values["actions"] != nil || values[key] == "action_options" && values["actionOptions"] != nil) {
+			continue
+		}
 		if values[key] == nil {
 			continue
 		}

@@ -128,3 +128,16 @@ func TestCatalogDetailsTranslateTypedEnumerations(t *testing.T) {
 		t.Errorf("unknown monster type = %#v, want preserved source value", unknown)
 	}
 }
+
+func TestMonsterMultiattackShowsOnlyTheActualChoices(t *testing.T) {
+	page := catalogPage{kind: "monsters"}
+	for key, tag := range map[string]string{"actions": "actions", "actionOptions": "action_options"} {
+		fields := page.fields(map[string]any{
+			"multiattackType": tag,
+			key:               []any{map[string]any{"actionName": "Pugnale", "count": "2", "type": "ranged"}},
+		}, false)
+		if len(fields) != 1 || fields[0].Label != catalogFieldLabels[key] || len(fields[0].Items) != 1 {
+			t.Errorf("%s exposes metadata alongside the actions: %+v", tag, fields)
+		}
+	}
+}
