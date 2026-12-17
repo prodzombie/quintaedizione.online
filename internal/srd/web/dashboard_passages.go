@@ -138,17 +138,19 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 	sections := entry.sections
 	revision := entry.revision
 	entry.mu.Unlock()
-	if after != "" {
-		return DashboardPassagesResponse{}, fmt.Errorf("unsupported continuation token")
-	}
 	matches := make([]DashboardPassageItem, 0)
+	seenReferences := make(map[string]struct{})
+	afterSeen := after == ""
 	for _, section := range sections {
+		if err := ctx.Err(); err != nil {
+			return DashboardPassagesResponse{}, err
+		}
 		if strings.HasPrefix(section.id, "bonus-actions/") && strings.Contains(foldPassageText(section.heading).text, needle) {
-			matches = append(matches, DashboardPassageItem{
+			item := DashboardPassageItem{
 				Href: section.href, Heading: "Azione bonus", Match: section.heading, After: section.text,
 				At: makePassageHeadingLocator(revision, section),
-			})
-			if len(matches) > dashboardPassagePageSize {
+			}
+			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
 				break
 			}
 			continue
@@ -182,17 +184,43 @@ func (index *DashboardPassageIndex) Search(ctx context.Context, edition, query, 
 			for afterEnd > end && afterEnd < len(section.text) && !utf8.RuneStart(section.text[afterEnd]) {
 				afterEnd--
 			}
-			matches = append(matches, DashboardPassageItem{
+			item := DashboardPassageItem{
 				Href: section.href, Heading: section.heading, Before: section.text[beforeStart:start], Match: section.text[start:end], After: section.text[end:afterEnd],
 				At: makePassageLocator(revision, section, start, end),
-			})
+			}
+			if addPassagePageItem(&matches, seenReferences, item, after, &afterSeen) && len(matches) > dashboardPassagePageSize {
+				break
+			}
 			from = foldedEnd
 		}
+		if len(matches) > dashboardPassagePageSize {
+			break
+		}
 	}
+	if !afterSeen {
+		return DashboardPassagesResponse{}, fmt.Errorf("invalid passage continuation")
+	}
+	response := DashboardPassagesResponse{Items: matches}
 	if len(matches) > dashboardPassagePageSize {
-		matches = matches[:dashboardPassagePageSize]
+		response.Next = matches[dashboardPassagePageSize-1].At
+		response.Items = matches[:dashboardPassagePageSize]
 	}
-	return DashboardPassagesResponse{Items: matches, Next: ""}, nil
+	return response, nil
+}
+
+func addPassagePageItem(matches *[]DashboardPassageItem, seen map[string]struct{}, item DashboardPassageItem, after string, afterSeen *bool) bool {
+	if _, exists := seen[item.Href]; exists {
+		return false
+	}
+	seen[item.Href] = struct{}{}
+	if !*afterSeen {
+		if item.At == after {
+			*afterSeen = true
+		}
+		return false
+	}
+	*matches = append(*matches, item)
+	return true
 }
 
 type foldedPassageText struct {

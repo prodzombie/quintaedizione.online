@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -166,6 +167,41 @@ func TestP07ActionHeadingReturnsItsFullBonusAction(t *testing.T) {
 	item := payload.Items[0]
 	if item.Href != "/catalog/monsters/5.5e/goblin-guerriero" || item.Heading != "Azione bonus" || item.Match != "Fuga agile" || item.After != "Il goblin effettua l'azione di Disimpegno o Nascondersi." {
 		t.Fatalf("bonus action preview = %#v", item)
+	}
+}
+
+func TestP08ContinuationPagesThroughStableDistinctReferences(t *testing.T) {
+	items := make([]catalog.SearchDocument, 21)
+	for i := range items {
+		slug := fmt.Sprintf("item-%02d", i)
+		items[i] = catalog.SearchDocument{ResourceType: "spells", Slug: slug, Name: slug, Sections: []catalog.SearchSection{{ID: "description", Heading: "Descrizione", Text: "ricerca stabile"}}}
+	}
+	handler := DashboardPassagesHandler(catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: items}}), "5.5e")
+	readPage := func(after string) DashboardPassagesResponse {
+		t.Helper()
+		target := "/dashboard/passages?edition=5.5e&q=" + url.QueryEscape("ricerca stabile")
+		if after != "" {
+			target += "&after=" + url.QueryEscape(after)
+		}
+		request := httptest.NewRequest(http.MethodGet, target, nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("passage page status=%d body=%s", response.Code, response.Body)
+		}
+		var payload DashboardPassagesResponse
+		if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+			t.Fatal(err)
+		}
+		return payload
+	}
+	first := readPage("")
+	if len(first.Items) != 20 || first.Next == "" {
+		t.Fatalf("first page count=%d next=%q", len(first.Items), first.Next)
+	}
+	second := readPage(first.Next)
+	if len(second.Items) != 1 || second.Next != "" || second.Items[0].Href != "/catalog/spells/5.5e/item-20" {
+		t.Fatalf("second page = %#v", second)
 	}
 }
 
