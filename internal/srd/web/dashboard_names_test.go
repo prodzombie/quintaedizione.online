@@ -250,3 +250,31 @@ func TestDashboardCollapsesOnlyTheObservedLegacyRedirect(t *testing.T) {
 		}
 	}
 }
+
+type retryMonsterLookup struct{ calls int }
+
+func (r *retryMonsterLookup) CanonicalSlug(context.Context, string, string) (string, bool, error) {
+	r.calls++
+	if r.calls == 1 {
+		return "", false, context.Canceled
+	}
+	return "goblin-warrior", true, nil
+}
+
+func TestS07InterruptedAliasLookupCannotCacheDuplicateNames(t *testing.T) {
+	store := datastore.NewStore(map[string][]map[string]any{
+		"mostri": {{"_id": "goblin-guerriero", "_source_short": "5.5e", "title": "Goblin guerriero"}},
+	})
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{
+		items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-warrior", Name: "Goblin guerriero"}},
+	}})
+	resolver := &retryMonsterLookup{}
+	index := NewDashboardNameIndex(snapshots, NewStoreEmbeddedNames(store, resolver))
+	if first, err := index.Read(t.Context(), "5.5e"); err == nil || len(first.Items) > 0 {
+		t.Errorf("interrupted read exposed %d entries", len(first.Items))
+	}
+	retried, err := index.Read(t.Context(), "5.5e")
+	if err != nil || len(retried.Items) != 1 || retried.Items[0].Href != "/catalog/monsters/5.5e/goblin-warrior" || resolver.calls != 2 {
+		t.Fatalf("retry after canceled lookup: %v, %v, calls=%d", retried, err, resolver.calls)
+	}
+}

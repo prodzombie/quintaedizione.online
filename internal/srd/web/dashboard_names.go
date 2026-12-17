@@ -205,7 +205,11 @@ func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, editio
 				continue
 			}
 			if collection == collections.Mostri && reader.monsterResolver != nil {
-				if canonical, found, err := reader.monsterResolver.CanonicalSlug(ctx, edition, slug); err == nil && found && canonical != "" {
+				canonical, found, err := reader.monsterResolver.CanonicalSlug(ctx, edition, slug)
+				if err != nil {
+					return nil, "", fmt.Errorf("resolve monster %s: %w", slug, err)
+				}
+				if found && canonical != "" {
 					href = catalogHref(edition, "monsters", canonical, "")
 				}
 			}
