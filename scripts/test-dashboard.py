@@ -1426,6 +1426,45 @@ class Dashboard(unittest.TestCase):
         expect(card.get_by_role("button", name="Espandi")).not_to_be_visible()
         expect(card.get_by_role("button", name="Riprova")).to_have_count(0)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_V05_narrow_reader_keeps_the_answer_first(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.set_default_timeout(15_000)
+        for path, order in (
+            ("/catalog/spells/5.5e/fireball", ("Fallito", "8d6", "Riuscito", "Metà dei danni", "Tempo di lancio")),
+            ("/catalog/monsters/5.5e/goblin-warrior", ("CA", "PF", "Nel suo turno", "Azione bonus", "Fuga agile", "Furtività")),
+            ("/catalog/conditions/5.5e/prone", ("Movimento limitato", "rialzarsi")),
+            ("/srd/glossario/5.5e/concentrazione", ("Per rimanere attivi", "metà dei danni subiti")),
+            ("/catalog/rules/5e/combat", ("L'ordine di combattimento", "Movimento e posizione", "Copertura")),
+            ("/catalog/skills/5.5e/acrobatics", ("Caratteristica", "DES", "Rimani in piedi")),
+            ("/catalog/damage-types/5.5e/fire", ("Fuoco", "Fiamme", "Copia Markdown")),
+            ("/catalog/classes/5.5e/barbarian", ("Dado vita", "Benefici automatici", "Ira", "Attacco irruento")),
+            ("/catalog/subclasses/5.5e/path-of-the-berserker?class_slug=barbarian",
+             ("Barbaro", "Frenesia", "Ira incontenibile", "Ritorsione")),
+            ("/catalog/backgrounds/5.5e/acolyte", ("Benefici", "Iniziato alla magia", "Equipaggiamento iniziale")),
+            ("/catalog/species/5.5e/dragonborn", ("Taglia", "Velocità", "Tratti", "Discendenza draconica")),
+            ("/catalog/proficiencies/5.5e/light-armor", ("Ambito", "Armature leggere", "Classi", "Guerriero")),
+            ("/catalog/equipment/5.5e/acid", ("azione di Attacco", "25 mo", "Peso")),
+            ("/catalog/magic-items/5.5e/cloak-of-protection", ("+1 alla Classe Armatura", "Richiede sintonia", "Rarità")),
+        ):
+            with self.subTest(path=path):
+                response = self.page.goto(self.base + path, wait_until="domcontentloaded")
+                self.assertEqual(response.status, 200)
+                self.page.evaluate("document.fonts.ready")
+                article = self.page.locator("article.item-content")
+                text = " ".join(article.inner_text().split())
+                end = 0
+                for expected in order:
+                    start = text.find(expected, end)
+                    self.assertGreaterEqual(start, 0, (expected, path, text[:400]))
+                    end = start + len(expected)
+                self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+                # Body margins can mask a table that already overflows its reading column.
+                clipped = article.evaluate("""el => [...el.querySelectorAll(':scope > section')]
+                    .filter(part => part.scrollWidth > part.clientWidth + 1)
+                    .map(part => part.className)""")
+                self.assertEqual(clipped, [], path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

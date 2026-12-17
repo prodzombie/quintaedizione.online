@@ -1292,3 +1292,28 @@ html.dark .page-header-map::before { opacity: 0.04; mix-blend-mode: screen; filt
   .catalog-monster-combat dl > div { display: grid; grid-template-columns: 4.5rem minmax(0,1fr); }
   .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 }
+
+/* One level at a time on narrow screens. Keep the table headings for readers. */
+@media (max-width: 640px) {
+  .catalog-class-progressions :is(table, tbody) { display: block; width: 100%; }
+  .catalog-class-progressions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .catalog-class-progressions tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+    padding-block: .875rem;
+    border-top: 1px solid var(--color-border);
+  }
+  .catalog-class-progressions th { text-align: left; }
+  .catalog-class-progressions th[scope="row"]::before { content: "Livello "; }
+  .catalog-class-progressions td::before { content: attr(data-label); font-size: .875rem; font-weight: 600; }
+  .catalog-class-progressions td:not(:has(li)) { display: none; }
+  .catalog-class-progressions ul { margin: 0; padding: 0; list-style: none; }
+  .catalog-class-progressions li { margin: 0; overflow-wrap: anywhere; }
+}

@@ -108,7 +108,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 						<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
 						<tbody>
 							for _, row := range data.ClassProgression.Rows {
-								<tr><th scope="row">{ row.Level }</th><td>
+								<tr><th scope="row">{ row.Level }</th><td data-label="Benefici automatici">
 									<ul>
 									for _, feature := range row.Features {
 										if feature.Slug != "" {
@@ -118,7 +118,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 										}
 									}
 									</ul>
-								</td><td><ul>
+								</td><td data-label="Benefici di sottoclasse"><ul>
 									for _, subclass := range row.Subclasses {
 										<li>
 											if subclass.Href != "" {
@@ -128,7 +128,7 @@ templ CatalogDetailPage(data models.CatalogDetailData) {
 											}
 										</li>
 									}
-								</ul></td><td><ul>
+								</ul></td><td data-label="Scelte"><ul>
 									for _, choice := range row.Choices {
 										<li>{ choice }</li>
 									}
