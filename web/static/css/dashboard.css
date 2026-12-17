@@ -16,12 +16,30 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-page :is(button,input,select) { font: inherit; color: inherit; }
 .desk-page :is(button,select) { cursor: pointer; }
 .desk-sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--color-border);
 }
+.desk-sidebar[data-remove]::after {
+  content: attr(data-remove);
+  position: absolute;
+  inset: auto 10px 10px;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  padding: 14px;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--desk-accent);
+  background: var(--color-bg);
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+}
+.desk-sidebar.desk-removing { box-shadow: inset 0 0 0 2px var(--desk-accent); }
+.desk-sidebar.desk-removing::after { color: var(--color-bg); background: var(--desk-accent); }
 .desk-search {
   display: flex;
   flex-shrink: 0;

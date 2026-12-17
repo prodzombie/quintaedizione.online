@@ -73,6 +73,12 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
             li => li.querySelector('span').textContent).join('    /    ');
     }
 
+    function removeStored({ item, li }) {
+        storage.delete(item.href);
+        li.remove();
+        describeDrawer();
+    }
+
     function putAway({ item, edition, passage, offset }, before = null) {
         const li = document.createElement('li');
         li.dataset.ref = item.href;
@@ -94,9 +100,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         close.textContent = '×';
         close.addEventListener('click', () => {
             const neighbor = li.nextElementSibling || li.previousElementSibling;
-            storage.delete(item.href);
-            li.remove();
-            describeDrawer();
+            removeStored({ item, li });
             persist();
             (neighbor?.querySelector('.desk-restore') || document.querySelector('#landing-search-query')).focus();
         });
@@ -361,9 +365,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         let offset;
         const stored = storage.get(item.href);
         if (stored) {
-            storage.delete(item.href);
-            stored.li.remove();
-            describeDrawer();
+            removeStored(stored);
             ({ item, edition, passage, offset } = stored);
         }
         const existing = pins.get(item.href);
@@ -421,6 +423,15 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const { item, edition, passage } = hit;
         if (target.area === 'table') return pin(item, edition, passage, target);
         const state = record(item.href);
+        if (target.area === 'remove') {
+            if (state.card) removePin(state);
+            else {
+                removeStored(state);
+                persist();
+            }
+            document.querySelector('#landing-search-query').focus();
+            return;
+        }
         if (state?.card) {
             stash(state, target.before);
         } else {

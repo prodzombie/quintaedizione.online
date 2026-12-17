@@ -12,6 +12,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     'use strict';
     const status = desk.querySelector('#desk-move-status');
     const drawer = desk.querySelector('.desk-drawer');
+    const sidebar = desk.querySelector('.desk-sidebar');
     let move;
 
     function start(grip) {
@@ -22,6 +23,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const zones = [...columns, stored];
         const record = cards.record(hit.item.href);
         const node = record?.card || record?.li;
+        if (!references.has(grip)) {
+            const label = record.card ? 'Rimuovi dal tavolo' : 'Rimuovi dal cassetto';
+            zones.unshift({ area: 'remove', label, items: [] });
+            sidebar.dataset.remove = label;
+        }
         const zone = zones.find(z => z.items.includes(node)) || columns[0];
         const index = node ? zone.items.indexOf(node) : zone.items.length;
         if (node) zone.items.splice(index, 1);
@@ -32,20 +38,24 @@ function dashboardDrag(desk, cards, references, dismiss) {
 
     function destination() {
         const { zone, index } = move;
+        if (zone.area === 'remove') return zone.label;
         const label = zone.area === 'table' ? 'Colonna ' + (zone.column + 1) : 'Cassetto';
         return label + ' · Posizione ' + (index + 1);
     }
 
     function describe() {
+        sidebar.classList.toggle('desk-removing', move.zone.area === 'remove');
         status.textContent = move.hit.item.name + ' · ' + destination() + ' · Invio per confermare, Esc per annullare';
     }
 
     function finish(confirm) {
         const { grip, hit, zone, index } = move;
+        sidebar.classList.remove('desk-removing');
+        delete sidebar.dataset.remove;
         status.classList.add('sr-only');
         if (confirm) {
             cards.move(hit, { area: zone.area, column: zone.column, before: zone.items[index] });
-            status.textContent = hit.item.name + ' · ' + destination();
+            status.textContent = hit.item.name + ' · ' + (zone.area === 'remove' ? 'Rimossa' : destination());
         } else {
             grip.focus();
             status.textContent = 'Spostamento annullato';

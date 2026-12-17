@@ -983,6 +983,33 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
         expect(summary).to_contain_text("Cassetto (1)")
 
+    def test_D06_remove_only_on_confirmation_without_changing_the_search(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Fissa Drago rosso").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        grip = red.get_by_role("button", name="Sposta Drago rosso")
+        before = self.page.evaluate("localStorage['desk.workspace']")
+        grip.press("Space")
+        self.page.keyboard.press("ArrowLeft")
+        status = self.page.locator("#desk-move-status")
+        expect(status).to_contain_text("Rimuovi dal tavolo")
+        self.page.keyboard.press("Escape")
+        expect(grip).to_be_focused()
+        self.assertEqual(self.page.evaluate("localStorage['desk.workspace']"), before)
+        self.move_by_key(red, "Drago rosso", "ArrowLeft")
+        expect(red).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(3)
+        self.move_by_key(self.results, "Drago verde", "ArrowDown")
+        self.query.fill("rosso")
+        before = self.page.url
+        self.drawer().locator("summary").click()
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowLeft", "ArrowLeft", "ArrowLeft")
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
+        expect(self.query).to_be_focused()
+        expect(self.query).to_have_value("rosso")
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        self.assertEqual(self.page.url, before)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
