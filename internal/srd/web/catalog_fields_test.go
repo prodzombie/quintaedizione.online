@@ -299,3 +299,18 @@ func TestEquipmentUnitsKeepTheirOriginalMagnitude(t *testing.T) {
 		t.Errorf("wrong Italian unit for class money: %+v", money)
 	}
 }
+
+func TestSpellEffectsUseItalianAttackAndSaveTerms(t *testing.T) {
+	page := catalogPage{kind: "spells"}
+	for _, tc := range []struct{ key, code, want string }{
+		{"attackType", "melee", "In mischia"}, {"attackType", "ranged", "A distanza"},
+		{"dcSuccess", "half", "Metà dei danni"}, {"dcSuccess", "none", "Nessun effetto"},
+		{"dcSuccess", "other", "Vedi il testo dell’incantesimo"},
+	} {
+		source := map[string]any{tc.key: tc.code}
+		got := page.fields(source, false)
+		if len(got) != 1 || got[0].Value != tc.want || source[tc.key] != tc.code {
+			t.Errorf("unreadable spell term %s: %+v", tc.code, got)
+		}
+	}
+}

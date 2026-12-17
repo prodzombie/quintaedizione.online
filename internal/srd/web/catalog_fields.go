@@ -112,6 +112,10 @@ var successfulSaveLabels = map[string]string{
 }
 
 var catalogEnumLabels = map[string]map[string]map[string]string{
+	"spells": {
+		"attackType": {"melee": "In mischia", "ranged": "A distanza"},
+		"dcSuccess":  {"none": "Nessun effetto", "half": "Metà dei danni", "other": "Vedi il testo dell’incantesimo"},
+	},
 	"proficiencies": {"type": {
 		"Armor": "Armature", "Artisan's Tools": "Strumenti da artigiano", "Gaming Sets": "Set da gioco",
 		"Musical Instruments": "Strumenti musicali", "Other": "Altro", "Saving Throws": "Tiri salvezza",
