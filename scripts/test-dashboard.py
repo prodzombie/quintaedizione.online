@@ -1196,6 +1196,9 @@ class Dashboard(unittest.TestCase):
         expect(deck.locator("h2")).to_have_text(["Drago verde", "Drago rosso", "Drago bianco"])
         expect(white).to_be_in_viewport(ratio=0.99)
         expect(self.page.locator(".desk-switch")).to_contain_text("3 / 3")
+        # A neighbor sliding across pages would obscure the newly focused card.
+        self.assertTrue(deck.locator(".desk-card").evaluate_all("""cards =>
+            cards.every(card => getComputedStyle(card).transform === 'none')"""))
         self.page.set_viewport_size({"width": 1366, "height": 768})
         red = self.page.get_by_role("article", name="Drago rosso")
         green = self.page.get_by_role("article", name="Drago verde")

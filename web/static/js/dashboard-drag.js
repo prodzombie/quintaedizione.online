@@ -208,7 +208,10 @@ function dashboardDrag(desk, cards, references, dismiss) {
         sidebar.classList.remove('desk-removing');
         delete sidebar.dataset.remove;
         status.classList.add('sr-only');
-        flip(move.zones.flatMap(z => z.items), () => {
+        // The carousel snaps directly to the moved card. Sliding the other
+        // pages from their old screen coordinates would cover it.
+        const neighbors = narrow.matches ? move.stored.items : move.zones.flatMap(z => z.items);
+        flip(neighbors, () => {
             for (const node of move.shifted || []) node.classList.remove('desk-shifted');
             if (confirm && zone) cards.move(hit, { area: zone.area, column: zone.column, before: zone.items[index] });
         });
