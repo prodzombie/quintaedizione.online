@@ -180,7 +180,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
 
     function finish(confirm) {
         if (pointer) {
-            const { grip, id } = pointer;
+            const { grip, id, frame } = pointer;
+            cancelAnimationFrame(frame);
             pointer = null;
             if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
         }
@@ -232,7 +233,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         let index = 0;
         if (zone) {
             index = zone.items.length;
-            if (!under.closest('.desk-drawer summary')) {
+            if (zone !== move.stored || under.closest('.desk-drawer ul')) {
                 const next = zone.items.findIndex(node => y < layoutTop(node) + node.offsetHeight / 2);
                 if (next >= 0) index = next;
             }
@@ -240,6 +241,41 @@ function dashboardDrag(desk, cards, references, dismiss) {
         move.zone = zone;
         move.index = index;
         describe();
+    }
+
+    function speed(point, start, end) {
+        const edge = Math.min(48, (end - start) / 3);
+        if (point < start || point > end) return 0;
+        if (point < start + edge) return -Math.ceil((start + edge - point) / 3);
+        if (point > end - edge) return Math.ceil((point - end + edge) / 3);
+        return 0;
+    }
+
+    // Keep scrolling when the pointer is stationary, updating the slot after
+    // each step. Only the table, a manual column or the open drawer can move.
+    function scrollEdges() {
+        const { zone } = move;
+        const { x, y } = pointer;
+        pointer.frame = 0;
+        if (!zone || zone.area === 'remove') return;
+        let changed = false;
+        if (zone.area === 'table') {
+            const box = row.getBoundingClientRect();
+            const left = row.scrollLeft;
+            row.scrollLeft += speed(x, box.left, box.right);
+            changed = left !== row.scrollLeft;
+        }
+        const list = zone === move.stored ? drawer.querySelector('ul') : row.querySelectorAll('.desk-column')[zone.column];
+        if (list) {
+            const box = list.getBoundingClientRect();
+            const top = list.scrollTop;
+            list.scrollTop += speed(y, box.top, box.bottom);
+            changed ||= top !== list.scrollTop;
+        }
+        if (changed) {
+            pointAt(x, y);
+            pointer.frame = requestAnimationFrame(scrollEdges);
+        }
     }
 
     desk.addEventListener('pointerdown', event => {
@@ -256,6 +292,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
             start(pointer.grip);
         }
         pointAt(event.clientX, event.clientY);
+        if (!pointer.frame) pointer.frame = requestAnimationFrame(scrollEdges);
     });
     desk.addEventListener('pointerup', event => {
         if (event.pointerId !== pointer?.id) return;

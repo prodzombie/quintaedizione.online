@@ -1129,6 +1129,31 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
         expect(slot).to_have_count(0)
 
+    def test_D11_reach_a_column_off_screen_and_scroll_an_open_drawer(self):
+        names = ("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce", "Dardo", "Riposo", "Corda")
+        cards = self.pin_names(*names)
+        self.query.fill("pr")
+        self.query.press("Shift+Enter")
+        deck = self.page.locator(".desk-cards")
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
+        mouse = self.page.mouse
+        mouse.move(*self.point(cards[0].locator(".desk-grip")))
+        mouse.down()
+        mouse.move(*self.point(deck, x=0.99), steps=4)
+        self.page.wait_for_function("() => document.querySelector('.desk-cards').scrollLeft > 400")
+        mouse.up()
+        expect(self.results.get_by_role("button", name="Colonna 3")).to_be_visible()
+        for card in cards:
+            card.get_by_role("button", name="Metti da parte").click()
+        self.drawer().locator("summary").click()
+        entries = self.drawer().locator("ul")
+        mouse.move(*self.point(entries.locator(".desk-grip").first))
+        mouse.down()
+        mouse.move(*self.point(entries, y=0.96), steps=4)
+        self.page.wait_for_function("() => document.querySelector('.desk-drawer ul').scrollTop > 80")
+        mouse.up()
+        self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
