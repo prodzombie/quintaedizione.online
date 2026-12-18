@@ -8,7 +8,7 @@ function dashboardGrip(name) {
     return grip;
 }
 
-function dashboardDrag(desk, cards, references, dismiss) {
+function dashboardDrag(desk, cards, references) {
     'use strict';
     const status = desk.querySelector('#desk-move-status');
     const drawer = desk.querySelector('.desk-drawer');
@@ -19,7 +19,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const narrow = matchMedia('(max-width: 640px)');
     const shifting = new WeakMap();
-    let move, pointer, released;
+    let move, pointer;
 
     function overlay(className) {
         const node = document.createElement('div');
@@ -79,9 +79,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
     }
 
     function start(grip) {
-        dismiss();
         const hit = references.get(grip) || cards.record(grip.closest('[data-ref]').dataset.ref);
-        // A late preview can change automatic wrapping before the user confirms.
+        // Restoring a pin can change automatic wrapping before the user confirms.
         const layout = cards.columns();
         const lists = row.querySelectorAll('.desk-column');
         const columns = layout.map((items, column) => ({
@@ -234,7 +233,6 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function finish(confirm) {
         if (pointer) {
             const { id, frame } = pointer;
-            if (move) released = { x: pointer.x, y: pointer.y };
             cancelAnimationFrame(frame);
             pointer = null;
             if (desk.hasPointerCapture(id)) desk.releasePointerCapture(id);
@@ -366,7 +364,6 @@ function dashboardDrag(desk, cards, references, dismiss) {
         pointer = { grip, id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
     });
     desk.addEventListener('pointermove', event => {
-        released = null;
         if (event.pointerId !== pointer?.id) return;
         if (!move) {
             if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 6) return;
@@ -421,8 +418,4 @@ function dashboardDrag(desk, cards, references, dismiss) {
         move.index = Math.min(move.zone.items.length, Math.max(0, move.index));
         describe();
     }, true);
-
-    // Releasing capture fires pointerenter on the link underneath the card.
-    // A real hover at a different point must still work on the very next event.
-    return event => released && event.clientX === released.x && event.clientY === released.y;
 }

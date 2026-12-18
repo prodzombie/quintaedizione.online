@@ -1,7 +1,15 @@
 # Catalogo e lettore
 
-Il titolo di un risultato, di un'anteprima o di una scheda apre una finestra
-sopra la dashboard. Esc, × o un clic sullo sfondo riportano alla ricerca.
+Seleziona un risultato con le frecce e premi Invio per aprire il lettore
+oppure Maiusc+Invio per fissare la scheda. Puoi anche fare clic sul titolo
+o sul pulsante Fissa. Le schede mostrano i dati essenziali e, se la ricerca
+ha trovato un passaggio, un breve estratto con le parole evidenziate.
+
+Con il puntatore sulla scheda puoi scorrere in orizzontale tra le colonne
+e in verticale tra le schede che hai disposto nella stessa colonna.
+Seleziona il titolo della scheda per leggere il testo completo. Esc, ×
+o un clic sullo sfondo chiudono il lettore.
+
 I collegamenti interni cambiano l'indirizzo e il pulsante Indietro ripercorre
 le voci aperte. Le schede e il cassetto restano in `desk.workspace` nel
 browser. Il riferimento a un passaggio resta nella cronologia e nella scheda.

@@ -10,7 +10,7 @@ function catalogReference({ pathname, search }) {
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
     'use strict';
-    const { beforeOpen, beforeClose, afterClose, bindEntryLinks, pinTemplate, pinEntry, isPinned } = handlers;
+    const { sourceFor, afterClose, bindEntryLinks, pinTemplate, pinEntry, isPinned } = handlers;
     const body = dialog.querySelector('.desk-reader-body');
     const close = dialog.querySelector('.desk-reader-close');
     const save = pinTemplate.cloneNode(true);
@@ -133,7 +133,6 @@ function dashboardReader(dialog, handlers) {
     function hide() {
         request?.abort();
         displayedDepth = undefined;
-        beforeClose();
         dialog.close();
         body.replaceChildren();
         document.title = homeTitle;
@@ -157,7 +156,7 @@ function dashboardReader(dialog, handlers) {
 
     dialog.addEventListener('cancel', event => {
         event.preventDefault();
-        if (!dialog.querySelector('.desk-preview')) leave();
+        leave();
     });
     dialog.addEventListener('click', event => {
         if (event.target === dialog || close.contains(event.target)) {
@@ -172,7 +171,6 @@ function dashboardReader(dialog, handlers) {
             history.replaceState(null, '', state.home);
             hide();
         } else if (state) {
-            beforeOpen();
             read(state);
         } else if (dialog.open) hide();
     });
@@ -193,7 +191,7 @@ function dashboardReader(dialog, handlers) {
         rememberPosition();
         const previous = history.state?.reader;
         if (previous) history.replaceState({ reader: { ...previous, top: body.scrollTop } }, '');
-        const hit = beforeOpen(link);
+        const hit = sourceFor(link);
         if (!previous) source = hit;
         const state = {
             ref: catalogReference(link), at: hit.at, top: hit.card?.offset,

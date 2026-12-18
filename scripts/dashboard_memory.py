@@ -45,7 +45,7 @@ LIFETIMES = """(() => {
         new MutationObserver(changes => {
             for (const change of changes) {
                 for (const node of change.addedNodes) {
-                    if (node.matches?.('.desk-card, .item-content, .desk-hit, .desk-preview'))
+                    if (node.matches?.('.desk-card, .item-content, .desk-hit'))
                         views.push(new WeakRef(node));
                 }
             }
@@ -135,8 +135,10 @@ def measure_lifetimes(browser, base):
                 settle_passages(page)
             if text == "fireball":
                 query.press("ArrowDown")
-                expect(page.locator(".desk-preview-text")).to_contain_text("Una scia")
+                page.keyboard.press("Enter")
+                expect(page.locator("#desk-reader")).to_contain_text("Una scia")
                 page.keyboard.press("Escape")
+                expect(page.locator(".desk-result").first).to_be_focused()
                 query.focus()
             if i in (10, 50, 100):
                 query.fill("")
