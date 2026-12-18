@@ -1394,6 +1394,24 @@ class Dashboard(unittest.TestCase):
         expect(red).to_be_in_viewport()
         expect(self.page.locator(".desk-slot")).to_have_count(0)
 
+    def test_D23_drop_over_another_result_without_opening_its_preview(self):
+        self.dragons()
+        green = self.results.get_by_role("link", name="Drago verde")
+        white = self.results.get_by_role("link", name="Drago bianco")
+        for motion in ("no-preference", "reduce"):
+            with self.subTest(motion=motion):
+                self.page.emulate_media(reduced_motion=motion)
+                self.results.get_by_role("button", name="Fissa Drago rosso").click()
+                red = self.page.get_by_role("article", name="Drago rosso")
+                self.drag(red, "Drago rosso", green)
+                expect(red).to_have_count(0)
+                expect(self.page.locator(".desk-float")).to_have_count(0)
+                expect(self.query).to_be_focused()
+                self.assertEqual(self.page.locator(".desk-preview").count(), 0)
+                white.hover()
+                expect(self.page.get_by_role("region", name="Anteprima di Drago bianco")).to_be_visible()
+                self.query.focus()
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

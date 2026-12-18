@@ -36,7 +36,7 @@
     });
 
     const references = new WeakMap();
-    dashboardDrag(desk, cards, references, dismiss);
+    const isDrop = dashboardDrag(desk, cards, references, dismiss);
     let inspection;
     let leaveTimer;
     let returningFocus = false;
@@ -125,7 +125,7 @@
         references.set(link, hit);
         link.addEventListener('focus', () => inspect(link, hit));
         link.addEventListener('pointerenter', event => {
-            if (event.pointerType === 'mouse') inspect(link, hit);
+            if (event.pointerType === 'mouse' && !isDrop(event)) inspect(link, hit);
         });
         hoverArea.addEventListener('pointerleave', leavePreview);
     }

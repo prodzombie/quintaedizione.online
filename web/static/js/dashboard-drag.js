@@ -19,7 +19,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const narrow = matchMedia('(max-width: 640px)');
     const shifting = new WeakMap();
-    let move, pointer;
+    let move, pointer, released;
 
     function overlay(className) {
         const node = document.createElement('div');
@@ -225,6 +225,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function finish(confirm) {
         if (pointer) {
             const { id, frame } = pointer;
+            if (move) released = { x: pointer.x, y: pointer.y };
             cancelAnimationFrame(frame);
             pointer = null;
             if (desk.hasPointerCapture(id)) desk.releasePointerCapture(id);
@@ -356,6 +357,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         pointer = { grip, id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
     });
     desk.addEventListener('pointermove', event => {
+        released = null;
         if (event.pointerId !== pointer?.id) return;
         if (!move) {
             if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 6) return;
@@ -410,4 +412,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
         move.index = Math.min(move.zone.items.length, Math.max(0, move.index));
         describe();
     }, true);
+
+    // Releasing capture fires pointerenter on the link underneath the card.
+    // A real hover at a different point must still work on the very next event.
+    return event => released && event.clientX === released.x && event.clientY === released.y;
 }
