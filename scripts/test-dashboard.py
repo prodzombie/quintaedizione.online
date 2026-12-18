@@ -1109,6 +1109,26 @@ class Dashboard(unittest.TestCase):
         expect(red).to_be_in_viewport()
         self.assertEqual(self.page.evaluate("flights"), [])
 
+    def test_D10_make_space_without_changing_the_order_until_release(self):
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        green = self.page.get_by_role("article", name="Drago verde")
+        before = green.bounding_box()
+        mouse = self.page.mouse
+        mouse.move(*self.point(self.results.get_by_role("button", name="Sposta Drago bianco")))
+        mouse.down()
+        mouse.move(*self.point(green, y=0.15), steps=6)
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_contain_text("Posizione 2")
+        self.page.wait_for_function("""top =>
+            document.querySelectorAll('.desk-card')[1].getBoundingClientRect().top >= top""",
+            arg=before["y"] + slot.bounding_box()["height"])
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago verde"])
+        mouse.up()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
+        expect(slot).to_have_count(0)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

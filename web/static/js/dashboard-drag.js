@@ -16,6 +16,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const row = desk.querySelector('.desk-cards');
     const empty = desk.querySelector('.desk-empty');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const shifting = new WeakMap();
     let move, pointer;
 
     function overlay(className) {
@@ -124,9 +125,43 @@ function dashboardDrag(desk, cards, references, dismiss) {
             top: box.top + parseFloat(style.paddingTop), bottom: box.bottom - parseFloat(style.paddingBottom) };
     }
 
+    // Measure slots in layout coordinates. The animated card edges must
+    // never move the insertion threshold under a stationary pointer.
+    function layoutTop(item) {
+        const parent = item.offsetParent;
+        return parent.getBoundingClientRect().top + item.offsetTop - parent.scrollTop;
+    }
+
+    function flip(items, change) {
+        if (reduced.matches) return change();
+        const from = items.filter(item => item.offsetParent).map(item => [item, item.getBoundingClientRect()]);
+        for (const [item] of from) shifting.get(item)?.cancel();
+        change();
+        for (const [item, first] of from) {
+            const last = item.getBoundingClientRect();
+            const dx = first.left - last.left;
+            const dy = first.top - last.top;
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+            shifting.set(item, item.animate([
+                { transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }
+            ], { duration: 150, easing: 'ease-out' }));
+        }
+    }
+
+    function makeRoom(items) {
+        const previous = move.shifted || [];
+        if (previous[0] === items[0]) return;
+        flip([...new Set([...previous, ...items])], () => {
+            for (const node of previous) node.classList.remove('desk-shifted');
+            for (const node of items) node.classList.add('desk-shifted');
+        });
+        move.shifted = items;
+    }
+
     function showSlot() {
         const { slot, zone, index } = move;
         slot.hidden = !zone || zone.area === 'remove' || (zone === move.stored && !drawer.open);
+        makeRoom(slot.hidden ? [] : zone.items.slice(index));
         if (slot.hidden) return;
         const deck = deckBounds();
         const { left, width, top, bottom } = zone === move.stored ? drawer.querySelector('ul').getBoundingClientRect() :
@@ -134,12 +169,13 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const next = zone.items[index];
         const last = zone.items[index - 1];
         let y = top;
-        if (next) y = next.getBoundingClientRect().top;
-        else if (last) y = last.getBoundingClientRect().bottom + (zone === move.stored ? 0 : deck.gap);
+        if (next) y = layoutTop(next);
+        else if (last) y = layoutTop(last) + last.offsetHeight + (zone === move.stored ? 0 : deck.gap);
         slot.style.left = left + 'px';
         slot.style.width = width + 'px';
         slot.style.top = Math.min(bottom - 34, Math.max(top, y)) + 'px';
-        slot.textContent = destination();
+        const label = destination();
+        if (slot.textContent !== label) slot.textContent = label;
     }
 
     function finish(confirm) {
@@ -157,8 +193,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
         sidebar.classList.remove('desk-removing');
         delete sidebar.dataset.remove;
         status.classList.add('sr-only');
+        flip(move.zones.flatMap(z => z.items), () => {
+            for (const node of move.shifted || []) node.classList.remove('desk-shifted');
+            if (confirm && zone) cards.move(hit, { area: zone.area, column: zone.column, before: zone.items[index] });
+        });
         if (confirm && zone) {
-            cards.move(hit, { area: zone.area, column: zone.column, before: zone.items[index] });
             status.textContent = hit.item.name + ' · ' + (zone.area === 'remove' ? 'Rimossa' : destination());
         } else {
             grip.focus();
@@ -194,10 +233,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         if (zone) {
             index = zone.items.length;
             if (!under.closest('.desk-drawer summary')) {
-                const next = zone.items.findIndex(node => {
-                    const box = node.getBoundingClientRect();
-                    return y < box.top + box.height / 2;
-                });
+                const next = zone.items.findIndex(node => y < layoutTop(node) + node.offsetHeight / 2);
                 if (next >= 0) index = next;
             }
         }

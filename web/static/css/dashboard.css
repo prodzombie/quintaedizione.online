@@ -221,6 +221,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   outline-offset: -2px;
 }
 .desk-moving .desk-empty > * { opacity: .25; }
+.desk-shifted { translate: 0 42px; }
+.desk-cards, .desk-column, .desk-drawer ul { position: relative; }
 .desk-float, .desk-slot {
   position: fixed;
   pointer-events: none;
