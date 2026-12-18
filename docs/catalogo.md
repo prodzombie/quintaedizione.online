@@ -9,19 +9,26 @@ Il link condiviso identifica l'articolo, anche con JavaScript disattivato.
 
 ## Dal vecchio link al dato
 
-Per esempio, `/srd/glossario/5.5e/concentrazione` porta con un HTTP 301 a
-`/catalog/rules/5.5e/glossary-concentration`. Nel repository dell'API cerca
-`glossary-concentration` nei file `data/srd/5.5e/{it,en}/5e-SRD-Rules.json`.
-Il file `data/srd/README.md` descrive fonti, conversione dei PDF e controlli.
-
 Prima di ritirare il lettore precedente, il test `TestDashboardReferenceCoverage`
 ha enumerato i link prodotti dai JSON incorporati per collezione, edizione e
 identificatore. Ha poi interrogato il server locale senza seguire i reindirizzamenti.
 Dei 2.099 link distinti, 1.719 portavano già al catalogo e 380 aprivano ancora
-una pagina locale. Per questi ultimi abbiamo cercato le corrispondenze nella
-stessa edizione e integrato i dati mancanti nell'API. Il catalogo è passato da
-3.049 a 3.262 voci distinte. Una parte delle 380 aveva già un equivalente
-con un titolo o un identificatore diverso.
+una pagina locale. Ora tutti restituiscono un reindirizzamento HTTP 301.
+
+| Pagine locali | Esempio di vecchio link | Destinazione |
+| --- | --- | --- |
+| 171 con una voce già presente nell'API | `/srd/glossario/5.5e/accecato` | `/catalog/conditions/5.5e/blinded` |
+| 209 con una voce da aggiungere all'API | `/srd/glossario/5.5e/concentrazione` | `/catalog/rules/5.5e/glossary-concentration` |
+
+Per ottenere questi conteggi abbiamo confrontato le destinazioni dei 380 link
+con gli identificatori presenti nei JSON dell'API prima della migrazione,
+a parità di edizione e collezione. Le 209 nuove voci e le 4 categorie di
+equipaggiamento che le completano portano il totale da 3.049 a 3.262 voci
+distinte. Ogni lingua usa gli stessi identificatori per le 213 aggiunte.
+
+Per seguire una voce fino alla fonte, cerca `glossary-concentration` nei
+file `data/srd/5.5e/{it,en}/5e-SRD-Rules.json` del repository dell'API.
+Il file `data/srd/README.md` descrive fonti, conversione dei PDF e controlli.
 
 Il file [redirects.tsv](../internal/srd/legacy/redirects.tsv) conserva il
 percorso precedente, quello di destinazione e, quando serve, il vecchio
