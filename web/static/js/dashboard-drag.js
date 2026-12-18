@@ -94,6 +94,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const origin = grip.closest('.desk-hit, .desk-card, li');
         origin.classList.add('desk-origin');
         move = { grip, origin, hit, layout, zones, columns, stored, zone, index, slot: overlay('desk-slot'),
+            scrollLeft: row.scrollLeft,
             initial: zone === stored ? columns[0] : zone, initialIndex: zone === stored ? 0 : index };
         desk.classList.add('desk-moving');
         if (pointer) {
@@ -125,8 +126,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const box = (row.firstElementChild ? row : empty).getBoundingClientRect();
         const gap = parseFloat(style.columnGap);
         const padding = parseFloat(style.paddingLeft);
-        const step = (box.width - 2 * padding + gap) / Number(style.getPropertyValue('--columns'));
-        return { left: box.left + padding - row.scrollLeft, step, gap,
+        const visible = Number(style.getPropertyValue('--columns'));
+        const step = (box.width - 2 * padding + gap) / visible;
+        return { left: box.left + padding - row.scrollLeft, step, gap, visible,
             top: box.top + parseFloat(style.paddingTop), bottom: box.bottom - parseFloat(style.paddingBottom) };
     }
 
@@ -181,7 +183,15 @@ function dashboardDrag(desk, cards, references, dismiss) {
             slot.textContent = right ? 'Inserisci dopo' : 'Inserisci prima';
             return;
         }
-        const deck = deckBounds();
+        let deck = deckBounds();
+        if (!pointer && zone.area === 'table') {
+            const first = (zone.column + 1 - deck.visible) * deck.step;
+            const last = zone.column * deck.step;
+            if (row.scrollLeft < first || row.scrollLeft > last) {
+                row.scrollLeft = Math.min(last, Math.max(first, row.scrollLeft));
+                deck = deckBounds();
+            }
+        }
         const { left, width, top, bottom } = zone === move.stored ? drawer.querySelector('ul').getBoundingClientRect() :
             { left: deck.left + zone.column * deck.step, width: deck.step - deck.gap, top: deck.top, bottom: deck.bottom };
         const next = zone.items[index];
@@ -224,6 +234,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         if (confirm && zone) {
             status.textContent = hit.item.name + ' · ' + (zone.area === 'remove' ? 'Rimossa' : destination());
         } else {
+            row.scrollLeft = move.scrollLeft;
             grip.focus();
             status.textContent = 'Spostamento annullato';
         }

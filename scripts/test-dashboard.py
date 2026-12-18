@@ -1297,6 +1297,26 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
 
+    def test_D18_follow_keyboard_destinations_beyond_the_visible_columns(self):
+        cards = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce", "Dardo", "Riposo", "Corda")
+        deck = self.page.locator(".desk-cards")
+        grip = cards[0].locator(".desk-grip")
+        grip.focus()
+        expect(grip).to_be_in_viewport()
+        initial = deck.evaluate("el => el.scrollLeft")
+        grip.press("Space")
+        self.page.keyboard.press("ArrowRight")
+        self.page.keyboard.press("ArrowRight")
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_contain_text("Colonna 3")
+        self.assertLessEqual(slot.bounding_box()["x"] + slot.bounding_box()["width"],
+                             deck.bounding_box()["x"] + deck.bounding_box()["width"])
+        self.assertGreater(deck.evaluate("el => el.scrollLeft"), initial)
+        self.page.keyboard.press("Escape")
+        expect(grip).to_be_focused()
+        expect(grip).to_be_in_viewport()
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), initial)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
