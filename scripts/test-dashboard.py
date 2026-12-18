@@ -668,6 +668,51 @@ class Dashboard(unittest.TestCase):
         link.click()
         expect(reader.locator("h1")).to_have_text("Concentrazione")
 
+    def test_reader_restores_tabs_for_references_and_pinned_passages(self):
+        path = "/catalog/monsters/5.5e/dragon"
+        related = "/catalog/rules/5.5e/flying"
+
+        def entry(route):
+            article = f"""
+                <article class="item-content" data-catalog-resource="monsters">
+                    <h1>Drago</h1>
+                    <div id="actions" data-catalog-panel="Azioni">
+                        <a href="{related}">Volo</a><p style="height:1500px">Morso</p>
+                    </div>
+                    <div id="traits" data-catalog-panel="Capacità">
+                        <p style="height:1200px">Tratti</p>
+                        <p data-passage><mark>Ali</mark></p>
+                    </div>
+                </article>"""
+            if "flying" in route.request.url:
+                article = "<article><h1>Volo</h1></article>"
+            route.fulfill(content_type="text/html", body=article)
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={
+            "items": [{"href": path, "match": "Ali", "at": "p1"}]}))
+        self.lookup({"name": "Drago", "kind": "Mostro", "href": path})
+        self.query.fill("ali")
+        expect(self.results.locator("mark")).to_have_text("Ali")
+        self.query.press("Shift+Enter")
+        link = self.page.locator(".desk-card h2 a")
+        link.click()
+        body = self.page.locator(".desk-reader-body")
+        expect(body.get_by_role("tabpanel", name="Capacità")).to_be_visible()
+        expect(body.locator("mark")).to_be_in_viewport()
+        body.get_by_role("tab", name="Azioni").click()
+        body.get_by_role("link", name="Volo").click()
+        expect(body.locator("h1")).to_have_text("Volo")
+        self.page.go_back()
+        actions = body.get_by_role("tabpanel", name="Azioni")
+        expect(actions).to_be_visible()
+        body.evaluate("el => el.scrollTop = 320")
+        self.page.keyboard.press("Escape")
+        expect(link).to_be_focused()
+        link.click()
+        expect(actions).to_be_visible()
+        self.assertEqual(body.evaluate("el => el.scrollTop"), 320)
+
     def test_reader_history_keeps_subclass_and_both_scroll_positions(self):
         first = "/catalog/subclasses/5e/life?class_slug=cleric"
         second = "/catalog/classes/5e/cleric"

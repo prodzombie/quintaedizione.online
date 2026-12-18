@@ -7,7 +7,7 @@ function catalogReference({ pathname, search }) {
 }
 
 // Without enhancement each panel is an ordinary part of the article.
-function catalogTabs(body, target) {
+function catalogTabs(body, target, onChange) {
     const panels = Array.from(body.querySelectorAll('article > [data-catalog-panel]'));
     if (panels.length < 2) return;
 
@@ -26,6 +26,7 @@ function catalogTabs(body, target) {
         if (focus) {
             body.scrollTop = 0;
             tabs[index].focus({ preventScroll: true });
+            onChange(panels[index].id);
         }
         tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
@@ -99,7 +100,12 @@ function dashboardReader(dialog, handlers) {
     function rememberPosition() {
         if (displayedDepth != null) offsets[displayedDepth] = body.scrollTop;
         // A related article has its own offset, independent of the pinned entry.
-        if (displayedDepth === 1 && source?.card) source.card.offset = body.scrollTop;
+        if (displayedDepth === 1 && source?.card) {
+            source.card.position = {
+                top: body.scrollTop,
+                panel: body.querySelector('[role="tabpanel"]:not([hidden])')?.id,
+            };
+        }
         displayedDepth = undefined;
     }
 
@@ -112,9 +118,12 @@ function dashboardReader(dialog, handlers) {
         showPin(state);
         initHeadingAnchors();
         bindEntryLinks(body, state.ref.split('/')[3]);
-        const target = document.getElementById(location.hash.slice(1)) ||
-            body.querySelector('[data-passage]');
-        catalogTabs(body, target);
+        const anchor = document.getElementById(location.hash.slice(1));
+        const target = anchor || body.querySelector('[data-passage]');
+        catalogTabs(body, anchor || document.getElementById(state.panel) || target, panel => {
+            // A tab switch stays in this visit and supersedes its previous anchor.
+            history.replaceState({ reader: { ...state, panel, top: 0 } }, '', location.pathname + location.search);
+        });
         body.focus({ preventScroll: true });
         displayedDepth = state.depth;
         const top = offsets[state.depth] ?? state.top;
@@ -248,7 +257,7 @@ function dashboardReader(dialog, handlers) {
         const hit = sourceFor(link);
         if (!previous) source = hit;
         const state = {
-            ref: catalogReference(link), at: hit.at, top: hit.card?.offset,
+            ref: catalogReference(link), at: hit.at, ...hit.card?.position,
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };
