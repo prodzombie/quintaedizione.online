@@ -40,7 +40,7 @@ func TestSiteLayoutUsesTaskOrientedNavigation(t *testing.T) {
 	for _, expected := range []string{
 		`href="/giocare"`,
 		`href="/preparare"`,
-		`href="/srd"`,
+		`href="/" class="site-nav-link">Compendio</a>`,
 		`>Giocare</a>`,
 		`>Preparare</a>`,
 		`>Compendio</a>`,

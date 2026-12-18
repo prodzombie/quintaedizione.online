@@ -36,13 +36,12 @@ templ TaskHubPage(data TaskHubData) {
 templ GiocarePage() {
 	@TaskHubPage(TaskHubData{
 		Title: "Giocare",
-		Description: "Trova rapidamente le regole e le opzioni che servono durante la partita.",
+		Description: "Regole per il tavolo dall’edizione 2024. Cerca nel compendio per consultare entrambe le edizioni.",
 		ActiveNav: "giocare",
 		Links: []TaskHubLink{
-			{Title: "Creare e far crescere un personaggio", Description: "Classi, origini e capacità per costruire il tuo avventuriero.", Href: "/srd/area/personaggi"},
-			{Title: "Scegliere un incantesimo", Description: "Consulta tempi, gittate, componenti ed effetti.", Href: "/srd/incantesimi"},
-			{Title: "Risolvere una regola", Description: "Trova velocemente la procedura adatta al tavolo.", Href: "/srd/regole"},
-			{Title: "Comprare e usare equipaggiamento", Description: "Armi, armature, strumenti e oggetti d'avventura.", Href: "/srd/equipaggiamenti"},
+			{Title: "Creare il personaggio", Description: "Scegli classe, origini e caratteristiche.", Href: "/catalog/rules/5.5e/create-your-character"},
+            {Title: "Scegliere un’azione", Description: "Scopri quali azioni puoi compiere nel tuo turno.", Href: "/catalog/rules/5.5e/actions"},
+            {Title: "Gestire un combattimento", Description: "Consulta le regole per iniziativa, movimento e attacchi.", Href: "/catalog/rules/5.5e/combat"},
 		},
 	})
 }
@@ -54,7 +53,6 @@ templ PrepararePage() {
 		ActiveNav: "preparare",
 		Links: []TaskHubLink{
 			{Title: "Bilanciare un combattimento", Description: "Componi il party, aggiungi mostri e confronta le soglie di difficoltà.", Href: "/combattimenti"},
-			{Title: "Scegliere i mostri", Description: "Filtra il bestiario per trovare gli avversari adatti.", Href: "/srd/mostri"},
 			{Title: "Trovare una mappa", Description: "Esplora mappe pronte da portare al tavolo.", Href: "/mappe"},
 			{Title: "Generare uno spunto", Description: "Tabelle casuali per nomi, luoghi, incontri e dettagli.", Href: "/generatori"},
 		},

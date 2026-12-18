@@ -284,7 +284,7 @@ class Dashboard(unittest.TestCase):
     def test_N07_deterministic_ranking(self):
         rows = [("Palla di fuoco", ""), ("La pala", ""), ("Pala di ferro", ""),
                 ("Pala", ""), ("Vanga", "Pala"), ("Rana", "Palace")]
-        self.lookup(*({"name": name, "alias": alias, "kind": "Voce", "href": f"/srd/regole/5e/{i}"}
+        self.lookup(*({"name": name, "alias": alias, "kind": "Voce", "href": f"/catalog/rules/5e/{i}"}
                       for i, (name, alias) in enumerate(rows)))
         self.query.fill("pala")
         expect(self.results.locator("a strong")).to_have_text([
@@ -1507,12 +1507,26 @@ class Dashboard(unittest.TestCase):
         requests = []
         self.page.on("request", lambda r: requests.append(r.url) if "/dashboard/" in r.url or
                      "/static/js/dashboard" in r.url else None)
-        for path in ("/srd/glossario", "/srd/glossario/5.5e/concentrazione", "/combattimenti",
+        for path in ("/giocare", "/preparare", "/combattimenti",
                      "/mappe", "/generatori"):
             response = self.page.goto(self.base + path, wait_until="domcontentloaded", timeout=15000)
             self.assertTrue(response.ok, (path, response.status))
             expect(self.page.locator(".desk")).to_have_count(0)
         self.assertEqual(requests, [])
+
+    def test_retired_srd_lists_redirect_to_dashboard_search(self):
+        for path, target in [
+            ("/srd", "/"),
+            ("/srd/mostri?_source_short=5e&q=goblin", "/?edition=5e&q=goblin"),
+            ("/srd/search?q=concentrazione", "/?q=concentrazione"),
+            ("/srd/area/personaggi", "/"),
+            ("/srd/glossario/5.5e/concentrazione", "/catalog/rules/5.5e/glossary-concentration"),
+        ]:
+            with self.subTest(path=path):
+                response = self.page.request.get(self.base + path, max_redirects=0)
+                self.assertEqual(response.status, 301)
+                self.assertEqual(response.headers["location"], target)
+        self.assertNotIn(".online/srd", self.page.request.get(self.base + "/sitemap.xml").text())
 
     def test_X05_link_in_older_edition_pin_keeps_that_edition(self):
         old = "/catalog/conditions/5e/prone"

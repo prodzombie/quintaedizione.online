@@ -73,11 +73,7 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 						} else {
 							<a href="/preparare" class={ "site-nav-link", templ.KV("active", activeNav == "combattimenti" || activeNav == "mappe" || activeNav == "generatori") }>Preparare</a>
 						}
-						if activeNav == "srd" {
-							<a href="/srd" class="site-nav-link active" aria-current="page">Compendio</a>
-						} else {
-							<a href="/srd" class="site-nav-link">Compendio</a>
-						}
+						<a href="/" class="site-nav-link">Compendio</a>
 					</nav>
 					@siteThemeSwitcher()
 					<button class="nav-hamburger" id="nav-hamburger" aria-label="Apri menu" aria-expanded="false" aria-controls="nav-menu">

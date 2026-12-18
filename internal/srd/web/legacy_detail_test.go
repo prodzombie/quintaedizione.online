@@ -7,7 +7,23 @@ import (
 )
 
 func TestRedirectHistoricalDetails(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterLegacyRedirects(mux, "5.5e")
 	for path, want := range map[string]string{
+		"/srd":            "/",
+		"/srd/":           "/",
+		"/srd/area/magia": "/",
+		"/srd/mostri?_source_short=5e&q=drago&page=7":          "/?edition=5e&q=drago",
+		"/srd/rows/incantesimi?q=palla+di+fuoco":               "/?q=palla+di+fuoco",
+		"/srd/search?edition=5.5e&q=drago":                     "/?edition=5.5e&q=drago",
+		"/search/dropdown?q=luce":                              "/?q=luce",
+		"/srd/search/dropdown?q=luce":                          "/?q=luce",
+		"/search?q=prono":                                      "/?q=prono",
+		"/srd/glossario/concentrazione":                        "/catalog/rules/5.5e/glossary-concentration",
+		"/srd/glossario/inesistente":                           "",
+		"/srd/inesistente":                                     "",
+		"/srd/sitemap.xml":                                     "/sitemap.xml",
+		"/srd/robots.txt":                                      "/robots.txt",
 		"/srd/glossario/5.5e/concentrazione":                   "/catalog/rules/5.5e/glossary-concentration",
 		"/srd/glossario/5.5e/competenza":                       "/catalog/rules/5.5e/glossary-proficiency",
 		"/srd/regole/5.5e/competenza":                          "/catalog/rules/5.5e/proficiency",
@@ -21,7 +37,7 @@ func TestRedirectHistoricalDetails(t *testing.T) {
 		"/srd/regole/5e/inesistente?next=https://example.com/": "",
 	} {
 		w := httptest.NewRecorder()
-		LegacyDetailHandler(w, httptest.NewRequest(http.MethodGet, path, nil))
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 		status := http.StatusMovedPermanently
 		if want == "" {
 			status = http.StatusNotFound
