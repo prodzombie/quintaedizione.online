@@ -42,11 +42,7 @@ func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defau
 		}
 		detail, err := reader.GetDetail(r.Context(), resourceType, r.PathValue("slug"), r.URL.Query().Get("class_slug"))
 		if err != nil {
-			if status.Code(err) == codes.NotFound {
-				http.Error(w, "catalog entry not found", http.StatusNotFound)
-				return
-			}
-			http.Error(w, "catalog detail unavailable", http.StatusServiceUnavailable)
+			catalogDetailError(w, err)
 			return
 		}
 		data := catalogDetailPageData(detail, edition)
@@ -55,6 +51,14 @@ func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defau
 			http.Error(w, "catalog detail render failed", http.StatusInternalServerError)
 		}
 	})
+}
+
+func catalogDetailError(w http.ResponseWriter, err error) {
+	if status.Code(err) == codes.NotFound {
+		http.Error(w, "catalog entry not found", http.StatusNotFound)
+		return
+	}
+	http.Error(w, "catalog detail unavailable", http.StatusServiceUnavailable)
 }
 
 func catalogDetailPageData(detail catalog.Detail, edition string) models.CatalogDetailData {

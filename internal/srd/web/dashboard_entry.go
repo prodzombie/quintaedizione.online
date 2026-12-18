@@ -38,7 +38,7 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 		}
 		detail, err := reader.GetDetail(r.Context(), resource, slug, classSlug)
 		if err != nil {
-			http.NotFound(w, r)
+			catalogDetailError(w, err)
 			return
 		}
 		var article strings.Builder
@@ -49,8 +49,12 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 		body := article.String()
 		if encoded := r.URL.Query().Get("at"); encoded != "" {
 			_, sections, err := passages.Sections(r.Context(), edition)
+			if err != nil {
+				http.Error(w, "catalog passages unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			locator, section, match := resolvePassage(sections, ref, encoded)
-			if err != nil || section == nil {
+			if section == nil {
 				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 				return
 			}

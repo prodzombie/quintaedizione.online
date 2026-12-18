@@ -11,14 +11,40 @@ import (
 	"testing"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type catalogDetailStub struct {
 	detail catalog.Detail
+	err    error
 }
 
 func (s catalogDetailStub) GetDetail(context.Context, string, string, string) (catalog.Detail, error) {
-	return s.detail, nil
+	return s.detail, s.err
+}
+
+func TestCatalogAndReaderDistinguishMissingEntriesFromOutages(t *testing.T) {
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
+		"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{
+			ResourceType: "rules", Slug: "combat", Name: "Combattimento",
+		}}},
+	})
+	for code, want := range map[codes.Code]int{
+		codes.NotFound: http.StatusNotFound, codes.Unavailable: http.StatusServiceUnavailable,
+	} {
+		readers := map[string]CatalogDetailReader{"5.5e": catalogDetailStub{err: status.Error(code, "backend")}}
+		mux := http.NewServeMux()
+		mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(readers, "5.5e"))
+		RegisterDashboardRoutes(mux, snapshots, "5.5e", readers)
+		for _, path := range []string{"/catalog/rules/5.5e/combat", "/dashboard/entry?ref=/catalog/rules/5.5e/combat"} {
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+			if response.Code != want {
+				t.Errorf("GET %s with gRPC %s returned %d, want %d", path, code, response.Code, want)
+			}
+		}
+	}
 }
 
 func assertReadingOrder(t *testing.T, body string, parts []string) {
