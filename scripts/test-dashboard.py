@@ -1355,6 +1355,34 @@ class Dashboard(unittest.TestCase):
         expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
         expect(floating).to_have_count(0)
 
+    def test_D21_follow_keyboard_positions_inside_tall_lists_and_cancel(self):
+        names = ("Prono", "Attacco", "Vantaggio", "Scudo", "Fuga", "Luce")
+        self.lookup(*({"name": name, "kind": "Glossario", "href": "/srd/glossario/5.5e/" + name.lower()}
+                      for name in names))
+        for name in names:
+            self.query.fill(name[:2].lower())
+            self.move_by_key(self.results, name)
+
+        def move_to_bottom(parent):
+            grip = parent.locator(".desk-grip").first
+            grip.focus()
+            expect(grip).to_be_in_viewport()
+            top = parent.evaluate("el => el.scrollTop")
+            grip.press("Space")
+            for _ in names[1:]:
+                self.page.keyboard.press("ArrowDown")
+            expect(self.page.locator(".desk-slot")).to_contain_text("Posizione 6")
+            self.assertGreater(parent.evaluate("el => el.scrollTop"), top)
+            self.page.keyboard.press("Escape")
+            self.assertEqual(parent.evaluate("el => el.scrollTop"), top)
+            expect(grip).to_be_in_viewport()
+
+        move_to_bottom(self.page.locator(".desk-column").first)
+        for _ in names:
+            self.page.get_by_role("button", name="Metti da parte").first.click()
+        self.drawer().locator("summary").click()
+        move_to_bottom(self.drawer().locator("ul"))
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

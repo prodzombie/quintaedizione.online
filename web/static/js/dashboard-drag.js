@@ -12,6 +12,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     'use strict';
     const status = desk.querySelector('#desk-move-status');
     const drawer = desk.querySelector('.desk-drawer');
+    const drawerList = drawer.querySelector('ul');
     const sidebar = desk.querySelector('.desk-sidebar');
     const row = desk.querySelector('.desk-cards');
     const empty = desk.querySelector('.desk-empty');
@@ -83,8 +84,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
         // Keep a snapshot for the first manual placement. An in-flight expansion
         // can change the browser's automatic wrapping before the user confirms.
         const layout = cards.columns();
-        const columns = layout.map((items, column) => ({ area: 'table', column, items: items.slice() }));
-        const stored = { area: 'drawer', items: Array.from(drawer.querySelectorAll('li')) };
+        const lists = row.querySelectorAll('.desk-column');
+        const columns = layout.map((items, column) => ({
+            area: 'table', column, list: lists[column], items: items.slice(),
+        }));
+        const stored = { area: 'drawer', list: drawerList, items: Array.from(drawerList.children) };
         const zones = [...columns, stored];
         const record = cards.record(hit.item.href);
         const node = record?.card || record?.li;
@@ -100,6 +104,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         origin.classList.add('desk-origin');
         move = { grip, origin, hit, layout, zones, columns, stored, zone, index, slot: overlay('desk-slot'),
             scrollLeft: row.scrollLeft,
+            scrollTops: [...lists, drawerList].map(list => [list, list.scrollTop]),
             initial: zone === stored ? columns[0] : zone, initialIndex: zone === stored ? 0 : index };
         desk.classList.add('desk-moving');
         if (pointer) {
@@ -201,7 +206,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
                 deck = deckBounds();
             }
         }
-        const { left, width, top, bottom } = zone === move.stored ? drawer.querySelector('ul').getBoundingClientRect() :
+        const { left, width, top, bottom } = zone === move.stored ? drawerList.getBoundingClientRect() :
             { left: deck.left + zone.column * deck.step, width: deck.step - deck.gap, top: deck.top, bottom: deck.bottom };
         const next = zone.items[index];
         const last = zone.items[index - 1];
@@ -210,7 +215,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         else if (last) y = layoutTop(last) + last.offsetHeight + (zone === move.stored ? 0 : deck.gap);
         slot.style.left = left + 'px';
         slot.style.width = width + 'px';
-        slot.style.top = Math.min(bottom - 34, Math.max(top, y)) + 'px';
+        const visibleY = Math.max(top, Math.min(bottom - slot.offsetHeight, y));
+        if (!pointer && zone.list) zone.list.scrollTop += y - visibleY;
+        slot.style.top = visibleY + 'px';
         const label = destination();
         if (slot.textContent !== label) slot.textContent = label;
     }
@@ -244,6 +251,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
             status.textContent = hit.item.name + ' · ' + (zone.area === 'remove' ? 'Rimossa' : destination());
         } else {
             row.scrollLeft = move.scrollLeft;
+            for (const [list, top] of move.scrollTops) list.scrollTop = top;
             grip.focus();
             status.textContent = 'Spostamento annullato';
         }
@@ -325,7 +333,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
             row.scrollLeft += speed(x, box.left, box.right);
             changed = left !== row.scrollLeft;
         }
-        const list = zone === move.stored ? drawer.querySelector('ul') : row.querySelectorAll('.desk-column')[zone.column];
+        const { list } = zone;
         if (list) {
             const box = list.getBoundingClientRect();
             const top = list.scrollTop;
