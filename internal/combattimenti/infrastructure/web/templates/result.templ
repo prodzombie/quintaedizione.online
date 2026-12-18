@@ -177,7 +177,7 @@ templ Cart(view CartView) {
 				for _, entry := range view.Entries {
 					<li class="result-cart-chip">
 						<span class="result-cart-chip-qty">{ strconv.Itoa(entry.Quantity) }×</span>
-						<a class="result-cart-chip-name" href={ srdLink(monster.Monster{ID: entry.ID, Source: entry.Source}) }>{ entry.Name }</a>
+						<a class="result-cart-chip-name" href={ monsterLink(monster.Monster{ID: entry.ID, Source: entry.Source}) }>{ entry.Name }</a>
 						<button
 							type="submit"
 							form="encounter-form"

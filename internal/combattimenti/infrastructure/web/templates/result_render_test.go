@@ -25,7 +25,7 @@ func TestResultUsesAccessibleNativeCart(t *testing.T) {
 	for _, expected := range []string{
 		`role="status"`,
 		`aria-live="polite"`,
-		`href="/srd/mostri/5.5e/goblin"`,
+		`href="/catalog/monsters/5.5e/goblin"`,
 		`name="cart_action" value="increment:goblin@5.5e"`,
 		`aria-hidden="true"`,
 		`4 PG · livello 3`,

@@ -38,3 +38,12 @@ func Target(oldPath string) string { return destinations[oldPath] }
 func Paths() iter.Seq[string] { return maps.Keys(destinations) }
 
 func Title(catalogPath string) string { return titles[catalogPath] }
+
+// MonsterSlug accepts both old encounter IDs and current API slugs.
+func MonsterSlug(edition, id string) string {
+	path := Target("/srd/mostri/" + edition + "/" + id)
+	if slug, ok := strings.CutPrefix(path, "/catalog/monsters/"+edition+"/"); ok {
+		return slug
+	}
+	return id
+}

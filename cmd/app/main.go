@@ -16,7 +16,6 @@ import (
 	combatEncounter "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/application/encounter"
 	combatCatalog "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/catalog"
 	combatMemory "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/memory"
-	combatSrdPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/srd"
 	combatHandlers "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/web/handlers"
 	combatTemplates "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/web/templates"
 	generatoriApp "github.com/emiliopalmerini/quintaedizione.online/internal/generatori/application"
@@ -130,7 +129,7 @@ func main() {
 	for edition, client := range catalogClients {
 		monsterCatalogs[edition] = client
 	}
-	monsterReader := combatCatalog.NewMonsterReader(monsterCatalogs, combatSrdPersistence.NewMonsterReader(repo))
+	monsterReader := combatCatalog.NewMonsterReader(monsterCatalogs)
 	cartPricer := combatEncounter.NewCartPricer(logger, monsterReader, encounterRepo)
 
 	encounterHandler := combatHandlers.NewEncounterHandler(encounterService, queryHandler, cartPricer, monsterReader, logger)
