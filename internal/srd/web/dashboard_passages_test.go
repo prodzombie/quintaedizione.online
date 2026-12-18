@@ -513,27 +513,23 @@ func TestPassageDoesNotSearchSyntheticDescriptionHeadings(t *testing.T) {
 	}
 }
 
-func TestEmbeddedPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
-	store := loadActualSRDStore(t)
-	embedded := NewStoreEmbeddedPassages(store)
-	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
-	passages := NewDashboardPassageIndex(nil, embedded)
-	passages.names = names
+func TestCatalogPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
+	const text = "La CD è pari alla metà dei danni subiti. [Incapacitato](/api/2024/conditions/incapacitated) o morto. [Altro](/api/2024/rules/missing). [Esterno](https://example.test/)."
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{
+		{ResourceType: "rules", Slug: "glossary-concentration", Name: "Concentrazione", Sections: []catalog.SearchSection{{ID: "description", Text: text}}},
+		{ResourceType: "conditions", Slug: "incapacitated", Name: "Incapacitato"},
+	}}})
+	names := NewDashboardNameIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots, nil)
+	if html := renderCatalogProse(text); !strings.Contains(html, `href="/catalog/conditions/5.5e/incapacitated"`) {
+		t.Errorf("missing condition link in article %s", html)
+	}
 	found, err := passages.Search(context.Background(), "5.5e", "metà dei danni subiti", "")
 	if err != nil || len(found.Items) != 1 {
 		t.Fatalf("Concentrazione hit=%#v err=%v", found.Items, err)
 	}
 	containsExpected := func(links []DashboardPreviewLink) bool {
-		expected := false
-		for _, link := range links {
-			if link.Href == "/srd/glossario/5.5e/incapacitato" || link.Href == "/srd/regole/5.5e/le-sei-caratteristiche" {
-				expected = true
-			}
-			if strings.Contains(link.Href, "http://") || strings.Contains(link.Href, "https://") {
-				t.Fatalf("external link leaked: %#v", link)
-			}
-		}
-		return expected
+		return len(links) == 1 && links[0].Name == "Incapacitato" && links[0].Href == "/catalog/conditions/5.5e/incapacitated"
 	}
 	if !containsExpected(found.Items[0].Links) {
 		t.Fatalf("passage links = %#v", found.Items[0].Links)

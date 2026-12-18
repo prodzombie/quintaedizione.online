@@ -776,6 +776,16 @@ func renderCatalogProse(source string) string {
 		parsed, err := url.Parse(destination)
 		if err != nil || parsed.Scheme != "" && parsed.Scheme != "http" && parsed.Scheme != "https" {
 			link.Destination = nil
+		} else if path, ok := strings.CutPrefix(destination, "/api/"); ok {
+			// References in SRD prose use the same path as the source JSON.
+			year, rest, _ := strings.Cut(path, "/")
+			kind, slug, _ := strings.Cut(rest, "/")
+			edition := map[string]string{"2014": "5e", "2024": "5.5e"}[year]
+			if edition != "" && !strings.ContainsAny(slug, "/?#") {
+				link.Destination = []byte(catalogHref(edition, kind, slug, ""))
+			} else {
+				link.Destination = nil
+			}
 		}
 		return ast.GoToNext
 	})

@@ -215,6 +215,13 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 				return "", nil, err
 			}
 			revision = snapshot.Revision
+			known := make(map[string]string, len(snapshot.Items))
+			for _, document := range snapshot.Items {
+				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
+				if href != "" {
+					known[href] = document.Name
+				}
+			}
 			for _, document := range snapshot.Items {
 				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
 				if href == "" {
@@ -224,7 +231,10 @@ func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string
 					if section.ID == "" || section.Text == "" {
 						continue
 					}
-					sections = append(sections, newPassageSection(href, section.Heading, section.ID, dashboardProse(section.Text)))
+					text, links := dashboardProse(section.Text)
+					entry := newPassageSection(href, section.Heading, section.ID, text)
+					entry.links = filterPassageLinks(links, known)
+					sections = append(sections, entry)
 				}
 			}
 		}
@@ -334,16 +344,25 @@ func foldPassageText(value string) foldedPassageText {
 
 // Match the words a DM sees, so inline emphasis and links never interrupt
 // a query or shift its highlight in the reader.
-func dashboardProse(source string) string {
+func dashboardProse(source string) (string, []DashboardPreviewLink) {
 	if !strings.ContainsAny(source, "*_[`#|") {
-		return source
+		return source, nil
 	}
 	tokens := html.NewTokenizer(strings.NewReader(renderCatalogProse(source)))
 	var visible strings.Builder
+	var links []DashboardPreviewLink
 	for {
 		switch tokens.Next() {
 		case html.ErrorToken:
-			return strings.TrimSpace(visible.String())
+			return strings.TrimSpace(visible.String()), links
+		case html.StartTagToken:
+			if token := tokens.Token(); token.Data == "a" {
+				for _, attr := range token.Attr {
+					if attr.Key == "href" && strings.HasPrefix(attr.Val, "/catalog/") {
+						links = append(links, DashboardPreviewLink{Href: attr.Val})
+					}
+				}
+			}
 		case html.TextToken:
 			visible.Write(tokens.Text())
 		}
