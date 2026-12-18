@@ -548,7 +548,7 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         expect(self.query).to_have_value("fireball")
 
-    def test_reader_from_preview_restores_result_and_keeps_background_inert(self):
+    def test_reader_restores_result_and_keeps_background_inert(self):
         path = "/catalog/conditions/5e/prone"
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
             content_type="text/html", body='<article class="item-content"><h1>Prono</h1><p>A terra.</p></article>'))
@@ -556,8 +556,7 @@ class Dashboard(unittest.TestCase):
         self.home("?edition=5e&q=pr")
         self.ready()
         link = self.page.locator(".desk-result")
-        link.focus()
-        self.page.locator(".desk-preview h2 a").click()
+        link.click()
         dialog = self.page.get_by_role("dialog")
         expect(dialog).to_contain_text("A terra.")
         self.query.evaluate("el => el.focus()")
@@ -684,150 +683,48 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Enter")
         expect(self.page).to_have_url(self.base + path)
 
-    def test_I06_preview_facts_then_definition(self):
+    def test_I06_hover_and_focus_do_not_open_or_fetch_previews(self):
         requests = []
-        self.page.route("**/dashboard/preview?*", lambda r: requests.append(r))
-        entries = []
-
-        def entry(route):
-            entries.append(route.request.url)
-            route.fulfill(content_type="text/html", body=self.entry_html("Dettaglio completo"))
-
-        self.page.route("**/dashboard/entry?*", entry)
+        self.page.on("request", lambda r: requests.append(r.url) if "/dashboard/preview?" in r.url else None)
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body='<article><h1>Prono</h1><a href="/catalog/rules/5.5e/attack">Attacco</a></article>'))
         self.lookup({"name": "Prono", "kind": "Condizione", "facts": "Movimento limitato",
                      "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("pr")
+        result = self.results.get_by_role("link")
+        expect(result).to_contain_text("Movimento limitato")
+        result.hover()
         self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(preview).to_contain_text("Movimento limitato")
-        self.assertEqual(len(requests), 1)
-        requests[0].fulfill(json={"before": "Una creatura prona può strisciare.", "at": "p1"})
-        expect(preview).to_contain_text("Una creatura prona può strisciare.")
-        title = preview.get_by_role("heading").get_by_role("link", name="Prono", exact=True)
-        path = "/catalog/conditions/5.5e/prone"
-        expect(title).to_have_attribute("href", path)
-        expect(preview.get_by_text("Apri pagina")).to_have_count(0)
-        expect(title).to_have_css("color", preview.get_by_role("heading").evaluate("el => getComputedStyle(el).color"))
+        expect(result).to_be_focused()
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
+        result.press("Shift+Enter")
+        title = self.page.locator(".desk-card h2 a")
         title.hover()
-        expect(title).to_have_css("color", preview.locator("small").evaluate("el => getComputedStyle(el).color"))
-        expect(title).to_have_css("text-decoration-line", "underline")
-        expect(title).to_have_css("cursor", "pointer")
-        self.assertEqual(entries, [])
-        title.click()
-        expect(self.page).to_have_url(self.base + path)
-        expect(self.page.get_by_role("dialog")).to_contain_text("Dettaglio completo")
-        self.assertEqual(len(entries), 1)
+        title.focus()
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
+        title.press("Enter")
+        link = self.page.get_by_role("dialog").get_by_role("link", name="Attacco")
+        link.hover()
+        link.focus()
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
+        self.page.keyboard.press("Escape")
+        expect(title).to_be_focused()
+        self.assertEqual(requests, [])
 
-    def test_I07_preview_the_matched_line(self):
+    def test_I07_open_the_matched_line_directly(self):
         ref = "/catalog/rules/5.5e/glossary-concentration"
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
             {"href": ref, "before": "almeno ", "match": "metà dei danni subiti", "after": " in un colpo", "at": "p2"},
         ]}))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body=self.entry_html("metà dei danni subiti")))
         self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": ref})
         self.query.fill("meta dei danni subiti")
-        expect(self.results.locator("mark")).to_be_visible()
+        expect(self.results.locator("mark")).to_have_text("metà dei danni subiti")
         self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Concentrazione")
-        expect(preview.locator("mark")).to_have_text("metà dei danni subiti")
-        expect(preview.locator("mark")).to_be_in_viewport()
-        expect(preview).to_contain_text("almeno metà dei danni subiti in un colpo")
-
-    def test_I08_hover_bridge_for_text_selection(self):
-        self.page.clock.install()
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Testo da leggere.", "at": "p"}))
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
-        self.query.fill("pr")
-        self.results.get_by_role("link").hover()
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        body = preview.get_by_text("Testo da leggere.")
-        expect(body).to_be_visible()
-        self.results.get_by_role("button", name="Fissa Prono").hover()
-        self.page.clock.fast_forward(500)
-        body.hover()
-        body.evaluate("node => window.getSelection().selectAllChildren(node)")
-        self.assertEqual(self.page.evaluate("getSelection().toString()"), "Testo da leggere.")
-        self.page.mouse.move(1260, 670)
-        expect(preview).to_be_hidden()
-
-    def assert_preview_pin(self, preview):
-        save = preview.get_by_role("button", name="Fissa", exact=True)
-        close = preview.get_by_role("button", name="Chiudi anteprima")
-        expect(save.locator("svg use")).to_be_visible()
-        expect(save).to_have_attribute("title", "Fissa")
-        pin_box, close_box = save.bounding_box(), close.bounding_box()
-        self.assertAlmostEqual(pin_box["y"], close_box["y"], delta=1)
-        gap = close_box["x"] - pin_box["x"] - pin_box["width"]
-        self.assertTrue(0 <= gap <= 8)
-        self.assertLessEqual(pin_box["y"] + pin_box["height"], preview.get_by_role("heading").bounding_box()["y"])
-
-    def test_I09_escape_after_tab_from_trigger(self):
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
-        self.query.fill("pr")
-        self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        self.assert_preview_pin(preview)
-        self.page.keyboard.press("Tab")
-        expect(preview.get_by_role("button", name="Fissa", exact=True)).to_be_focused()
-        self.page.keyboard.press("Tab")
-        expect(preview.get_by_role("button", name="Chiudi anteprima")).to_be_focused()
-        self.page.keyboard.press("Escape")
-        expect(preview).to_have_count(0)
-        expect(self.results.get_by_role("link")).to_be_focused()
-
-    def test_I10_nested_preview_keeps_parent_position(self):
-        prone = "/catalog/conditions/5.5e/prone"
-        linked = "/catalog/rules/5.5e/glossary-concentration"
-
-        def excerpt(route):
-            if "prone" in route.request.url:
-                route.fulfill(json={"before": "Una condizione. " * 130, "at": "p1",
-                                    "links": [{"href": linked, "name": "Concentrazione"}]})
-            else:
-                route.fulfill(json={"before": "Mantieni l’effetto.", "at": "p2"})
-
-        self.page.route("**/dashboard/preview?*", excerpt)
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": prone},
-                    {"name": "Concentrazione", "kind": "Glossario", "href": linked})
-        self.query.fill("pr")
-        self.query.press("ArrowDown")
-        parent = self.page.get_by_role("region", name="Anteprima di Prono")
-        term = parent.get_by_role("link", name="Concentrazione")
-        expect(term).to_be_attached()
-        parent.get_by_role("link", name="Prono", exact=True).press("Tab")
-        expect(term).to_be_focused()
-        child = self.page.get_by_role("region", name="Anteprima di Concentrazione")
-        expect(child).to_contain_text("Mantieni l’effetto.")
-        offset = parent.evaluate("el => el.scrollTop")
-        self.assertGreater(offset, 0)
-        self.page.keyboard.press("Escape")
-        expect(child).to_have_count(0)
-        expect(term).to_be_focused()
-        self.assertEqual(parent.evaluate("el => el.scrollTop"), offset)
-        self.page.keyboard.press("Escape")
-        expect(parent).to_have_count(0)
-        expect(self.results.get_by_role("link")).to_be_focused()
-
-    def test_I11_aborted_excerpt_never_replaces_next_hit(self):
-        held = []
-
-        def excerpt(route):
-            if "prone" in route.request.url:
-                held.append(route)
-            else:
-                route.fulfill(json={"before": "Secondo testo", "at": "p2"})
-
-        self.page.route("**/dashboard/preview?*", excerpt)
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"},
-                    {"name": "Prontezza", "kind": "Talento", "href": "/catalog/feats/5.5e/alert"})
-        self.query.fill("pr")
-        self.query.press("ArrowDown")
-        self.page.keyboard.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prontezza")
-        expect(preview).to_contain_text("Secondo testo")
-        held[0].fulfill(json={"before": "Primo testo", "at": "p1"})
-        self.page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-        expect(self.page.get_by_text("Primo testo")).to_have_count(0)
-        expect(preview).to_contain_text("Secondo testo")
+        with self.page.expect_request("**/dashboard/entry?*at=p2"):
+            self.page.keyboard.press("Enter")
+        expect(self.page.locator("#desk-reader [data-passage]")).to_be_in_viewport()
 
     def test_I12_back_restores_second_page_and_edition(self):
         path = "/catalog/spells/5e/29"
@@ -882,7 +779,7 @@ class Dashboard(unittest.TestCase):
         expect(icon).to_be_visible()
         expect(self.page.locator(".desk-empty " + icon.get_attribute("href"))).to_be_visible()
         self.results.get_by_role("link").focus()
-        expect(self.page.get_by_role("region", name="Anteprima di Palla di fuoco")).to_be_visible()
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
         save.click()
         card = self.page.get_by_role("article", name="Palla di fuoco")
         expect(card).to_have_count(1)
@@ -905,8 +802,7 @@ class Dashboard(unittest.TestCase):
         self.query.fill("fuga agile")
         expect(self.results.locator("mark")).to_have_text("Fuga agile")
         self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
-        preview.get_by_role("button", name="Fissa", exact=True).click()
+        self.page.keyboard.press("Shift+Enter")
         return self.page.get_by_role("article", name="Goblin guerriero")
 
     def test_pin_current_passage_from_reader(self):
@@ -941,10 +837,8 @@ class Dashboard(unittest.TestCase):
         expect(card).to_contain_text("Azioni bonus")
         expect(card.locator("mark")).to_have_text("Fuga agile")
         expect(card).to_contain_text("Il goblin effettua l'azione di Disimpegno o Nascondersi.")
-        expect(self.page.get_by_role("region", name="Anteprima di Goblin guerriero")).to_have_count(0)
 
     def test_C03_shortcut_pins_current_reference(self):
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
         self.lookup(*({"name": name, "kind": "Voce", "href": "/catalog/rules/5.5e/" + slug}
                       for name, slug in (("Prono", "prono"), ("Prova", "prova"), ("Vantaggio", "vantaggio"))))
         self.query.fill("pr")
@@ -958,9 +852,8 @@ class Dashboard(unittest.TestCase):
         self.query.fill("va")
         self.query.press("ArrowDown")
         self.page.keyboard.press("Tab")
-        self.page.keyboard.press("Tab")
-        expect(self.page.get_by_role("button", name="Chiudi anteprima")).to_be_focused()
-        self.page.keyboard.press("Shift+Enter")
+        expect(self.results.get_by_role("button", name="Fissa Vantaggio")).to_be_focused()
+        self.page.keyboard.press("Enter")
         expect(self.page.get_by_role("article", name="Vantaggio")).to_be_focused()
         expect(self.page.get_by_role("article")).to_have_count(3)
 
@@ -1626,10 +1519,9 @@ class Dashboard(unittest.TestCase):
         expect(red).to_be_in_viewport()
         expect(self.page.locator(".desk-slot")).to_have_count(0)
 
-    def test_D23_drop_over_another_result_without_opening_its_preview(self):
+    def test_D23_drop_over_another_result_without_opening_it(self):
         self.dragons()
         green = self.results.get_by_role("link", name="Drago verde")
-        white = self.results.get_by_role("link", name="Drago bianco")
         for motion in ("no-preference", "reduce"):
             with self.subTest(motion=motion):
                 self.page.emulate_media(reduced_motion=motion)
@@ -1639,10 +1531,7 @@ class Dashboard(unittest.TestCase):
                 expect(red).to_have_count(0)
                 expect(self.page.locator(".desk-float")).to_have_count(0)
                 expect(self.query).to_be_focused()
-                self.assertEqual(self.page.locator(".desk-preview").count(), 0)
-                white.hover()
-                expect(self.page.get_by_role("region", name="Anteprima di Drago bianco")).to_be_visible()
-                self.query.focus()
+                expect(self.page.get_by_role("dialog")).to_have_count(0)
 
     def test_D24_focus_the_first_card_during_a_keyboard_drop(self):
         self.page.set_viewport_size({"width": 1366, "height": 420})
@@ -1820,23 +1709,23 @@ class Dashboard(unittest.TestCase):
         ref = "/catalog/rules/5.5e/attacco"
         html = self.entry_html(f'<a href="{ref}">Attacco</a>')
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=html))
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
         first, second = self.pin_names("Prono", "Attacco")
+        before = second.bounding_box()
         first.locator("h2 a").click()
         link = self.page.get_by_role("dialog").get_by_role("link", name="Attacco")
         expect(link).to_be_in_viewport()
         body = self.page.locator(".desk-reader-body")
         top = body.evaluate("el => el.scrollTop")
         self.assertGreater(top, 0)
-        link.focus()
-        preview = self.page.get_by_role("region", name="Anteprima di Attacco")
-        expect(preview).to_contain_text("Una definizione.")
-        self.page.keyboard.press("Tab")
-        expect(preview.get_by_role("button", name="Fissa", exact=True)).to_be_focused()
+        link.press("Enter")
+        expect(self.page).to_have_url(self.base + ref)
+        expect(link).to_be_visible()
+        self.page.go_back()
+        expect(self.page).to_have_url(self.base + "/catalog/rules/5.5e/prono")
+        expect(body).to_have_js_property("scrollTop", top)
         self.page.keyboard.press("Escape")
-        expect(preview).to_have_count(0)
-        expect(link).to_be_focused()
-        self.assertEqual(body.evaluate("el => el.scrollTop"), top)
+        expect(first.locator("h2 a")).to_be_focused()
+        self.assertEqual(second.bounding_box(), before)
 
     def drawer(self):
         return self.page.locator(".desk-drawer")
@@ -2123,25 +2012,25 @@ class Dashboard(unittest.TestCase):
         page.route("https://fonts.**", lambda r: r.abort())
         self.page, self.query = page, page.locator("#landing-search-query")
 
-    def test_M01_touch_opens_a_sheet_without_navigation(self):
+    def test_M01_touch_opens_the_reader_directly(self):
         self.touch_page()
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una condizione."}))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body="<article><h1>Prono</h1><p>Una condizione.</p></article>"))
         self.lookup({"name": "Prono", "kind": "Glossario", "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("pr")
         before = self.page.url
-        trigger = self.results.get_by_role("button", name="Anteprima di Prono")
-        trigger.tap()
-        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(sheet).to_contain_text("Una condizione.")
-        self.assert_preview_pin(sheet)
-        for button in (self.results.get_by_role("button", name="Fissa Prono"), *sheet.get_by_role("button").all()):
-            expect(button).to_have_css("width", "44px")
-            expect(button).to_have_css("height", "44px")
-        bounds = sheet.bounding_box()
-        self.assertAlmostEqual(bounds["y"] + bounds["height"], 844, delta=14)
-        sheet.get_by_role("button", name="Chiudi anteprima").tap()
-        expect(sheet).to_have_count(0)
-        self.assertEqual(self.page.url, before)
+        pin = self.results.get_by_role("button", name="Fissa Prono")
+        expect(pin).to_have_css("width", "44px")
+        expect(pin).to_have_css("height", "44px")
+        expect(self.results.get_by_role("button", name="Anteprima di Prono")).to_have_count(0)
+        self.results.get_by_role("link").tap()
+        reader = self.page.get_by_role("dialog")
+        expect(reader).to_contain_text("Una condizione.")
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
+        reader.get_by_label("Chiudi dettaglio").tap()
+        expect(self.page).to_have_url(before)
+        pin.tap()
+        expect(self.page.get_by_role("article", name="Prono")).to_be_in_viewport()
 
     def test_M02_switch_one_mobile_card_at_a_time(self):
         first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
@@ -2243,20 +2132,16 @@ class Dashboard(unittest.TestCase):
         script = self.page.locator('script[src*="/js/dashboard-cards."]')
         self.assertRegex(script.get_attribute("src"), r"^/static/js/dashboard-cards\.[0-9a-f]{16}\.js$")
 
-    def test_X03_prone_preview_leaves_the_pinned_turn_visible(self):
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
-            "before": "Una creatura prona può strisciare o rialzarsi. " * 4}))
+    def test_X03_browsing_results_leaves_the_pinned_turn_visible(self):
         card = self.goblin_passage()
         self.query.fill("prono")
         self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(preview).to_contain_text("Una creatura prona")
+        expect(self.results.get_by_role("link")).to_be_focused()
         for part in (card.locator("h2"), card.locator(".desk-card-facts"), card.locator("mark")):
             self.assertTrue(part.evaluate("""el => {
                 const b = el.getBoundingClientRect();
                 return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
             }"""))
-        self.page.keyboard.press("Escape")
         expect(card.locator("mark")).to_be_in_viewport()
 
     def test_X04_ordinary_routes_never_request_the_dashboard(self):
@@ -2276,7 +2161,8 @@ class Dashboard(unittest.TestCase):
         bundle = self.page.request.get(self.base + css.get_attribute("href")).text()
         self.assertIn(".desk-result", bundle)
         self.assertIn(".desk-reader-body", bundle)
-        for selector in (".collection-grid", ".search-dropdown", ".filter-overlay", ".stat-block", ".version-switcher"):
+        for selector in (".collection-grid", ".search-dropdown", ".filter-overlay", ".stat-block",
+                         ".version-switcher", ".desk-preview", ".desk-inspect"):
             self.assertNotIn(selector, bundle, selector)
 
     def test_retired_srd_lists_redirect_to_dashboard_search(self):
@@ -2312,55 +2198,26 @@ class Dashboard(unittest.TestCase):
         card = self.page.get_by_role("article", name="Goblin")
         card.locator("h2 a").click()
         self.page.get_by_role("dialog").get_by_role("link", name="Prono").focus()
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(preview).to_contain_text("Movimento limitato")
         self.page.keyboard.press("Shift+Enter")
         self.page.keyboard.press("Escape")
         pinned = self.page.get_by_role("article", name="Prono")
         expect(pinned).to_contain_text("Condizione · 2014")
+        expect(pinned).to_contain_text("Movimento limitato")
         expect(pinned.locator("h2 a")).to_have_attribute("href", old)
 
-    def test_X06_pin_immediately_after_dismissing_preview(self):
+    def test_X06_keyboard_navigation_skips_preview_controls(self):
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
+        expect(self.page.locator(".desk-hints")).to_contain_text("Seleziona")
         self.query.fill("pr")
         self.query.press("ArrowDown")
-        self.page.keyboard.press("Escape")
-        expect(self.results.get_by_role("link")).to_be_focused()
+        result = self.results.get_by_role("link")
+        expect(result).to_be_focused()
+        self.page.keyboard.press("Tab")
+        expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
+        self.page.keyboard.press("Shift+Tab")
+        expect(result).to_be_focused()
         self.page.keyboard.press("Shift+Enter")
         expect(self.page.get_by_role("article", name="Prono")).to_be_focused()
-
-    def test_X07_close_reader_also_closes_its_link_chain(self):
-        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html",
-            body='<p><a href="/catalog/rules/5.5e/attacco">Attacco</a></p>'))
-        card, second = self.pin_names("Prono", "Attacco")
-        card.locator("h2 a").click()
-        reader = self.page.get_by_role("dialog")
-        reader.get_by_role("link", name="Attacco").focus()
-        preview = self.page.get_by_role("region", name="Anteprima di Attacco")
-        expect(preview).to_be_visible()
-        reader.get_by_label("Chiudi dettaglio").press("Enter")
-        expect(preview).to_have_count(0)
-        expect(card.locator("h2 a")).to_be_focused()
-        expect(second).to_be_visible()
-
-    def test_X08_keyboard_preview_returns_to_results_when_tabbing_out(self):
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
-        self.page.get_by_role("radio", name="Scuro").press("Space")
-        self.query.fill("pr")
-        self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        preview.get_by_role("button", name="Fissa", exact=True).press("Shift+Tab")
-        expect(preview).to_have_count(0)
-        expect(self.results.get_by_role("link")).to_be_focused()
-        self.query.press("ArrowDown")
-        preview.get_by_role("button", name="Chiudi anteprima").press("Tab")
-        title = preview.get_by_role("link", name="Prono", exact=True)
-        expect(title).to_be_focused()
-        expect(title).to_have_css("color", preview.locator("small").evaluate("el => getComputedStyle(el).color"))
-        expect(title).to_have_css("text-decoration-line", "underline")
-        self.page.keyboard.press("Tab")
-        expect(preview).to_have_count(0)
-        expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V04_answers_fit_on_desktop(self):
@@ -2568,24 +2425,23 @@ class Dashboard(unittest.TestCase):
             if target.evaluate("el => el === document.activeElement"):
                 break
         expect(target).to_be_focused()
-        preview = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
-        expect(preview).to_contain_text("Disimpegno o Nascondersi")
         keyboard.press("Shift+Enter")
         goblin = self.page.get_by_role("article", name="Goblin guerriero")
         expect(goblin).to_be_focused()
         excerpt = goblin.locator(".desk-card-compact").inner_text()
         self.assertIn("Fuga agile", excerpt)
+        self.assertIn("Disimpegno o Nascondersi", excerpt)
         keyboard.press("/")
         keyboard.type("prono")
         keyboard.press("ArrowDown")
-        condition = self.page.get_by_role("region", name="Anteprima di Prono").first
-        expect(condition).to_contain_text("Movimento limitato.")
-        expect(condition).not_to_contain_text("**")
+        condition = self.results.get_by_role("link").first
+        expect(condition).to_be_focused()
         expect(goblin.locator("mark")).to_be_in_viewport()
-        self.assertLessEqual(goblin.bounding_box()["x"] + goblin.bounding_box()["width"],
-                             condition.bounding_box()["x"])
+        keyboard.press("Enter")
+        reader = self.page.get_by_role("dialog")
+        expect(reader).to_contain_text("Movimento limitato")
         keyboard.press("Escape")
-        expect(condition).to_have_count(0)
+        expect(condition).to_be_focused()
         keyboard.press("Shift+Enter")
         other = self.page.get_by_role("article", name="Prono")
         expect(other).to_be_focused()
@@ -2610,17 +2466,16 @@ class Dashboard(unittest.TestCase):
         self.home("?edition=5.5e")
         self.ready()
         self.query.fill("fuga agile")
-        self.page.get_by_role("button", name="Anteprima di Goblin guerriero", exact=True).tap()
-        goblin = self.page.get_by_role("region", name="Anteprima di Goblin guerriero")
-        expect(goblin).to_contain_text("Disimpegno o Nascondersi")
-        goblin.get_by_role("button", name="Fissa", exact=True).tap()
+        self.page.get_by_role("button", name="Fissa Goblin guerriero", exact=True).tap()
         card = self.page.get_by_role("article", name="Goblin guerriero")
         expect(card.locator("mark")).to_be_in_viewport()
+        expect(card).to_contain_text("Disimpegno o Nascondersi")
         self.query.fill("prono")
-        self.page.get_by_role("button", name="Anteprima di Prono", exact=True).first.tap()
-        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(sheet).to_contain_text("Movimento limitato")
-        sheet.get_by_role("button", name="Chiudi anteprima").tap()
+        self.page.locator('#landing-search-results a[href="/catalog/conditions/5.5e/prone"]').tap()
+        reader = self.page.get_by_role("dialog")
+        expect(reader).to_contain_text("Movimento limitato")
+        reader.get_by_label("Chiudi dettaglio").tap()
+        expect(reader).to_have_count(0)
         expect(card.locator("mark")).to_have_text("Fuga agile")
         expect(card.locator("mark")).to_be_in_viewport()
 
@@ -2640,8 +2495,7 @@ class Dashboard(unittest.TestCase):
                 expect(results.get_by_text("Copertura", exact=True)).to_be_visible()
             expect(results.locator("mark").first).to_have_text(phrase)
             self.query.press("ArrowDown")
-            preview = self.page.get_by_role("region", name="Anteprima di " + title)
-            expect(preview.locator("mark")).to_have_text(phrase)
+            expect(results.get_by_role("link").first).to_be_focused()
             self.page.keyboard.press("Shift+Enter")
             card = self.page.get_by_role("article", name=title)
             expect(card.locator("mark")).to_have_text(phrase)
@@ -2923,10 +2777,7 @@ class Dashboard(unittest.TestCase):
         excerpt = link.locator(".desk-excerpt")
         expect(excerpt).to_contain_text("…")
         self.assertLessEqual(len(excerpt.inner_text()), 125)
-        link.focus()
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
         ruling = "metà della sua velocità (arrotondata per difetto) per rialzarsi"
-        expect(preview).to_contain_text(ruling)
         link.press("Shift+Enter")
         card = self.page.locator(".desk-card")
         expect(card.locator(".desk-excerpt")).to_have_text(excerpt.text_content())
@@ -2934,50 +2785,20 @@ class Dashboard(unittest.TestCase):
         expect(self.page.get_by_role("dialog")).to_contain_text(ruling)
 
 
-    def test_I14_passage_links_arriving_during_inspection_stay_usable(self):
-        held = []
-        self.page.route("**/dashboard/passages?*", lambda route: held.append(route))
-        self.page.route("**/dashboard/preview?*", lambda route: route.fulfill(json={"match": "Definizione."}))
-        prone = "/catalog/conditions/5.5e/prone"
-        linked = "/catalog/rules/5.5e/glossary-concentration"
-        self.lookup({"name": "Prono", "kind": "Condizione", "href": prone},
-                    {"name": "Concentrazione", "kind": "Glossario", "href": linked})
-        with self.page.expect_request("**/dashboard/passages?*"):
-            self.query.fill("prono")
-        self.query.press("ArrowDown")
-        preview = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(preview).to_contain_text("Definizione.")
-        held[0].fulfill(json={"items": [{"href": prone, "match": "prono", "at": "p",
-                                        "links": [{"href": linked, "name": "Concentrazione"}]}]})
-        expect(preview.locator("mark")).to_have_text("prono")
-        term = preview.get_by_role("link", name="Concentrazione")
-        expect(term).to_have_attribute("href", linked)
-        term.focus()
-        child = self.page.get_by_role("region", name="Anteprima di Concentrazione")
-        expect(child).to_be_visible()
-        child.get_by_role("link", name="Concentrazione").press("Tab")
-        expect(child).to_have_count(0)
-        expect(preview).to_have_count(0)
-        expect(self.results.get_by_role("button", name="Fissa Prono")).to_be_focused()
-
-
-    def test_M05_late_passage_updates_the_open_touch_sheet(self):
+    def test_M05_pin_a_late_passage_from_the_touch_result(self):
         self.touch_page()
         held = []
         self.page.route("**/dashboard/passages?*", lambda r: held.append(r))
-        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"match": "Definizione."}))
         href = "/catalog/conditions/5.5e/prone"
         self.lookup({"name": "Prono", "kind": "Condizione", "href": href})
         with self.page.expect_request("**/dashboard/passages?*"):
             self.query.fill("prono")
-        self.results.get_by_role("button", name="Anteprima di Prono").tap()
-        sheet = self.page.get_by_role("region", name="Anteprima di Prono")
-        expect(sheet).to_contain_text("Definizione.")
+        pin = self.results.get_by_role("button", name="Fissa Prono")
+        expect(pin).to_be_visible()
         held[0].fulfill(json={"items": [{"href": href, "match": "prono", "after": ", puoi strisciare.", "at": "p"}]})
-        expect(sheet).to_contain_text("prono, puoi strisciare.")
-        sheet.get_by_role("button", name="Fissa", exact=True).tap()
+        expect(self.results.locator("mark")).to_have_text("prono")
+        pin.tap()
         expect(self.page.locator(".desk-card-compact")).to_contain_text("prono, puoi strisciare.")
-
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V09_repeated_class_feature_names_link_to_their_own_rulings(self):

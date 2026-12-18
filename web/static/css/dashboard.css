@@ -155,30 +155,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-search:focus-within kbd { visibility: hidden; }
 @media (hover: none) { .desk-page kbd { display: none; } }
 .desk-result { scroll-margin-block: 4px 58px; }
-.desk-preview {
-  position: fixed;
-  z-index: 60;
-  display: grid;
-  gap: 8px;
-  width: min(390px, calc(100vw - 16px));
-  max-height: 53dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 18px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 9px;
-  box-shadow: var(--shadow-lg);
-  overflow-wrap: anywhere;
-}
-.desk-page .desk-preview h2 { padding: 0; margin: 0; font-size: 1.25rem; }
-.desk-preview h2 a { color: inherit; cursor: pointer; }
-.desk-preview h2 a:is(:hover, :focus-visible) { color: var(--desk-accent); text-decoration: underline; }
-.desk-preview-head { display: flex; align-items: center; margin: -12px -12px -4px 0; }
-.desk-preview-head small { margin-right: auto; color: var(--desk-accent); font-weight: 600; }
-.desk-preview-text { white-space: pre-line; line-height: 1.5; }
-.desk-page .desk-preview-close { font-size: 1.25rem; line-height: 1; }
-.desk-preview-text a { display: block; width: fit-content; margin-top: 6px; color: var(--desk-accent); text-decoration: underline; }
 .desk-hit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; border-bottom: 1px solid var(--color-border); }
 .desk-hit .desk-result { border: 0; padding-inline: 2px 4px; }
 .desk-page .desk-grip {
@@ -303,7 +279,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 @media (prefers-reduced-motion: reduce) {
   .desk-drawer li:focus-within, .desk-card:focus { animation: none; }
 }
-.desk-pin, .desk-preview-close {
+.desk-pin {
   display: grid;
   place-items: center;
   width: 36px;
@@ -313,7 +289,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border-radius: 6px;
   background: none;
 }
-.desk-pin:hover, .desk-preview-close:hover { background: var(--color-hover); }
+.desk-pin:hover { background: var(--color-hover); }
 .desk-page .desk-pin { color: var(--desk-accent); }
 .desk-hit .desk-pin {
   align-self: start;
@@ -322,7 +298,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border: 1px solid var(--color-border);
 }
 .desk-hit .desk-pin:hover { border-color: currentColor; }
-.desk-page :is(.desk-hit, .desk-card, .desk-preview) :focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
+.desk-page :is(.desk-hit, .desk-card) :focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
 .desk-cards {
   --card-gap: 14px;
   --columns: 1;
@@ -415,30 +391,11 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-drawer .desk-grip { flex: none; margin-left: -10px; }
 .desk-page .desk-stash { white-space: nowrap; }
 #desk-unsaved { padding: 8px 18px; font-size: .875rem; color: var(--desk-accent); margin: 0; background: var(--color-bg); }
-.desk-inspect { display: none; }
 @media (max-width: 720px), (hover: none) {
-  .desk-hit .desk-result { grid-area: 1 / 2 / span 2; align-content: center; }
+  .desk-hit .desk-result { align-content: center; }
   .desk-page .desk-grip { width: 44px; height: 44px; }
-  .desk-pin, .desk-preview-close { width: 44px; height: 44px; }
-  .desk-hit .desk-pin { margin: 4px 8px 0; }
-  .desk-page .desk-inspect {
-    grid-area: 2 / 3;
-    display: block;
-    margin: 0 8px 4px;
-    min-height: 42px;
-    padding: 0 4px;
-    font-weight: 600;
-    font-size: .82rem;
-    color: var(--desk-accent);
-    background: transparent;
-    border: 0;
-  }
-  .desk-preview {
-    inset: auto 8px 8px !important;
-    width: auto;
-    max-height: 72dvh;
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
-  }
+  .desk-pin { width: 44px; height: 44px; }
+  .desk-hit .desk-pin { margin: 4px 8px; }
 }
 .desk-table-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .desk-switch { display: flex; align-items: center; gap: 4px; font-size: .85rem; margin-right: 6px; }

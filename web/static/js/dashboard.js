@@ -15,7 +15,7 @@
 
     const results = document.querySelector('#landing-search-results');
     const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
-    const cards = dashboardCards(desk, dismissCardPreview, showPassage, updateLocations);
+    const cards = dashboardCards(desk, showPassage, updateLocations);
     const { pin, isPinned } = cards;
     let pending;
     const rail = desk.querySelector('.desk-rail');
@@ -39,46 +39,7 @@
     });
 
     const references = new WeakMap();
-    const isDrop = dashboardDrag(desk, cards, references, dismiss);
-    let inspection;
-    let leaveTimer;
-    let returningFocus = false;
-
-    function closePreview({ trigger, parent } = inspection) {
-        dismiss(parent);
-        returningFocus = true;
-        trigger.focus({ preventScroll: true });
-        returningFocus = false;
-    }
-
-    function lastPreviewLink(layer) {
-        // Related links can arrive after the preview has opened.
-        const links = layer.panel.querySelectorAll('a[href]');
-        return links[links.length - 1];
-    }
-
-    document.addEventListener('keydown', event => {
-        if (!inspection || event.isComposing) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            closePreview();
-            return;
-        }
-        if (event.key !== 'Tab') return;
-        const first = inspection.panel.querySelector('button');
-        if (!event.shiftKey && event.target === inspection.trigger) {
-            event.preventDefault();
-            first.focus();
-        } else if (event.shiftKey && event.target === first) {
-            event.preventDefault();
-            closePreview();
-        } else if (!event.shiftKey && event.target === lastPreviewLink(inspection)) {
-            // Let Tab resume after the source, skipping parents with no links left.
-            let layer = inspection;
-            while (layer.parent && layer.trigger === lastPreviewLink(layer.parent)) layer = layer.parent;
-            closePreview(layer);
-        }
-    });
+    dashboardDrag(desk, cards, references);
 
     document.addEventListener('keydown', event => {
         if (event.key !== 'Enter' || !event.shiftKey || event.isComposing ||
@@ -88,50 +49,11 @@
             results.querySelector('.desk-pin')?.click();
             return;
         }
-        const layer = inspection && (inspection.trigger === event.target || inspection.panel.contains(event.target))
-            ? inspection : null;
-        const hit = layer?.hit || references.get(event.target);
+        const hit = references.get(event.target);
         if (!hit) return;
         event.preventDefault();
-        pin(hit.item, hit.edition || edition.value, layer?.passage || hit.passage);
+        pin(hit.item, hit.edition, hit.passage);
     });
-
-    function leavePreview() {
-        clearTimeout(leaveTimer);
-        leaveTimer = setTimeout(() => {
-            if (!inspection) return;
-            let layer = inspection;
-            while (layer && ![layer.panel, layer.trigger].some(el => el.matches(':hover, :focus-within'))) {
-                layer = layer.parent;
-            }
-            dismiss(layer);
-        }, 170);
-    }
-
-    function dismissCardPreview(card) {
-        let root = inspection;
-        while (root?.parent) root = root.parent;
-        if (!card || (root && card.contains(root.trigger))) dismiss();
-    }
-
-    function dismiss(keep) {
-        while (inspection && inspection !== keep) {
-            const { trigger, panel, controller, parent } = inspection;
-            controller.abort();
-            trigger.removeAttribute('aria-expanded');
-            panel.remove();
-            inspection = parent;
-        }
-    }
-
-    function bindReference(link, hit, hoverArea = link) {
-        references.set(link, hit);
-        link.addEventListener('focus', () => inspect(link, hit));
-        link.addEventListener('pointerenter', event => {
-            if (event.pointerType === 'mouse' && !isDrop(event)) inspect(link, hit);
-        });
-        hoverArea.addEventListener('pointerleave', leavePreview);
-    }
 
     function linkedItem(href, name, sourceEdition) {
         const known = names.get(href);
@@ -147,97 +69,11 @@
             if (link.getAttribute('href').startsWith('#')) continue;
             const href = catalogReference(link);
             const item = linkedItem(href, link.textContent.trim(), sourceEdition);
-            if (item) bindReference(link, { item, edition: sourceEdition });
+            if (item) references.set(link, { item, edition: sourceEdition });
         }
     }
 
-    function relatedLinks(body, passage, sourceEdition) {
-        for (const reference of passage.links || []) {
-            const item = linkedItem(reference.href, reference.name, sourceEdition);
-            if (!item) continue;
-            const link = document.createElement('a');
-            link.textContent = item.name;
-            link.href = item.href;
-            bindReference(link, { item, edition: sourceEdition });
-            body.append(link);
-        }
-    }
-
-    async function inspect(trigger, hit) {
-        clearTimeout(leaveTimer);
-        if (returningFocus || desk.classList.contains('desk-moving') || inspection?.trigger === trigger) return;
-        let parent = inspection;
-        while (parent && !parent.panel.contains(trigger)) parent = parent.parent;
-        dismiss(parent);
-        const { item } = hit;
-        const panel = document.createElement('section');
-        panel.className = 'desk-preview';
-        panel.setAttribute('aria-label', 'Anteprima di ' + item.name);
-        trigger.setAttribute('aria-expanded', 'true');
-        const controller = new AbortController();
-        const layer = inspection = { trigger, panel, hit, controller, parent };
-
-        const head = document.createElement('div');
-        head.className = 'desk-preview-head';
-        const caption = document.createElement('small');
-        caption.textContent = 'Anteprima';
-        const title = document.createElement('h2');
-        const open = document.createElement('a');
-        open.textContent = item.name;
-        open.href = item.href;
-        title.append(open);
-        const facts = document.createElement('div');
-        facts.textContent = item.facts || item.kind;
-        const body = document.createElement('div');
-        body.className = 'desk-preview-text';
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.textContent = '×';
-        close.className = 'desk-preview-close';
-        close.setAttribute('aria-label', 'Chiudi anteprima');
-        close.addEventListener('click', () => closePreview(layer));
-        const save = pinTemplate.cloneNode(true);
-        save.setAttribute('aria-keyshortcuts', 'Shift+Enter');
-        save.addEventListener('click', () => pin(item, hit.edition || edition.value, layer.passage));
-        head.append(caption, save, close);
-        panel.append(head, title, facts, body);
-        panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
-        panel.addEventListener('pointerleave', leavePreview);
-        (reader.open ? reader : desk).append(panel);
-
-        const box = (trigger.closest('.desk-hit') || trigger).getBoundingClientRect();
-        const rightEdge = innerWidth - panel.offsetWidth - 8;
-        const beside = results.contains(trigger) && desk.querySelector('.desk-card') ? rightEdge : box.right + 8;
-        panel.style.left = Math.max(8, Math.min(beside, rightEdge)) + 'px';
-        panel.style.top = Math.max(8, Math.min(box.top, innerHeight * 0.45)) + 'px';
-
-        if (hit.passage) {
-            layer.passage = hit.passage;
-            showPassage(body, hit.passage);
-            relatedLinks(body, hit.passage, hit.edition || edition.value);
-            return;
-        }
-
-        try {
-            const params = new URLSearchParams({ ref: item.href });
-            const response = await fetch('/dashboard/preview?' + params, { signal: controller.signal });
-            if (!response.ok) throw new Error('excerpt');
-            const passage = await response.json();
-            if (controller.signal.aborted) return;
-            if (!item.kind) {
-                item.kind = passage.kind;
-                item.facts = passage.facts;
-                facts.textContent = item.facts || item.kind || '';
-            }
-            layer.passage = passage;
-            body.textContent = [passage.before, passage.match, passage.after].join('');
-            relatedLinks(body, passage, hit.edition || edition.value);
-        } catch {
-            if (!controller.signal.aborted) body.textContent = 'Anteprima non disponibile';
-        }
-    }
-
-    function passageExcerpt(passage, brief = false) {
+    function showPassage(target, passage) {
         const excerpt = document.createElement('span');
         excerpt.className = 'desk-excerpt';
         if (passage.heading) {
@@ -248,26 +84,13 @@
         const mark = document.createElement('mark');
         mark.textContent = passage.match;
         let { before = '', after = '' } = passage;
-        if (brief) {
+        // Keep short rulings intact on a pin, even when the match starts the sentence.
+        if (target.classList.contains('desk-result') || before.length + after.length > 100) {
             if (before.length > 50) before = '… ' + (before.match(/\s(.{1,50})$/su)?.[1] || '');
             if (after.length > 50) after = (after.match(/^(.{1,50})\s/su)?.[1] || '') + '…';
         }
         excerpt.append(before, mark, after);
-        return excerpt;
-    }
-
-    function showPassage(link, passage) {
-        const context = (passage.before?.length || 0) + (passage.after?.length || 0);
-        const brief = link.classList.contains('desk-result') ||
-            (link.classList.contains('desk-card-compact') && context > 100);
-        link.append(passageExcerpt(passage, brief));
-        if (inspection?.hit.link === link) {
-            inspection.controller.abort();
-            inspection.passage = passage;
-            const body = inspection.panel.querySelector('.desk-preview-text');
-            body.replaceChildren(passageExcerpt(passage));
-            relatedLinks(body, passage, inspection.hit.edition || edition.value);
-        }
+        target.append(excerpt);
     }
 
     function updateLocation(button) {
@@ -315,16 +138,10 @@
         hit.link = link;
         const row = document.createElement('div');
         row.className = 'desk-hit';
-        bindReference(link, hit, row);
+        references.set(link, hit);
         const save = pinTemplate.cloneNode(true);
         save.setAttribute('aria-label', 'Fissa ' + item.name);
         save.addEventListener('click', () => pin(item, edition.value, hit.passage));
-        const preview = document.createElement('button');
-        preview.type = 'button';
-        preview.className = 'desk-inspect';
-        preview.textContent = 'Anteprima';
-        preview.setAttribute('aria-label', 'Anteprima di ' + item.name);
-        preview.addEventListener('click', () => inspect(preview, hit));
         const location = document.createElement('button');
         location.type = 'button';
         location.className = 'desk-location';
@@ -334,7 +151,7 @@
         const grip = dashboardGrip(item.name);
         hit.edition = edition.value;
         references.set(grip, hit);
-        row.append(link, save, preview, location, grip);
+        row.append(link, save, location, grip);
         return row;
     }
 
@@ -516,7 +333,6 @@
     }
 
     function search() {
-        dismiss();
         pending?.abort();
         const text = query.value.trim();
         results.replaceChildren();
@@ -562,7 +378,6 @@
     query.removeAttribute('minlength');
     query.value = searchParams.get('q') || '';
     query.addEventListener('input', search);
-    query.addEventListener('focus', () => dismiss());
     query.form.addEventListener('submit', event => {
         event.preventDefault();
         results.querySelector('a')?.click();
@@ -622,24 +437,14 @@
             const item = names.get(ref) || { href: ref, name };
             pin(item, ref.split('/')[3], at ? { at } : undefined);
         },
-        beforeOpen(link) {
-            let layer = inspection;
-            while (layer?.parent) layer = layer.parent;
-            const trigger = link?.closest('.desk-preview') ? layer?.trigger :
-                document.activeElement === query ? query : link;
-            const at = references.get(link)?.passage?.at || link?.dataset.at ||
-                (inspection?.panel.contains(link) && link?.closest('h2') ? inspection.passage?.at : undefined);
-            dismiss();
-            const card = link?.closest('.desk-card');
+        sourceFor(link) {
+            const trigger = document.activeElement === query ? query : link;
+            const at = references.get(link)?.passage?.at || link.dataset.at;
+            const card = link.closest('.desk-card');
             return { trigger, at, card: card && cards.record(card.dataset.ref) };
-        },
-        beforeClose() {
-            dismiss();
-            returningFocus = true;
         },
         afterClose(trigger) {
             (trigger?.isConnected ? trigger : query).focus({ preventScroll: true });
-            returningFocus = false;
         },
     });
     selectEdition();

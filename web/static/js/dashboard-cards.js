@@ -1,5 +1,5 @@
 // Pins are independent of the current search. A card holds only its own reference.
-function dashboardCards(desk, dismiss, showPassage, onChange) {
+function dashboardCards(desk, showPassage, onChange) {
     'use strict';
     const row = desk.querySelector('.desk-cards');
     const pins = new Map();
@@ -237,7 +237,6 @@ function dashboardCards(desk, dismiss, showPassage, onChange) {
         const all = cards();
         const index = all.indexOf(card);
         const neighbor = all[index + 1] || all[index - 1];
-        dismiss(card);
         state.refresh?.abort();
         sizes.unobserve(card);
         card.remove();
@@ -318,7 +317,6 @@ function dashboardCards(desk, dismiss, showPassage, onChange) {
     }
 
     function locate(href) {
-        dismiss();
         const stored = storage.get(href);
         if (stored) {
             drawer.open = true;
@@ -329,7 +327,6 @@ function dashboardCards(desk, dismiss, showPassage, onChange) {
     }
 
     function pin(item, edition, passage, target) {
-        if (!restoring) dismiss();
         const stored = storage.get(item.href);
         if (stored) {
             removeStored(stored);
