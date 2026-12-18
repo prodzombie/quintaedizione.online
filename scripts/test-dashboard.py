@@ -620,7 +620,13 @@ class Dashboard(unittest.TestCase):
     def test_I06_preview_facts_then_definition(self):
         requests = []
         self.page.route("**/dashboard/preview?*", lambda r: requests.append(r))
-        self.page.route("**/dashboard/entry?*", lambda _: self.fail("Full entry requested on focus"))
+        entries = []
+
+        def entry(route):
+            entries.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html("Dettaglio completo"))
+
+        self.page.route("**/dashboard/entry?*", entry)
         self.lookup({"name": "Prono", "kind": "Condizione", "facts": "Movimento limitato",
                      "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("pr")
@@ -639,9 +645,11 @@ class Dashboard(unittest.TestCase):
         expect(title).to_have_css("color", preview.locator("small").evaluate("el => getComputedStyle(el).color"))
         expect(title).to_have_css("text-decoration-line", "underline")
         expect(title).to_have_css("cursor", "pointer")
-        self.page.route(self.base + path, lambda r: r.fulfill(body="Prono"))
+        self.assertEqual(entries, [])
         title.click()
         expect(self.page).to_have_url(self.base + path)
+        expect(self.page.get_by_role("dialog")).to_contain_text("Dettaglio completo")
+        self.assertEqual(len(entries), 1)
 
     def test_I07_preview_the_matched_line(self):
         ref = "/srd/glossario/5.5e/concentrazione"
