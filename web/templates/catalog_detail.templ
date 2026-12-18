@@ -125,41 +125,87 @@ templ CatalogArticle(data models.CatalogDetailData) {
 					<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
 					<tbody>
 						for _, row := range data.ClassProgression.Rows {
-							<tr><th scope="row">{ row.Level }</th><td data-label="Benefici automatici">
-								<ul>
-								for _, feature := range row.Features {
-									if feature.Slug != "" {
-										<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
-									} else {
-										<li>{ feature.Name }</li>
+							<tr>
+								<th scope="row">
+									{ row.Level }
+									if row.ProficiencyBonus != "" {
+										<small>Competenza { row.ProficiencyBonus }</small>
 									}
-								}
-								</ul>
-							</td><td data-label="Benefici di sottoclasse"><ul>
-								for _, subclass := range row.Subclasses {
-									<li>
-										if subclass.Href != "" {
-											<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
-										} else {
-											{ subclass.Name }: { subclass.Feature.Name }
+								</th>
+								<td data-label="Benefici automatici">
+									<ul>
+										for _, feature := range row.Features {
+											if feature.Slug != "" {
+												<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
+											} else {
+												<li>{ feature.Name }</li>
+											}
 										}
-									</li>
-								}
-							</ul></td><td data-label="Scelte"><ul>
-								for _, choice := range row.Choices {
-									<li>{ choice }</li>
-								}
-							</ul></td></tr>
+									</ul>
+								</td>
+								<td data-label="Benefici di sottoclasse">
+									<ul>
+										for _, subclass := range row.Subclasses {
+											<li>
+												if subclass.Href != "" {
+													<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
+												} else {
+													{ subclass.Name }: { subclass.Feature.Name }
+												}
+											</li>
+										}
+									</ul>
+								</td>
+								<td data-label="Scelte">
+									<ul>
+										for _, choice := range row.Choices {
+											<li>{ choice }</li>
+										}
+									</ul>
+								</td>
+							</tr>
 						}
 					</tbody>
 				</table>
-				for _, feature := range data.ClassProgression.Features {
-					<section id={ "class-feature-" + feature.Slug }>
-						<h3>{ feature.Name }</h3>
-						@templ.Raw(feature.DescriptionHTML)
-					</section>
-				}
 			</section>
+			if len(data.ClassProgression.SlotHeaders) > 0 {
+				<section aria-labelledby="slot-table-title">
+					<h2 id="slot-table-title">Slot incantesimo per livello</h2>
+					<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Livello</th>
+									for _, header := range data.ClassProgression.SlotHeaders {
+										<th scope="col">{ header }</th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								for _, row := range data.ClassProgression.Rows {
+									<tr>
+										<th scope="row">{ strconv.Itoa(row.Level) }°</th>
+										for _, count := range row.Slots {
+											<td>{ count }</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			}
+			if len(data.ClassProgression.Features) > 0 {
+				<section aria-labelledby="class-privileges-title">
+					<h2 id="class-privileges-title">Privilegi di classe</h2>
+					for _, feature := range data.ClassProgression.Features {
+						<section id={ "class-feature-" + feature.Slug }>
+							<h3>{ feature.Name }</h3>
+							@templ.Raw(feature.DescriptionHTML)
+						</section>
+					}
+				</section>
+			}
 		}
 		if data.SubclassProgression != nil {
 			<section class="catalog-subclass-progression" aria-labelledby="subclass-progression-title">

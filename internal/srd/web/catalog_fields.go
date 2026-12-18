@@ -57,6 +57,7 @@ var catalogFieldLabels = map[string]string{
 	"blindsight": "Vista cieca", "tremorsense": "Percezione tellurica", "truesight": "Vista pura",
 	"passivePerception": "Percezione passiva", "forms": "Forme", "usage": "Utilizzo", "times": "Utilizzi",
 	"hitDie": "Dado vita", "primaryAbility": "Caratteristica primaria", "spellcasting": "Incantesimi",
+	"cantripsKnown": "Trucchetti conosciuti", "spellsKnown": "Incantesimi conosciuti", "preparedSpells": "Incantesimi preparati",
 	"spellcastingAbility": "Caratteristica da incantatore", "spell": "Incantesimo", "spells": "Incantesimi",
 	"classes": "Classi", "class": "Classe", "subclasses": "Sottoclassi", "subclassReferences": "Sottoclassi disponibili",
 	"levels": "Livelli", "progression": "Progressione", "events": "Eventi", "features": "Privilegi",

@@ -1240,3 +1240,29 @@ func TestClassFeatureAnchorsFollowLevelOrderWhenNamesRepeat(t *testing.T) {
 		}
 	}
 }
+
+func TestClassSlotTableKeepsZerosAndUsesBaseClassLevels(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "classes", Slug: "warlock", Name: "Warlock", Complete: true, Fields: map[string]any{
+		"progression": map[string]any{"events": []any{
+			map[string]any{"level": 7, "proficiencyBonus": 3, "spellcasting": map[string]any{"cantripsKnown": 3, "spellsKnown": 8, "slots": []any{0, 0, 0, 2, 0}}},
+			map[string]any{"level": 7, "subclassSlug": "fiend"},
+		}},
+	}}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5e/warlock", nil))
+	_, table, found := strings.Cut(response.Body.String(), `aria-label="Tabella della progressione per livello"`)
+	if !found {
+		t.Fatal("missing spell slot table in reader")
+	}
+	table, _, _ = strings.Cut(table, "</table>")
+	for _, want := range []string{"Trucchetti", "Conosciuti", "Slot 5°", `<th scope="row">7°</th>`, "<td>3</td>", "<td>8</td>", "<td>–</td><td>–</td><td>–</td><td>2</td><td>–</td>"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("missing %q in %s", want, table)
+		}
+	}
+	if strings.Contains(table, "Slot 6°") || strings.Contains(table, "Preparati") || strings.Count(table, `scope="row"`) != 1 {
+		t.Errorf("invented columns or duplicate levels: %s", table)
+	}
+}

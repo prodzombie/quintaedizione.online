@@ -217,15 +217,18 @@ type CatalogMonsterTurnAction struct {
 }
 
 type CatalogClassProgression struct {
-	Rows     []CatalogClassProgressionRow
-	Features []CatalogClassFeature
+	SlotHeaders []string
+	Rows        []CatalogClassProgressionRow
+	Features    []CatalogClassFeature
 }
 
 type CatalogClassProgressionRow struct {
-	Level      int
-	Features   []CatalogClassFeature
-	Subclasses []CatalogClassSubclassGrant
-	Choices    []string
+	ProficiencyBonus string
+	Slots            []string
+	Level            int
+	Features         []CatalogClassFeature
+	Subclasses       []CatalogClassSubclassGrant
+	Choices          []string
 }
 
 type CatalogClassSubclassGrant struct {

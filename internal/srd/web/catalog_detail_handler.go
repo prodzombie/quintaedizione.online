@@ -328,6 +328,7 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 		}
 	}
 	levels := map[int]models.CatalogClassProgressionRow{}
+	spellcasting := map[int]map[string]any{}
 	page := catalogPage{edition: edition, kind: "classes", slug: classSlug}
 	if events, ok := progression["events"].([]any); ok {
 		for _, raw := range events {
@@ -344,6 +345,14 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 			subclassSlug, _ := event["subclassSlug"].(string)
 			row := levels[level]
 			row.Level = level
+			if subclassSlug == "" {
+				if bonus := event["proficiencyBonus"]; bonus != nil {
+					row.ProficiencyBonus = "+" + fmt.Sprint(bonus)
+				}
+				if casting, ok := event["spellcasting"].(map[string]any); ok {
+					spellcasting[level] = casting
+				}
+			}
 			row.Choices = append(row.Choices, choices...)
 			for _, rawID := range ids {
 				slug, ok := rawID.(string)
@@ -388,6 +397,7 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 			}
 		}
 	}
+	addClassSlots(result, spellcasting)
 	// A heading repeated at multiple levels gets a numbered anchor. Preserve
 	// grant order for ties so a copied link always identifies the same benefit.
 	sort.SliceStable(result.Features, func(i, j int) bool {
@@ -397,6 +407,55 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 		return nil
 	}
 	return result
+}
+
+// Retain the supplied columns. Known and prepared spells differ by edition,
+// and some classes only have five slot levels.
+func addClassSlots(progression *models.CatalogClassProgression, levels map[int]map[string]any) {
+	if len(levels) == 0 {
+		return
+	}
+	for _, column := range []struct{ key, label string }{
+		{"cantripsKnown", "Trucchetti"}, {"spellsKnown", "Conosciuti"}, {"preparedSpells", "Preparati"},
+	} {
+		for _, stats := range levels {
+			if stats[column.key] == nil {
+				continue
+			}
+			progression.SlotHeaders = append(progression.SlotHeaders, column.label)
+			for i := range progression.Rows {
+				row := &progression.Rows[i]
+				row.Slots = append(row.Slots, classSlotCount(levels[row.Level][column.key]))
+			}
+			break
+		}
+	}
+	width := 0
+	for _, stats := range levels {
+		slots, _ := stats["slots"].([]any)
+		width = max(width, len(slots))
+	}
+	for i := range width {
+		progression.SlotHeaders = append(progression.SlotHeaders, fmt.Sprintf("Slot %d°", i+1))
+	}
+	for i := range progression.Rows {
+		row := &progression.Rows[i]
+		slots, _ := levels[row.Level]["slots"].([]any)
+		for j := range width {
+			count := "–"
+			if j < len(slots) {
+				count = classSlotCount(slots[j])
+			}
+			row.Slots = append(row.Slots, count)
+		}
+	}
+}
+
+func classSlotCount(count any) string {
+	if count == nil || fmt.Sprint(count) == "0" {
+		return "–"
+	}
+	return fmt.Sprint(count)
 }
 
 func classEventChoices(value any) []string {

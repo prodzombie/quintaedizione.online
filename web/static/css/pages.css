@@ -1356,7 +1356,16 @@ article[data-catalog-resource] a {
   display: table;
   overflow: visible;
   margin: 0;
+  border-spacing: 0;
+  width: 100%;
   font-variant-numeric: tabular-nums;
+}
+.catalog-class-progressions th small { display: block; font-size: .8rem; font-weight: 400; }
+.class-level-table-scroll :is(th,td) {
+  padding: .5rem .75rem;
+  white-space: nowrap;
+  text-align: center;
+  border-bottom: 1px solid var(--color-border);
 }
 .class-level-table-scroll th:first-child {
   position: sticky;
