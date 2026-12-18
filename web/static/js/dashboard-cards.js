@@ -288,9 +288,6 @@ function dashboardCards(desk, dismiss, showPassage, onChange) {
             row.append(card);
             return;
         }
-        // Moving an element between parents can reset its nested scroll position.
-        const readers = manual() ? [card.querySelector('.desk-card-compact')] : row.querySelectorAll('.desk-card-compact');
-        const offsets = Array.from(readers, reader => [reader, reader.scrollTop]);
         if (!manual() && target.layout) {
             for (const group of target.layout) addColumn(group);
         }
@@ -310,7 +307,6 @@ function dashboardCards(desk, dismiss, showPassage, onChange) {
         const { column, before } = target;
         while (row.childElementCount <= column) addColumn();
         row.children[column].insertBefore(card, before || null);
-        for (const [reader, top] of offsets) reader.scrollTop = top;
     }
 
     function locationLabel(href) {

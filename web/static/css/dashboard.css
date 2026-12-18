@@ -357,7 +357,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card small { font-size: .82rem; color: var(--desk-muted); }
 .desk-card h2 a { color: inherit; }
 .desk-card h2 a:is(:hover, :focus-visible) { color: var(--desk-accent); text-decoration: underline; }
-.desk-card-compact { overflow: auto; overscroll-behavior: contain; line-height: 1.55; padding: 16px 18px; }
+.desk-card-compact { min-height: 0; overflow: clip; line-height: 1.55; padding: 16px 18px; }
 .desk-card-facts { font-weight: 600; }
 .desk-card-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--color-border); }
 .desk-card .desk-excerpt { display: block; font-size: 1rem; margin-top: 12px; }
@@ -470,7 +470,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
     width: calc((100% + var(--card-gap)) / var(--columns) - var(--card-gap));
     height: 100%;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
   }
   .desk-column .desk-card { width: 100%; }
 }

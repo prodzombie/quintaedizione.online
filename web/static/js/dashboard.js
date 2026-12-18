@@ -257,7 +257,10 @@
     }
 
     function showPassage(link, passage) {
-        link.append(passageExcerpt(passage, link.classList.contains('desk-result')));
+        const context = (passage.before?.length || 0) + (passage.after?.length || 0);
+        const brief = link.classList.contains('desk-result') ||
+            (link.classList.contains('desk-card-compact') && context > 100);
+        link.append(passageExcerpt(passage, brief));
         if (inspection?.hit.link === link) {
             inspection.controller.abort();
             inspection.passage = passage;

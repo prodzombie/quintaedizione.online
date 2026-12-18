@@ -1764,6 +1764,58 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Attacco"])
 
+    def test_wheel_over_a_pin_reaches_automatic_and_arranged_columns(self):
+        self.page.set_viewport_size({"width": 1024, "height": 600})
+        first, *_ = self.pin_names("Prono", "Attacco", "Vantaggio", "Scudo", "Fuga")
+        for arranged in (False, True):
+            with self.subTest(arranged=arranged):
+                if arranged:
+                    self.move_by_key(first, "Prono", "ArrowDown")
+                first.locator(".desk-card-compact").hover()
+                deck = self.page.locator(".desk-cards")
+                self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
+                self.page.mouse.wheel(250, 0)
+                expect(deck).not_to_have_js_property("scrollLeft", 0)
+                self.assertEqual(self.page.evaluate("scrollX"), 0)
+
+    def test_wheel_over_a_passage_scrolls_its_column(self):
+        self.page.set_viewport_size({"width": 1024, "height": 500})
+        names = ("Prono", "Attacco", "Vantaggio", "Scudo")
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [{
+            "href": "/catalog/rules/5.5e/prono", "at": "p1", "heading": "Movimento",
+            "before": "Una creatura " * 6, "match": "prona", "after": " può strisciare" * 18,
+        }]}))
+        self.lookup(*({"name": name, "kind": "Glossario", "href": "/catalog/rules/5.5e/" + name.lower()}
+                      for name in names))
+        self.query.fill("prona")
+        expect(self.results.locator("mark")).to_have_text("prona")
+        self.move_by_key(self.results, "Prono")
+        for name in names[1:]:
+            self.query.fill(name[:2].lower())
+            self.move_by_key(self.results, name)
+        column = self.page.locator(".desk-column").first
+        column.evaluate("el => el.scrollTop = 0")
+        column.locator("mark").hover()
+        self.page.mouse.wheel(0, 200)
+        expect(column).not_to_have_js_property("scrollTop", 0)
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+
+    def test_long_pinned_passage_stays_compact_with_the_match_visible(self):
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            "kind": "Mostro", "facts": "CA 15 · PF 7", "at": "p1", "heading": "Azioni bonus",
+            "before": "Il goblin " * 8, "match": "Fuga agile", "after": " si nasconde" * 22,
+        }))
+        self.restore_pins({"href": "/catalog/monsters/5e/goblin", "title": "Goblin", "edition": "5e", "at": "p1"})
+        card = self.page.locator(".desk-card")
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card.locator(".desk-excerpt")).to_contain_text("…")
+        for width, height in ((1366, 768), (360, 640)):
+            self.page.set_viewport_size({"width": width, "height": height})
+            expect(card.locator("mark")).to_be_in_viewport(ratio=0.99)
+            expect(card.locator(".desk-stash")).to_be_in_viewport()
+            body = card.locator(".desk-card-compact")
+            self.assertEqual(body.evaluate("el => { el.scrollTop = 100; return el.scrollTop }"), 0)
+
     def test_C15_card_link_returns_without_moving_the_card(self):
         ref = "/catalog/rules/5.5e/attacco"
         html = self.entry_html(f'<a href="{ref}">Attacco</a>')
@@ -2862,7 +2914,7 @@ class Dashboard(unittest.TestCase):
 
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
-    def test_T09_short_result_keeps_the_ruling_in_preview_and_on_pin(self):
+    def test_T09_short_result_and_pin_open_the_full_ruling(self):
         self.home("?edition=5.5e")
         self.ready()
         self.query.fill("prono")
@@ -2876,7 +2928,10 @@ class Dashboard(unittest.TestCase):
         ruling = "metà della sua velocità (arrotondata per difetto) per rialzarsi"
         expect(preview).to_contain_text(ruling)
         link.press("Shift+Enter")
-        expect(self.page.locator(".desk-card-compact")).to_contain_text(ruling)
+        card = self.page.locator(".desk-card")
+        expect(card.locator(".desk-excerpt")).to_have_text(excerpt.text_content())
+        card.locator("h2 a").click()
+        expect(self.page.get_by_role("dialog")).to_contain_text(ruling)
 
 
     def test_I14_passage_links_arriving_during_inspection_stay_usable(self):
