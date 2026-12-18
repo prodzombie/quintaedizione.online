@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"unicode/utf8"
 
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 )
 
@@ -32,7 +32,7 @@ func CatalogSearchHandler(searcher CatalogSearcher) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		query := r.URL.Query().Get("q")
-		if !search.EligibleQuery(query) {
+		if utf8.RuneCountInString(query) < 3 {
 			_ = json.NewEncoder(w).Encode([]catalog.SearchResult{})
 			return
 		}

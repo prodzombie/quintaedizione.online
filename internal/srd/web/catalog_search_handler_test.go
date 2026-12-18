@@ -50,7 +50,7 @@ func TestCatalogSearchHandlerSkipsShortQueries(t *testing.T) {
 	searcher := &recordingCatalogSearcher{}
 	handler := CatalogSearchHandler(searcher)
 
-	for _, query := range []string{"fu", "èa"} {
+	for _, query := range []string{"fu", "è", "èa"} {
 		request := httptest.NewRequest(http.MethodGet, "/catalog-search?q="+query, nil)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
@@ -62,10 +62,10 @@ func TestCatalogSearchHandlerSkipsShortQueries(t *testing.T) {
 		t.Fatalf("short queries reached API: %v", searcher.queries)
 	}
 
-	request := httptest.NewRequest(http.MethodGet, "/catalog-search?q=fuo", nil)
+	request := httptest.NewRequest(http.MethodGet, "/catalog-search?q=èac", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if len(searcher.queries) != 1 || searcher.queries[0] != "fuo" {
-		t.Fatalf("eligible query calls = %v, want [fuo]", searcher.queries)
+	if len(searcher.queries) != 1 || searcher.queries[0] != "èac" {
+		t.Fatalf("eligible query calls = %v, want [èac]", searcher.queries)
 	}
 }
