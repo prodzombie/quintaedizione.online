@@ -71,32 +71,7 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			</section>
 		}
 		if data.MonsterCombat != nil {
-			<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
-				<h2 id="monster-combat-title">Statistiche di combattimento</h2>
-				<dl>
-					if data.MonsterCombat.ArmorClass != "" {
-						<div>
-							<dt>CA</dt>
-							<dd>
-								if data.MonsterCombat.ArmorClassHTML != "" {
-									@templ.Raw(data.MonsterCombat.ArmorClassHTML)
-								} else {
-									{ data.MonsterCombat.ArmorClass }
-								}
-							</dd>
-						</div>
-					}
-					if data.MonsterCombat.HitPoints != "" {
-						<div><dt>PF</dt><dd>{ data.MonsterCombat.HitPoints }</dd></div>
-					}
-					if data.MonsterCombat.Speed != "" {
-						<div><dt>Velocità</dt><dd>{ data.MonsterCombat.Speed }</dd></div>
-					}
-					if data.MonsterCombat.ChallengeRating != "" {
-						<div><dt>GS</dt><dd>{ data.MonsterCombat.ChallengeRating }</dd></div>
-					}
-				</dl>
-			</section>
+			@monsterCombat(data.MonsterCombat)
 		}
 		if data.MonsterTurn != nil {
 			@catalogPanel("actions", "Azioni") {
@@ -282,6 +257,35 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
 		}
 	</article>
+}
+
+templ monsterCombat(combat *models.CatalogMonsterCombat) {
+	if combat.Identity != "" {
+		<p class="catalog-subtitle">{ combat.Identity }</p>
+	}
+	if len(combat.Stats) > 0 || len(combat.Notes) > 0 {
+		<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
+			<h2 id="monster-combat-title" class="sr-only">Statistiche di combattimento</h2>
+			@catalogStats(combat.Stats)
+			if len(combat.Notes) > 0 {
+				<div class="catalog-notes">
+					@catalogFields(combat.Notes)
+				</div>
+			}
+		</section>
+	}
+}
+
+templ catalogStats(stats []models.CatalogDetailField) {
+	if len(stats) > 0 {
+		<div class="catalog-stats">
+			<dl class="catalog-detail-fields">
+				for _, stat := range stats {
+					<div><dt>{ stat.Label }</dt><dd>{ stat.Value }</dd></div>
+				}
+			</dl>
+		</div>
+	}
 }
 
 templ catalogPanel(id, label string) {

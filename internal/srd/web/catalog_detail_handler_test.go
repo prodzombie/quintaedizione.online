@@ -295,7 +295,7 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	body := response.Body.String()
 	article, _, _ := strings.Cut(body, "<pre id=")
-	ordered := []string{`<h2 id="monster-combat-title">Statistiche di combattimento</h2>`, "CA", "15", `href="/catalog/equipment/5.5e/leather-armor"`, "Armatura di cuoio", `href="/catalog/equipment/5.5e/shield"`, "Scudo", "PF", "10 (3d6)", "Camminare 9 m", "GS", "1/4", "Scimitarra"}
+	ordered := []string{"Statistiche di combattimento", "CA", ">15<", "PF", ">10<", "Velocità", "9 m", "GS", "1/4", `href="/catalog/equipment/5.5e/leather-armor"`, "Armatura di cuoio", `href="/catalog/equipment/5.5e/shield"`, "Scudo", "3d6", "Scimitarra"}
 	assertReadingOrder(t, article, ordered)
 	noHover := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "no-hover", Name: "Mostro", Complete: true, Fields: map[string]any{"speed": map[string]any{"walk": "9 m", "hover": false}}}}
 	noHoverMux := http.NewServeMux()

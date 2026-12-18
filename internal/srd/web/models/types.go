@@ -45,11 +45,9 @@ type CatalogSpellDamageLevel struct {
 }
 
 type CatalogMonsterCombat struct {
-	ArmorClass      string
-	ArmorClassHTML  string
-	HitPoints       string
-	Speed           string
-	ChallengeRating string
+	Identity string
+	Stats    []CatalogDetailField
+	Notes    []CatalogDetailField
 }
 
 type CatalogMonsterTurn struct {

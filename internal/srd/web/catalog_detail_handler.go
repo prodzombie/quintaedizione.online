@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"maps"
 	"net/http"
@@ -93,14 +92,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	if detail.ResourceType == "monsters" {
-		data.MonsterCombat = catalogMonsterCombat(detail.Fields, edition)
 		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
 		displayFields = withoutFields(detail.Fields, "actions", "bonusActions", "reactions", "proficiencies")
-		if data.MonsterCombat != nil {
-			for _, key := range []string{"armorClass", "hitPoints", "hitDice", "speed", "challengeRating"} {
-				delete(displayFields, key)
-			}
-		}
+		data.MonsterCombat = catalogMonsterCombat(displayFields, edition)
 	}
 	if detail.ResourceType == "classes" {
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
@@ -563,113 +557,6 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 		}
 	}
 	return actions
-}
-
-func catalogMonsterCombat(fields map[string]any, edition string) *models.CatalogMonsterCombat {
-	var combat models.CatalogMonsterCombat
-	if value, ok := fields["armorClass"]; ok && value != nil {
-		switch armor := value.(type) {
-		case []any:
-			var entries []string
-			var htmlEntries []string
-			page := catalogPage{edition: edition, kind: "monsters"}
-			for _, raw := range armor {
-				entry, ok := raw.(map[string]any)
-				if !ok || entry["value"] == nil {
-					continue
-				}
-				formatted := fmt.Sprint(entry["value"])
-				var details []string
-				var htmlDetails []string
-				if items, ok := entry["armor"].([]any); ok {
-					for _, item := range items {
-						if ref, ok := item.(map[string]any); ok && ref["name"] != nil {
-							name := fmt.Sprint(ref["name"])
-							details = append(details, name)
-							htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, "equipment", ref, name))
-						}
-					}
-				}
-				for _, reference := range []struct{ key, kind string }{{"condition", "conditions"}, {"spell", "spells"}} {
-					if ref, ok := entry[reference.key].(map[string]any); ok && ref["name"] != nil {
-						name := fmt.Sprint(ref["name"])
-						details = append(details, name)
-						htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, reference.kind, ref, name))
-					}
-				}
-				if notes, ok := entry["description"].([]any); ok {
-					for _, note := range notes {
-						noteText := fmt.Sprint(note)
-						details = append(details, noteText)
-						htmlDetails = append(htmlDetails, stdhtml.EscapeString(noteText))
-					}
-				}
-				entryHTML := stdhtml.EscapeString(formatted)
-				if len(details) > 0 {
-					formatted += " (" + strings.Join(details, "; ") + ")"
-					entryHTML += " (" + strings.Join(htmlDetails, "; ") + ")"
-				}
-				entries = append(entries, formatted)
-				htmlEntries = append(htmlEntries, entryHTML)
-			}
-			combat.ArmorClass = strings.Join(entries, "; ")
-			combat.ArmorClassHTML = strings.Join(htmlEntries, "; ")
-		default:
-			combat.ArmorClass = fmt.Sprint(value)
-		}
-	}
-	if hitPoints, ok := fields["hitPoints"].(map[string]any); ok {
-		value := fmt.Sprint(hitPoints["value"])
-		if hitPoints["value"] != nil {
-			combat.HitPoints = value
-			dice := hitPoints["roll"]
-			if dice == nil || dice == "" {
-				dice = hitPoints["dice"]
-			}
-			if dice != nil && dice != "" {
-				combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
-			}
-		}
-	} else if value := fields["hitPoints"]; value != nil {
-		combat.HitPoints = fmt.Sprint(value)
-		if dice := fields["hitDice"]; dice != nil {
-			combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
-		}
-	}
-	if speed, ok := fields["speed"].(map[string]any); ok {
-		var movement []string
-		for _, mode := range []struct{ key, label string }{{"walk", "Camminare"}, {"burrow", "Scavare"}, {"climb", "Scalare"}, {"fly", "Volare"}, {"swim", "Nuotare"}} {
-			if value := speed[mode.key]; value != nil && value != "" {
-				movement = append(movement, mode.label+" "+fmt.Sprint(value))
-			}
-		}
-		if hover, ok := speed["hover"].(bool); ok {
-			if hover {
-				movement = append(movement, "Fluttuare")
-			} else {
-				movement = append(movement, "Non fluttua")
-			}
-		}
-		combat.Speed = strings.Join(movement, "; ")
-	}
-	if rating, ok := fields["challengeRating"].(float64); ok {
-		combat.ChallengeRating = challengeRating(rating)
-	} else if value := fields["challengeRating"]; value != nil {
-		combat.ChallengeRating = fmt.Sprint(value)
-	}
-	if combat.ArmorClass == "" && combat.HitPoints == "" && combat.Speed == "" && combat.ChallengeRating == "" {
-		return nil
-	}
-	return &combat
-}
-
-func monsterCombatReferenceHTML(page catalogPage, kind string, reference map[string]any, name string) string {
-	slug, _ := reference["slug"].(string)
-	href := page.referenceURL(kind, slug)
-	if href == "" {
-		return stdhtml.EscapeString(name)
-	}
-	return `<a href="` + stdhtml.EscapeString(href) + `">` + stdhtml.EscapeString(name) + `</a>`
 }
 
 // Move the displayed casting facts out of the generic groups. Work on

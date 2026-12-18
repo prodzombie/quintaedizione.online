@@ -157,30 +157,43 @@ article[data-catalog-resource] {
   font-size: var(--text-sm); background: var(--color-bg-secondary);
 }
 
-/* Read all timings before following an individual action. */
-.catalog-monster-combat, .catalog-monster-turn {
-  margin-block: 1.25rem;
-  font-variant-numeric: tabular-nums;
+.catalog-subtitle {
+  margin: calc(.5rem - var(--catalog-gap)) 0 1rem;
+  font: italic clamp(1rem, 3vw, 1.125rem)/1.35 var(--catalog-serif);
+  color: var(--catalog-ink);
 }
-.catalog-monster-combat h2, .catalog-monster-turn h2, .catalog-turn-details h3 {
-  margin: 0 0 .5rem;
+.catalog-stats > dl {
+  display: flex;
+  background: var(--catalog-tint);
+  border-radius: var(--radius-md);
+  padding-block: .75rem;
+  margin-bottom: .75rem;
 }
-.catalog-monster-combat dl {
-  display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .7fr);
-  gap: .75rem;
-  padding: .875rem 1rem;
-  background: var(--color-bg-secondary);
-  border-block: 1px solid var(--color-border);
+.catalog-stats > dl > div { flex: 1 1 0; min-width: 0; text-align: center; padding-inline: .25rem; }
+.catalog-stats > dl > div + div { border-left: 1px solid var(--catalog-rule); }
+.catalog-stats dt { font-size: .875rem; }
+.catalog-stats dd {
+  font: 700 clamp(1.5rem, 5vw, 2rem)/1.1 var(--catalog-serif);
+  color: var(--catalog-ink);
 }
-.catalog-monster-combat dt, .catalog-monster-turn dt {
+.catalog-notes > dl, .catalog-notes > dl > div, .catalog-notes ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 0;
+  gap: .25rem .4rem;
+  list-style: none;
   font-size: .875rem;
-  font-weight: 650;
 }
-.catalog-monster-combat dd, .catalog-monster-turn dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
+.catalog-notes > dl { column-gap: 1rem; }
+.catalog-notes dt, .catalog-notes li + li { margin: 0; }
+.catalog-monster-combat .catalog-notes :is(dl, div, ul) { font-size: .8125rem; }
+.catalog-notes li:not(:last-child)::after { content: ','; }
+.catalog-monster-combat { margin-bottom: .75rem; }
+
+/* Read all timings before following an individual action. */
+.catalog-monster-turn dt { font-size: .875rem; font-weight: 650; }
+.catalog-monster-turn dd { margin: 0; }
 .catalog-monster-turn > dl > div {
   padding: .6rem 0;
   border-top: 1px solid var(--color-border);
@@ -210,8 +223,6 @@ article[data-catalog-resource] {
 .catalog-turn-details > ul > li:target { background: var(--color-bg-secondary); }
 .catalog-turn-details .catalog-detail-fields { font-size: 1rem; }
 @media (max-width: 640px) {
-  .catalog-monster-combat dl { grid-template-columns: minmax(0, 1fr); }
-  .catalog-monster-combat dl > div { display: grid; grid-template-columns: 4.5rem minmax(0,1fr); }
   .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
 }
 
