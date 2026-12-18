@@ -319,8 +319,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
     }
 
     desk.addEventListener('pointerdown', event => {
+        if (move && !pointer) finish(false);
         const grip = event.target.closest('.desk-grip');
-        if (move || pointer || !grip || !event.isPrimary || event.button !== 0) return;
+        if (pointer || !grip || !event.isPrimary || event.button !== 0) return;
         event.preventDefault();
         // A partial result can be replaced while its handle is held.
         desk.setPointerCapture(event.pointerId);

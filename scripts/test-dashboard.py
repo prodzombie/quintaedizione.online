@@ -1285,6 +1285,18 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
         expect(self.results.get_by_role("button", name="Colonna 1")).to_have_count(3)
 
+    def test_D17_clicking_back_into_search_cancels_the_keyboard_move(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Sposta Drago rosso").press("Space")
+        expect(self.page.locator(".desk-slot")).to_be_visible()
+        self.query.click()
+        self.query.press("End")
+        self.page.keyboard.type(" verde")
+        self.assertEqual(self.query.input_value(), "drago verde")
+        expect(self.page.locator(".desk-slot")).to_have_count(0)
+        expect(self.query).to_be_focused()
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
