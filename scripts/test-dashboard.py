@@ -1233,6 +1233,26 @@ class Dashboard(unittest.TestCase):
         expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
         expect(results.get_by_role("button", name="Colonna 2")).to_be_visible()
 
+    def test_D14_long_titles_stay_legible_at_the_edge_of_a_phone(self):
+        self.touch_page()
+        self.page.set_default_timeout(4000)
+        name = "Drago rosso adulto delle montagne settentrionali"
+        self.lookup({"name": name, "kind": "Mostro", "href": "/catalog/monsters/5.5e/adult-red-dragon",
+                     "facts": "CA 19 · PF 256 · GS 17"})
+        self.query.fill("dr")
+        self.page.mouse.move(*self.point(self.results.locator(".desk-grip")))
+        self.page.mouse.down()
+        self.page.mouse.move(388, 842, steps=4)
+        floating = self.page.locator(".desk-float")
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        self.assertTrue(floating.locator("strong").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        box = floating.bounding_box()
+        self.assertLessEqual(box["y"] + box["height"], self.drawer().bounding_box()["y"])
+        self.page.mouse.up()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+        self.drawer().locator("summary").click()
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

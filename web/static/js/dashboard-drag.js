@@ -229,9 +229,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
     // independently, using the same ordered destinations as the keyboard.
     function pointAt(x, y) {
         const { floating } = move;
-        const left = Math.max(6, Math.min(x - 18, innerWidth - floating.offsetWidth - 6));
-        const top = Math.max(6, Math.min(y - 20, innerHeight - floating.offsetHeight - 6));
-        floating.style.translate = left + 'px ' + top + 'px';
+        const left = Math.max(10, Math.min(x - 18, innerWidth - floating.offsetWidth - 10));
+        const drawerTop = drawer.getBoundingClientRect().top;
+        const above = y >= drawerTop || pointer.touch || narrow.matches;
+        const top = Math.min(above ? y - floating.offsetHeight - 26 : y - 20, drawerTop - floating.offsetHeight - 20);
+        floating.style.translate = left + 'px ' + Math.max(20, top) + 'px';
         const tilt = Math.max(-3, Math.min(3, (x - pointer.x) * .1));
         if (!reduced.matches) floating.style.rotate = (tilt - 1) + 'deg';
         pointer.x = x;
@@ -316,7 +318,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         event.preventDefault();
         // A partial result can be replaced while its handle is held.
         desk.setPointerCapture(event.pointerId);
-        pointer = { grip, id: event.pointerId, x: event.clientX, y: event.clientY };
+        pointer = { grip, id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
     });
     desk.addEventListener('pointermove', event => {
         if (event.pointerId !== pointer?.id) return;
