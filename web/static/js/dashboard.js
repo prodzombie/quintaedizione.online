@@ -15,7 +15,8 @@
 
     const results = document.querySelector('#landing-search-results');
     const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
-    const { pin, isPinned } = dashboardCards(desk, dismissCardPreview, showPassage);
+    const cards = dashboardCards(desk, dismissCardPreview, showPassage, updateLocations);
+    const { pin, isPinned } = cards;
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -38,6 +39,7 @@
     });
 
     const references = new WeakMap();
+    const isDrop = dashboardDrag(desk, cards, references, dismiss);
     let inspection;
     let leaveTimer;
     let returningFocus = false;
@@ -126,7 +128,7 @@
         references.set(link, hit);
         link.addEventListener('focus', () => inspect(link, hit));
         link.addEventListener('pointerenter', event => {
-            if (event.pointerType === 'mouse') inspect(link, hit);
+            if (event.pointerType === 'mouse' && !isDrop(event)) inspect(link, hit);
         });
         hoverArea.addEventListener('pointerleave', leavePreview);
     }
@@ -163,7 +165,7 @@
 
     async function inspect(trigger, hit) {
         clearTimeout(leaveTimer);
-        if (returningFocus || inspection?.trigger === trigger) return;
+        if (returningFocus || desk.classList.contains('desk-moving') || inspection?.trigger === trigger) return;
         let parent = inspection;
         while (parent && !parent.panel.contains(trigger)) parent = parent.parent;
         dismiss(parent);
@@ -265,6 +267,16 @@
         }
     }
 
+    function updateLocation(button) {
+        const label = cards.locationLabel(button.dataset.ref);
+        if (button.textContent !== label) button.textContent = label;
+        button.hidden = !label;
+    }
+
+    function updateLocations() {
+        results.querySelectorAll('.desk-location').forEach(updateLocation);
+    }
+
     function resultLink(hit) {
         const { item, english, score, passage } = hit;
         const link = document.createElement('a');
@@ -292,6 +304,11 @@
             link.append(hint);
         }
         if (passage) showPassage(link, passage);
+        return resultRow(link, hit);
+    }
+
+    function resultRow(link, hit) {
+        const { item } = hit;
         hit.link = link;
         const row = document.createElement('div');
         row.className = 'desk-hit';
@@ -305,7 +322,16 @@
         preview.textContent = 'Anteprima';
         preview.setAttribute('aria-label', 'Anteprima di ' + item.name);
         preview.addEventListener('click', () => inspect(preview, hit));
-        row.append(link, save, preview);
+        const location = document.createElement('button');
+        location.type = 'button';
+        location.className = 'desk-location';
+        location.dataset.ref = item.href;
+        location.addEventListener('click', () => cards.locate(item.href));
+        updateLocation(location);
+        const grip = dashboardGrip(item.name);
+        hit.edition = edition.value;
+        references.set(grip, hit);
+        row.append(link, save, preview, location, grip);
         return row;
     }
 
@@ -601,7 +627,8 @@
             const at = references.get(link)?.passage?.at || link?.dataset.at ||
                 (inspection?.panel.contains(link) && link?.closest('h2') ? inspection.passage?.at : undefined);
             dismiss();
-            return { trigger, at };
+            const card = link?.closest('.desk-card');
+            return { trigger, at, card: card && cards.record(card.dataset.ref) };
         },
         beforeClose() {
             dismiss();

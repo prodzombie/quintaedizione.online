@@ -1095,6 +1095,555 @@ class Dashboard(unittest.TestCase):
             self.results.get_by_role("button", name="Fissa " + name, exact=True).click()
         return [self.page.get_by_role("article", name=name, exact=True) for name in names]
 
+    def test_D01_find_the_same_card_on_the_table_and_in_the_drawer(self):
+        card, = self.pin_names("Prono")
+        self.query.fill("p")
+        self.results.get_by_role("button", name="Colonna 1").click()
+        expect(card).to_be_focused()
+        card.get_by_role("button", name="Metti da parte").click()
+        self.results.get_by_role("button", name="Nel cassetto").click()
+        restore = self.drawer().get_by_role("button", name="Ripristina Prono")
+        expect(restore).to_be_focused()
+        self.drawer().get_by_role("button", name="Chiudi Prono").click()
+        expect(self.results.get_by_text("Nel cassetto")).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        expect(self.query).to_have_value("p")
+
+    def dragons(self):
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": []}))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Mostro", "facts": "CA 19"}))
+        self.lookup(*({"name": "Drago " + color, "kind": "Mostro", "facts": "CA 19",
+                       "href": "/catalog/monsters/5.5e/dragon-" + color}
+                      for color in ("rosso", "verde", "bianco")))
+        self.query.fill("drago")
+
+    def move_by_key(self, source, name, *keys):
+        source.get_by_role("button", name="Sposta " + name, exact=True).press("Space")
+        for key in (*keys, "Enter"):
+            self.page.keyboard.press(key)
+
+    def test_D02_an_empty_first_column_survives_reload(self):
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        card = self.page.get_by_role("article", name="Drago rosso")
+        expect(card).to_be_focused()
+        before = card.bounding_box()
+        self.assertGreater(before["x"], 800)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.assertAlmostEqual(card.bounding_box()["x"], before["x"], delta=1)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.move_by_key(self.results, "Drago rosso", "ArrowLeft")
+        expect(card).to_have_count(1)
+        self.assertLess(card.bounding_box()["x"], 400)
+        expect(self.results.get_by_role("button", name="Colonna 1")).to_be_visible()
+
+    def test_D03_reorder_a_card_without_losing_the_reading_position(self):
+        requests = []
+
+        def entry(route):
+            requests.append(route.request.url)
+            route.fulfill(content_type="text/html", body=self.entry_html())
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        self.move_by_key(self.results, "Drago bianco", "ArrowRight")
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        white = self.page.get_by_role("article", name="Drago bianco")
+        right = white.bounding_box()
+        green.locator("h2 a").click()
+        reading = self.page.locator(".desk-reader-body")
+        expect(reading.locator("[data-passage]")).to_be_in_viewport()
+        reading.evaluate("el => el.scrollTop = 320")
+        self.page.keyboard.press("Escape")
+        expect(green.locator("h2 a")).to_be_focused()
+        self.assertAlmostEqual(red.bounding_box()["x"], green.bounding_box()["x"], delta=1)
+        self.assertEqual(right, white.bounding_box())
+        self.move_by_key(green, "Drago verde", "ArrowUp")
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago verde", "Drago rosso", "Drago bianco"])
+        self.assertEqual(right, white.bounding_box())
+        self.move_by_key(green, "Drago verde", "ArrowRight")
+        self.assertEqual(len(requests), 1)
+        self.assertAlmostEqual(right["x"], green.bounding_box()["x"], delta=1)
+        expect(green).to_be_in_viewport(ratio=0.99)
+        green.locator("h2 a").click()
+        expect(reading.locator("[data-passage]")).to_be_visible()
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 320)
+
+    def test_D04_pin_uses_the_first_roomy_column_until_the_table_is_cleared(self):
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        self.results.get_by_role("button", name="Fissa Drago verde").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        self.assertLess(green.bounding_box()["x"], red.bounding_box()["x"])
+        green.locator(".desk-card-facts").evaluate("el => el.textContent = 'Descrizione '.repeat(500)")
+        self.results.get_by_role("button", name="Fissa Drago bianco").click()
+        white = self.page.get_by_role("article", name="Drago bianco")
+        self.assertEqual(red.bounding_box()["x"], white.bounding_box()["x"])
+        for card in (green, white, red):
+            card.get_by_role("button", name="Chiudi", exact=True).click()
+        expect(self.page.locator(".desk-empty")).to_be_visible()
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage['desk.workspace']).row"), [])
+
+    def test_D05_arrange_the_drawer_by_keyboard_and_restore_to_a_column(self):
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowDown")
+        summary = self.drawer().locator("summary")
+        expect(summary).to_contain_text("Cassetto (1)")
+        expect(summary).to_be_focused()
+        self.results.get_by_role("button", name="Fissa Drago verde").click()
+        card = self.page.get_by_role("article", name="Drago verde")
+        self.move_by_key(card, "Drago verde", "ArrowDown")
+        expect(card).to_have_count(0)
+        summary.click()
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowUp")
+        expect(self.drawer().locator("li span")).to_have_text(["Drago verde · 2024", "Drago rosso · 2024"])
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        summary.click()
+        expect(self.drawer().locator("li span")).to_have_text(["Drago verde · 2024", "Drago rosso · 2024"])
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowLeft")
+        expect(card).to_be_focused()
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        expect(summary).to_contain_text("Cassetto (1)")
+
+    def test_D06_remove_only_on_confirmation_without_changing_the_search(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Fissa Drago rosso").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        grip = red.get_by_role("button", name="Sposta Drago rosso")
+        before = self.page.evaluate("localStorage['desk.workspace']")
+        grip.press("Space")
+        self.page.keyboard.press("ArrowLeft")
+        status = self.page.locator("#desk-move-status")
+        expect(status).to_contain_text("Rimuovi dal tavolo")
+        self.page.keyboard.press("Escape")
+        expect(grip).to_be_focused()
+        self.assertEqual(self.page.evaluate("localStorage['desk.workspace']"), before)
+        self.move_by_key(red, "Drago rosso", "ArrowLeft")
+        expect(red).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(3)
+        self.move_by_key(self.results, "Drago verde", "ArrowDown")
+        self.query.fill("rosso")
+        before = self.base + "/?edition=5.5e&q=rosso"
+        expect(self.page).to_have_url(before)
+        self.drawer().locator("summary").click()
+        self.move_by_key(self.drawer(), "Drago verde", "ArrowLeft", "ArrowLeft", "ArrowLeft")
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
+        expect(self.query).to_be_focused()
+        expect(self.query).to_have_value("rosso")
+        expect(self.results.get_by_role("link")).to_have_count(1)
+        expect(self.page).to_have_url(before)
+
+    def point(self, locator, x=0.5, y=0.5):
+        box = locator.bounding_box()
+        return box["x"] + box["width"] * x, box["y"] + box["height"] * y
+
+    def drag(self, source, name, target, x=0.5, y=0.5):
+        grip = source.get_by_role("button", name="Sposta " + name, exact=True)
+        grip.scroll_into_view_if_needed()
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.point(target, x, y), steps=8)
+        self.page.mouse.up()
+
+    def test_D07_drag_a_dragon_through_the_workspace(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
+        self.dragons()
+        table = self.page.locator(".desk-table")
+        summary = self.drawer().locator("summary")
+        red = self.page.get_by_role("article", name="Drago rosso")
+        self.drag(self.results, "Drago rosso", table, x=0.75)
+        expect(red).to_be_visible()
+        self.assertGreater(red.bounding_box()["x"], 800)
+        expect(self.results.get_by_role("button", name="Colonna 2")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.assertGreater(red.bounding_box()["x"], 800)
+        red.locator("h2 a").click()
+        expect(self.page.locator(".desk-reader-body [data-passage]")).to_be_in_viewport()
+        self.page.keyboard.press("Escape")
+        expect(red.locator("h2 a")).to_be_focused()
+        self.drag(red, "Drago rosso", summary)
+        expect(summary).to_contain_text("Cassetto (1)")
+        expect(self.drawer().locator("ul")).to_be_hidden()
+        expect(self.results.get_by_role("button", name="Nel cassetto")).to_be_visible()
+        self.drag(self.results, "Drago rosso", table, x=0.25)
+        expect(summary).to_contain_text("Cassetto (0)")
+        expect(red).to_have_count(1)
+        self.assertLess(red.bounding_box()["x"], 400)
+        self.drag(red, "Drago rosso", self.results)
+        expect(red).to_have_count(0)
+        expect(self.results.get_by_role("link")).to_have_count(3)
+        expect(self.query).to_have_value("drago")
+        expect(self.results.locator(".desk-location:visible")).to_have_count(0)
+
+    def test_D08_preview_the_drop_only_after_moving_six_pixels_and_cancel_without_writing(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        x, y = self.point(grip)
+        mouse = self.page.mouse
+        mouse.move(x, y)
+        mouse.down()
+        mouse.move(x + 5, y)
+        floating = self.page.locator(".desk-float")
+        expect(floating).to_have_count(0)
+        mouse.move(x + 6, y)
+        expect(floating).to_contain_text("Drago rosso")
+        expect(floating).to_contain_text("Mostro")
+        expect(floating).to_have_attribute("aria-hidden", "true")
+        mouse.move(*self.point(self.page.locator(".desk-table"), x=0.75))
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_be_in_viewport()
+        self.assertGreater(slot.bounding_box()["x"], 800)
+        expect(self.page.get_by_role("article")).to_have_count(0)
+        self.page.keyboard.press("Escape")
+        mouse.up()
+        expect(floating).to_have_count(0)
+        expect(slot).to_have_count(0)
+        expect(grip).to_be_focused()
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+
+    def test_D09_transform_the_held_reference_unless_motion_is_reduced(self):
+        self.dragons()
+        self.page.evaluate("""() => {
+            window.flights = [];
+            const animate = Element.prototype.animate;
+            Element.prototype.animate = function(...args) {
+                const animation = animate.apply(this, args);
+                if (this.matches('.desk-float')) {
+                    const frames = animation.effect.getKeyframes();
+                    flights.push({duration: animation.effect.getTiming().duration,
+                                  start: parseFloat(frames[0].width), end: parseFloat(frames.at(-1).width)});
+                }
+                return animation;
+            };
+        }""")
+        table = self.page.locator(".desk-table")
+        self.drag(self.results, "Drago rosso", table, x=0.25)
+        flights = self.page.evaluate("flights")
+        self.assertTrue(any(120 <= f["duration"] <= 160 for f in flights), flights)
+        self.assertTrue(any(220 <= f["duration"] <= 300 and f["end"] > f["start"] for f in flights), flights)
+        expect(self.page.locator(".desk-float")).to_have_count(0)
+        red = self.page.get_by_role("article", name="Drago rosso")
+        self.drag(red, "Drago rosso", self.drawer().locator("summary"))
+        expect(self.page.locator(".desk-float")).to_have_count(0)
+        landing = self.page.evaluate("flights.at(-1)")
+        self.assertLess(landing["end"], landing["start"])
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.evaluate("flights.length = 0")
+        self.drag(self.results, "Drago rosso", table, x=0.75)
+        expect(red).to_be_in_viewport()
+        self.assertEqual(self.page.evaluate("flights"), [])
+
+    def test_D10_make_space_without_changing_the_order_until_release(self):
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        green = self.page.get_by_role("article", name="Drago verde")
+        before = green.bounding_box()
+        mouse = self.page.mouse
+        mouse.move(*self.point(self.results.get_by_role("button", name="Sposta Drago bianco")))
+        mouse.down()
+        mouse.move(*self.point(green, y=0.15), steps=6)
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_contain_text("Posizione 2")
+        self.page.wait_for_function("""top =>
+            document.querySelectorAll('.desk-card')[1].getBoundingClientRect().top >= top""",
+            arg=before["y"] + slot.bounding_box()["height"])
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago verde"])
+        mouse.up()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
+        expect(slot).to_have_count(0)
+
+    def test_D11_reach_a_column_off_screen_and_scroll_an_open_drawer(self):
+        names = ("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce", "Dardo", "Riposo", "Corda")
+        cards = self.pin_names(*names)
+        self.query.fill("pr")
+        self.query.press("Shift+Enter")
+        deck = self.page.locator(".desk-cards")
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
+        mouse = self.page.mouse
+        mouse.move(*self.point(cards[0].locator(".desk-grip")))
+        mouse.down()
+        mouse.move(*self.point(deck, x=0.99), steps=4)
+        self.page.wait_for_function("() => document.querySelector('.desk-cards').scrollLeft > 400")
+        mouse.up()
+        expect(self.results.get_by_role("button", name="Colonna 3")).to_be_visible()
+        for card in cards:
+            card.get_by_role("button", name="Metti da parte").click()
+        self.drawer().locator("summary").click()
+        entries = self.drawer().locator("ul")
+        mouse.move(*self.point(entries.locator(".desk-grip").first))
+        mouse.down()
+        mouse.move(*self.point(entries, y=0.96), steps=4)
+        self.page.wait_for_function("() => document.querySelector('.desk-drawer ul').scrollTop > 80")
+        mouse.up()
+        self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
+
+    def test_D12_move_a_mobile_card_after_its_neighbor_in_another_desktop_column(self):
+        self.touch_page()
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        for color in ("verde", "bianco"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        deck = self.page.locator(".desk-cards")
+        white = self.page.get_by_role("article", name="Drago bianco")
+        expect(white).to_be_in_viewport(ratio=0.99)
+        grip = white.locator(".desk-grip")
+        expect(grip).to_have_css("touch-action", "none")
+        start = self.point(grip)
+        edge = self.point(deck, x=0.98, y=0.2)
+        end = self.point(deck, x=0.8, y=0.15)
+        if self.browser.browser_type.name == "chromium":
+            # Playwright's touchscreen API has tap only. Exercise a real touch drag via CDP.
+            cdp = self.page.context.new_cdp_session(self.page)
+            self.addCleanup(cdp.detach)
+
+            def touch(kind, point=None):
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints":
+                         [{"x": point[0], "y": point[1]}] if point else []})
+
+            touch("touchStart", start)
+            touch("touchMove", edge)
+        else:
+            self.page.mouse.move(*start)
+            self.page.mouse.down()
+            self.page.mouse.move(*edge)
+
+        self.page.wait_for_function("() => document.querySelector('.desk-cards').scrollLeft > 740", timeout=5000)
+        if self.browser.browser_type.name == "chromium":
+            touch("touchMove", end)
+            touch("touchEnd")
+        else:
+            self.page.mouse.move(*end)
+            self.page.mouse.up()
+        expect(deck.locator("h2")).to_have_text(["Drago verde", "Drago rosso", "Drago bianco"])
+        expect(white).to_be_in_viewport(ratio=0.99)
+        expect(self.page.locator(".desk-switch")).to_contain_text("3 / 3")
+        # A neighbor sliding across pages would obscure the newly focused card.
+        self.assertTrue(deck.locator(".desk-card").evaluate_all("""cards =>
+            cards.every(card => getComputedStyle(card).transform === 'none')"""))
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        self.assertAlmostEqual(white.bounding_box()["x"], red.bounding_box()["x"], delta=1)
+        self.assertLess(green.bounding_box()["x"], red.bounding_box()["x"])
+
+    def test_D13_a_partial_result_can_finish_its_drag_after_the_index_arrives(self):
+        names = []
+        self.page.route("**/dashboard/names?*", lambda r: names.append(r))
+        self.page.route("**/catalog-search?*", lambda r: r.fulfill(json=[{
+            "name": "Berserker", "kind": "Sottoclasse", "excerpt_match": "Berserker",
+            "href": "/catalog/subclasses/5e/berserker?class_slug=barbarian"
+        }]))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Sottoclasse"}))
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": []}))
+        self.home("?edition=5e")
+        self.query.fill("berserker")
+        results = self.page.locator("#landing-search-results")
+        expect(results.locator("mark")).to_have_text("Berserker")
+        mouse = self.page.mouse
+        mouse.move(*self.point(results.get_by_role("button", name="Sposta Berserker")))
+        mouse.down()
+        mouse.move(600, 150)
+        path = "/catalog/subclasses/5e/berserker?class_slug=barbarian"
+        names[0].fulfill(json={"items": [{"name": "Berserker", "kind": "Sottoclasse", "href": path}]})
+        self.ready()
+        mouse.move(1100, 150)
+        mouse.up()
+        card = self.page.get_by_role("article", name="Berserker")
+        expect(card).to_contain_text("Sottoclasse · 2014")
+        expect(card.get_by_role("link", name="Berserker")).to_have_attribute("href", path)
+        expect(results.get_by_role("button", name="Colonna 2")).to_be_visible()
+
+    def test_D14_long_titles_stay_legible_at_the_edge_of_a_phone(self):
+        self.touch_page()
+        self.page.set_default_timeout(4000)
+        name = "Drago rosso adulto delle montagne settentrionali"
+        self.lookup({"name": name, "kind": "Mostro", "href": "/catalog/monsters/5.5e/adult-red-dragon",
+                     "facts": "CA 19 · PF 256 · GS 17"})
+        self.query.fill("dr")
+        self.page.mouse.move(*self.point(self.results.locator(".desk-grip")))
+        self.page.mouse.down()
+        self.page.mouse.move(388, 842, steps=4)
+        floating = self.page.locator(".desk-float")
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        self.assertTrue(floating.locator("strong").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        box = floating.bounding_box()
+        self.assertLessEqual(box["y"] + box["height"], self.drawer().bounding_box()["y"])
+        self.page.mouse.up()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+        self.drawer().locator("summary").click()
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_D15_the_first_card_lands_where_the_placeholder_was(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.point(self.page.locator(".desk-table"), x=0.75))
+        slot = self.page.locator(".desk-slot").bounding_box()
+        self.page.mouse.up()
+        card = self.page.get_by_role("article", name="Drago rosso").bounding_box()
+        for measure in ("x", "y", "width"):
+            self.assertAlmostEqual(slot[measure], card[measure], delta=1)
+
+    def test_D16_keep_the_selected_slot_across_a_late_preview(self):
+        requests, errors = [], []
+        self.page.on("pageerror", lambda error: errors.append(str(error)))
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        self.page.route("**/dashboard/preview?*dragon-rosso*", lambda r: requests.append(r))
+        with self.page.expect_request("**/dashboard/preview?*dragon-rosso*"):
+            self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.results.get_by_role("button", name="Sposta Drago bianco").press("Space")
+        self.page.keyboard.press("ArrowUp")
+        expect(self.page.locator(".desk-slot")).to_contain_text("Colonna 1 · Posizione 2")
+        requests[0].fulfill(json={"kind": "Mostro", "facts": "Descrizione " * 500})
+        expect(red.locator(".desk-card-facts")).to_contain_text("Descrizione")
+        self.page.keyboard.press("Enter")
+        self.assertEqual(errors, [])
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
+        expect(self.results.get_by_role("button", name="Colonna 1")).to_have_count(3)
+
+    def test_D17_clicking_back_into_search_cancels_the_keyboard_move(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Sposta Drago rosso").press("Space")
+        expect(self.page.locator(".desk-slot")).to_be_visible()
+        self.query.click()
+        self.query.press("End")
+        self.page.keyboard.type(" verde")
+        self.assertEqual(self.query.input_value(), "drago verde")
+        expect(self.page.locator(".desk-slot")).to_have_count(0)
+        expect(self.query).to_be_focused()
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+
+    def test_D18_follow_keyboard_destinations_beyond_the_visible_columns(self):
+        cards = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce", "Dardo", "Riposo", "Corda")
+        deck = self.page.locator(".desk-cards")
+        grip = cards[0].locator(".desk-grip")
+        grip.focus()
+        expect(grip).to_be_in_viewport()
+        initial = deck.evaluate("el => el.scrollLeft")
+        grip.press("Space")
+        self.page.keyboard.press("ArrowRight")
+        self.page.keyboard.press("ArrowRight")
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_contain_text("Colonna 3")
+        self.assertLessEqual(slot.bounding_box()["x"] + slot.bounding_box()["width"],
+                             deck.bounding_box()["x"] + deck.bounding_box()["width"])
+        self.assertGreater(deck.evaluate("el => el.scrollLeft"), initial)
+        self.page.keyboard.press("Escape")
+        expect(grip).to_be_focused()
+        expect(grip).to_be_in_viewport()
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), initial)
+
+    def test_D19_escape_cancels_even_before_the_drag_threshold(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.keyboard.press("Escape")
+        self.page.mouse.move(*self.point(self.page.locator(".desk-table")))
+        self.page.mouse.up()
+        self.assertEqual(self.page.locator(".desk-card").count(), 0)
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+        expect(self.query).to_have_value("drago")
+
+    def test_D20_the_held_title_changes_shape_before_release(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        x, y = self.point(grip)
+        mouse = self.page.mouse
+        mouse.move(x, y)
+        mouse.down()
+        mouse.move(x + 12, y)
+        floating = self.page.locator(".desk-float")
+        initial = floating.evaluate("el => el.offsetWidth")
+        deck = self.page.locator(".desk-table")
+        mouse.move(*self.point(deck, x=0.99))
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        self.page.wait_for_function("width => document.querySelector('.desk-float').offsetWidth > width",
+                                    arg=initial)
+        expect(floating.locator("strong")).to_have_text("Drago rosso")
+        mouse.move(*self.point(self.drawer().locator("summary"), x=0.99))
+        self.page.wait_for_function("width => document.querySelector('.desk-float').offsetWidth < width",
+                                    arg=initial)
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        expect(floating.locator("strong")).to_be_visible()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
+        mouse.up()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+        expect(floating).to_have_count(0)
+
+    def test_D21_follow_keyboard_positions_inside_tall_lists_and_cancel(self):
+        names = ("Prono", "Attacco", "Vantaggio", "Scudo", "Fuga", "Luce")
+        self.lookup(*({"name": name, "kind": "Glossario", "href": "/catalog/rules/5.5e/" + name.lower()}
+                      for name in names))
+        for name in names:
+            self.query.fill(name[:2].lower())
+            self.move_by_key(self.results, name)
+
+        def move_to_bottom(parent):
+            grip = parent.locator(".desk-grip").first
+            grip.focus()
+            expect(grip).to_be_in_viewport()
+            top = parent.evaluate("el => el.scrollTop")
+            grip.press("Space")
+            for _ in names[1:]:
+                self.page.keyboard.press("ArrowDown")
+            expect(self.page.locator(".desk-slot")).to_contain_text("Posizione 6")
+            self.assertGreater(parent.evaluate("el => el.scrollTop"), top)
+            self.page.keyboard.press("Escape")
+            self.assertEqual(parent.evaluate("el => el.scrollTop"), top)
+            expect(grip).to_be_in_viewport()
+
+        move_to_bottom(self.page.locator(".desk-column").first)
+        for _ in names:
+            self.page.get_by_role("button", name="Metti da parte").first.click()
+        self.drawer().locator("summary").click()
+        move_to_bottom(self.drawer().locator("ul"))
+
+    def test_D22_returning_to_the_same_position_keeps_automatic_wrapping(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Fissa Drago rosso").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        before = self.page.evaluate("localStorage['desk.workspace']")
+        self.drag(red, "Drago rosso", red)
+        self.assertEqual(self.page.evaluate("localStorage['desk.workspace']"), before)
+        expect(self.page.locator(".desk-column")).to_have_count(0)
+        expect(red).to_be_in_viewport()
+        expect(self.page.locator(".desk-slot")).to_have_count(0)
+
+    def test_D23_drop_over_another_result_without_opening_its_preview(self):
+        self.dragons()
+        green = self.results.get_by_role("link", name="Drago verde")
+        white = self.results.get_by_role("link", name="Drago bianco")
+        for motion in ("no-preference", "reduce"):
+            with self.subTest(motion=motion):
+                self.page.emulate_media(reduced_motion=motion)
+                self.results.get_by_role("button", name="Fissa Drago rosso").click()
+                red = self.page.get_by_role("article", name="Drago rosso")
+                self.drag(red, "Drago rosso", green)
+                expect(red).to_have_count(0)
+                expect(self.page.locator(".desk-float")).to_have_count(0)
+                expect(self.query).to_be_focused()
+                self.assertEqual(self.page.locator(".desk-preview").count(), 0)
+                white.hover()
+                expect(self.page.get_by_role("region", name="Anteprima di Drago bianco")).to_be_visible()
+                self.query.focus()
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
@@ -1179,13 +1728,13 @@ class Dashboard(unittest.TestCase):
         expect(first).to_be_in_viewport(ratio=0.99)
         self.assertEqual(row.evaluate("el => el.scrollLeft"), 0)
 
-    def test_C14_cards_keep_reading_actions_without_move_buttons(self):
+    def test_C14_cards_keep_reading_actions_beside_one_handle(self):
         first, second = self.pin_names("Prono", "Attacco")
         for card in (first, second):
             buttons = card.get_by_role("button")
             self.assertEqual(buttons.evaluate_all(
                 "els => els.map(el => el.getAttribute('aria-label') || el.textContent.trim())"
-            ), ["Chiudi", "Metti da parte"])
+            ), ["Sposta " + card.get_attribute("aria-label"), "Chiudi", "Metti da parte"])
             expect(card.locator("h2 a")).to_be_visible()
         self.query.press("ArrowDown")
         expect(self.results.get_by_role("link").first).to_be_focused()
@@ -1467,7 +2016,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(set(saved), {"desk.edition", "desk.workspace"})
         self.assertEqual(saved["desk.edition"], "5.5e")
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.getItem('desk.workspace'))"), {
-            "version": 1, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
+            "version": 2, "row": [{"href": "/catalog/monsters/5.5e/goblin-warrior", "edition": "5.5e",
                                     "title": "Goblin guerriero", "at": "bonus/1"}], "drawer": []})
 
     def test_W11_storage_blocked_does_not_prevent_pinning(self):
@@ -1851,6 +2400,53 @@ class Dashboard(unittest.TestCase):
                     .filter(part => part.scrollWidth > part.clientWidth + 1)
                     .map(part => part.className)""")
                 self.assertEqual(clipped, [], path)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_JourneyDrag_keep_the_dragons_edition_and_reading_position(self):
+        self.page.set_default_timeout(10000)
+        self.home("?edition=5.5e")
+        self.ready()
+        self.query.fill("drago")
+        results = self.page.locator("#landing-search-results")
+        name = "Drago rosso adulto"
+        grip = results.get_by_role("button", name="Sposta " + name, exact=True)
+        more = results.get_by_role("button", name="Altri risultati")
+        while not grip.count() and more.count():
+            more.click()
+        grip.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+        table = self.page.locator(".desk-table")
+        self.drag(results, name, table, x=0.75)
+        card = self.page.get_by_role("article", name=name)
+        expect(card).to_contain_text("Mostro · 2024")
+        self.page.reload(wait_until="domcontentloaded")
+        self.ready()
+        self.assertGreater(card.bounding_box()["x"], 800)
+        card.locator("h2 a").click()
+        reading = self.page.locator(".desk-reader-body")
+        expect(reading.get_by_role("heading", name=name, exact=True)).to_be_visible()
+        reading.evaluate("el => el.scrollTop = 300")
+        self.page.keyboard.press("Escape")
+        expect(card.locator("h2 a")).to_be_focused()
+        self.page.locator("#landing-search-edition").select_option("5e")
+        self.ready()
+        summary = self.drawer().locator("summary")
+        self.drag(card, name, summary)
+        expect(summary).to_contain_text("Cassetto (1)")
+        summary.click()
+        self.drag(self.drawer(), name, table, x=0.25)
+        expect(card).to_contain_text("Mostro · 2024")
+        expect(summary).to_contain_text("Cassetto (0)")
+        summary.click()
+        card.locator("h2 a").click()
+        expect(reading.get_by_role("heading", name=name, exact=True)).to_be_visible()
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 300)
+        self.page.keyboard.press("Escape")
+        expect(card.locator("h2 a")).to_be_focused()
+        expect(self.page.locator(".desk-float")).to_have_count(0)
+        self.drag(card, name, self.query)
+        expect(card).to_have_count(0)
+        expect(self.query).to_have_value("drago")
+        expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_JourneyA_spell_ruling_during_a_passage_outage(self):

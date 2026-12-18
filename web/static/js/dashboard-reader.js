@@ -45,6 +45,8 @@ function dashboardReader(dialog, handlers) {
 
     function rememberPosition() {
         if (displayedDepth != null) offsets[displayedDepth] = body.scrollTop;
+        // A related article has its own offset, independent of the pinned entry.
+        if (displayedDepth === 1 && source?.card) source.card.offset = body.scrollTop;
         displayedDepth = undefined;
     }
 
@@ -135,7 +137,7 @@ function dashboardReader(dialog, handlers) {
         dialog.close();
         body.replaceChildren();
         document.title = homeTitle;
-        afterClose(source);
+        afterClose(source?.trigger);
         source = null;
         closing = false;
     }
@@ -192,9 +194,9 @@ function dashboardReader(dialog, handlers) {
         const previous = history.state?.reader;
         if (previous) history.replaceState({ reader: { ...previous, top: body.scrollTop } }, '');
         const hit = beforeOpen(link);
-        if (!previous) source = hit.trigger;
+        if (!previous) source = hit;
         const state = {
-            ref: catalogReference(link), at: hit.at,
+            ref: catalogReference(link), at: hit.at, top: hit.card?.offset,
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };

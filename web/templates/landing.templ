@@ -4,6 +4,7 @@ import pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 
 templ dashboardAssets() {
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard-cards.js") } defer></script>
+	<script src={ pkgweb.ScriptAssetPath("js/dashboard-drag.js") } defer></script>
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard-reader.js") } defer></script>
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard.js") } defer></script>
 }
@@ -53,6 +54,8 @@ templ dashboardPage(title, description string, entry templ.Component, search Nat
 			</div>
 		</dialog>
 		<div class="desk">
+			<div id="desk-move-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+			<p id="desk-move-help" class="sr-only">Premi Spazio per spostare, usa le frecce, poi Invio per confermare o Esc per annullare.</p>
 			<aside class="desk-sidebar" aria-label="Consultazione">
 				@dashboardSearch(search)
 				<div class="desk-rail">
