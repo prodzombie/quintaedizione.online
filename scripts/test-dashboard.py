@@ -1705,6 +1705,29 @@ class Dashboard(unittest.TestCase):
             body = card.locator(".desk-card-compact")
             self.assertEqual(body.evaluate("el => { el.scrollTop = 100; return el.scrollTop }"), 0)
 
+    def test_long_casting_time_leaves_room_for_the_pinned_match(self):
+        href = "/catalog/spells/5.5e/counterspell"
+        facts = ("3° livello · 18 metri · reazione, che l'incantatore può effettuare quando vede una creatura "
+                 "entro 18 metri da lui lanciare un incantesimo con componenti verbali, somatiche o materiali")
+        phrase = "dissolve senza alcun effetto"
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [{
+            "href": href, "at": "p1", "heading": "Descrizione", "match": phrase,
+            "before": "su Costituzione. Se lo fallisce, l'incantesimo si ",
+            "after": " e l'azione, azione bonus o reazione utilizzata per lanciarlo viene sprecata.",
+        }]}))
+        self.lookup({"name": "Controincantesimo", "kind": "Incantesimo", "href": href, "facts": facts})
+        self.query.fill(phrase)
+        expect(self.results.locator("mark")).to_have_text(phrase)
+        self.query.press("Shift+Enter")
+        card = self.page.locator(".desk-card")
+        for width, height in ((360, 640), (320, 568), (844, 390)):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": height})
+                expect(card.locator(".desk-card-facts")).to_be_in_viewport()
+                expect(card.locator("mark")).to_be_in_viewport(ratio=0.99)
+                expect(card.locator(".desk-excerpt")).to_be_in_viewport(ratio=0.99)
+                expect(card.locator(".desk-stash")).to_be_in_viewport(ratio=0.99)
+
     def test_C15_card_link_returns_without_moving_the_card(self):
         ref = "/catalog/rules/5.5e/attacco"
         html = self.entry_html(f'<a href="{ref}">Attacco</a>')

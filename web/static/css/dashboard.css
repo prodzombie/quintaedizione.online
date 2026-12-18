@@ -450,6 +450,21 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-drawer summary { padding-inline: 12px; }
 }
 
+/* Leave room for the match when a long casting time fills a short column. */
+@container (height < 440px) {
+  .desk-card-compact:has(.desk-excerpt) { padding-block: 8px; line-height: 1.35; }
+  .desk-card-compact:has(.desk-excerpt) .desk-card-facts {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: clip;
+  }
+  .desk-card .desk-excerpt { margin-top: 6px; font-size: .9rem; }
+}
+@container (height < 300px) {
+  .desk-card-compact:has(.desk-excerpt) .desk-card-facts { -webkit-line-clamp: 1; }
+}
+
 /* The document scrolls inside the reader. Its controls stay in reach. */
 #desk-reader {
   position: fixed;
