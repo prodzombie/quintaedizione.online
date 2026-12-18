@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,11 +13,12 @@ import (
 type recordingCatalogSearcher struct {
 	name    string
 	queries []string
+	hits    []catalog.SearchResult
 }
 
 func (s *recordingCatalogSearcher) Search(_ context.Context, query string) ([]catalog.SearchResult, error) {
 	s.queries = append(s.queries, query)
-	return []catalog.SearchResult{}, nil
+	return s.hits, nil
 }
 
 func TestCatalogSearchHandlerRoutesByEdition(t *testing.T) {
@@ -48,7 +50,7 @@ func TestCatalogSearchHandlerRoutesByEdition(t *testing.T) {
 
 func TestCatalogSearchHandlerSkipsShortQueries(t *testing.T) {
 	searcher := &recordingCatalogSearcher{}
-	handler := CatalogSearchHandler(searcher)
+	handler := CatalogSearchByEditionHandler(map[string]CatalogSearcher{"5.5e": searcher}, "5.5e")
 
 	for _, query := range []string{"fu", "è", "èa"} {
 		request := httptest.NewRequest(http.MethodGet, "/catalog-search?q="+query, nil)
@@ -67,5 +69,22 @@ func TestCatalogSearchHandlerSkipsShortQueries(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if len(searcher.queries) != 1 || searcher.queries[0] != "èac" {
 		t.Fatalf("eligible query calls = %v, want [èac]", searcher.queries)
+	}
+}
+
+func TestPartialSearchResultsIncludeTheCatalogRouteAndLabel(t *testing.T) {
+	searcher := &recordingCatalogSearcher{hits: []catalog.SearchResult{
+		{ResourceType: "subclasses", Slug: "life", ClassSlug: "cleric", Name: "Dominio della vita"},
+		{ResourceType: "rules", Slug: "glossary-concentration", Name: "Concentrazione"},
+	}}
+	handler := CatalogSearchByEditionHandler(map[string]CatalogSearcher{"5.5e": searcher}, "5.5e")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog-search?q=vit", nil))
+	var items []DashboardNameItem
+	if err := json.Unmarshal(response.Body.Bytes(), &items); err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].Href != "/catalog/subclasses/5.5e/life?class_slug=cleric" || items[0].Kind != "Sottoclasse" || items[1].Kind != "Glossario" {
+		t.Errorf("wrong dashboard entries in partial search: %+v", items)
 	}
 }

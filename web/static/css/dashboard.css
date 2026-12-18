@@ -59,7 +59,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-rail { display: flex; flex-direction: column; flex: 1; overflow: auto; overscroll-behavior: contain; }
 .desk :is(h1,h2) { font-size: 1rem; padding: 16px 20px; margin: 0; letter-spacing: -.02em; }
 #landing-search-results:not(:empty) ~ :is(.desk-settings, .desk-credits) { display: none; }
-#landing-search-results .search-dropdown-item { display: block; padding: 12px 16px; }
 .desk-table {
   display: flex;
   flex-direction: column;
@@ -318,7 +317,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
     scroll-padding-inline: var(--card-gap);
   }
 }
-/* Leave roughly 420px per column after the index, gaps and outer padding. */
+/* Leave roughly 420px per column after the sidebar, gaps and outer padding. */
 @media (min-width: 1151px) { .desk-cards { --columns: 2; } }
 @media (min-width: 1660px) { .desk-cards { --columns: 3; } }
 @media (min-width: 2100px) { .desk-cards { --columns: 4; } }

@@ -154,14 +154,19 @@ class Dashboard(unittest.TestCase):
         held, lookups = [], []
         self.page.route("**/dashboard/names?*", lambda route: held.append(route))
 
-        def legacy(route):
+        def partial(route):
             lookups.append(route.request.url)
-            route.fulfill(json=[{"resource_type": "spells", "slug": "fireball", "name": "Palla di fuoco"}])
+            route.fulfill(json=[{"name": "Palla di fuoco", "kind": "Incantesimo",
+                                 "href": "/catalog/spells/5e/fireball", "excerpt_match": "Palla"}])
 
-        self.page.route("**/catalog-search?*", legacy)
+        self.page.route("**/catalog-search?*", partial)
         self.home("?edition=5e")
         self.query.fill("pal")
-        expect(self.page.locator("#landing-search-results a")).to_be_visible()
+        result = self.page.locator("#landing-search-results .desk-result")
+        expect(result).to_have_attribute("href", "/catalog/spells/5e/fireball")
+        expect(result).to_contain_text("Incantesimo · 2014")
+        expect(result.locator("mark")).to_have_text("Palla")
+        expect(self.page.get_by_role("button", name="Fissa Palla di fuoco")).to_be_visible()
         expect(self.page.get_by_text("Risultati parziali")).to_be_visible()
         self.assertEqual(lookups, [self.base + "/catalog-search?q=pal&edition=5e"])
         held[0].fulfill(json={"revision": "current", "items": []})

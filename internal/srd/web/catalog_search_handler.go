@@ -13,6 +13,12 @@ type CatalogSearcher interface {
 	Search(rctx context.Context, query string) ([]catalog.SearchResult, error)
 }
 
+type partialResult struct {
+	catalog.SearchResult
+	Href string `json:"href"`
+	Kind string `json:"kind"`
+}
+
 func CatalogSearchByEditionHandler(searchers map[string]CatalogSearcher, defaultEdition string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		edition := r.URL.Query().Get("edition")
@@ -24,12 +30,6 @@ func CatalogSearchByEditionHandler(searchers map[string]CatalogSearcher, default
 			http.Error(w, "catalog edition unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		CatalogSearchHandler(searcher).ServeHTTP(w, r)
-	})
-}
-
-func CatalogSearchHandler(searcher CatalogSearcher) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		query := r.URL.Query().Get("q")
 		if utf8.RuneCountInString(query) < 3 {
@@ -41,6 +41,13 @@ func CatalogSearchHandler(searcher CatalogSearcher) http.Handler {
 			http.Error(w, "catalog search unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(results)
+		items := make([]partialResult, 0, len(results))
+		for _, result := range results {
+			href := catalogHref(edition, result.ResourceType, result.Slug, result.ClassSlug)
+			if href != "" {
+				items = append(items, partialResult{SearchResult: result, Href: href, Kind: catalogResourceLabel(result.ResourceType, result.Slug)})
+			}
+		}
+		_ = json.NewEncoder(w).Encode(items)
 	})
 }

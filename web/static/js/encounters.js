@@ -1,5 +1,4 @@
 // Encounters Calculator JavaScript
-// Depends on main.js for shared UI initialization.
 
 function initEncountersPage() {
     initEncounterForm();
@@ -27,7 +26,6 @@ function initResultShell() {
     });
 }
 
-window.initEncountersPage = initEncountersPage;
 document.addEventListener('DOMContentLoaded', initEncountersPage);
 document.addEventListener('htmx:afterSwap', initEncountersPage);
 document.addEventListener('htmx:responseError', function() {

@@ -316,7 +316,14 @@
             const response = await fetch('/catalog-search?' + params, { signal: request.signal });
             if (!response.ok) throw new Error('partial');
             const data = await response.json();
-            if (!request.signal.aborted) renderCatalogSearchResults(results, data, edition.value);
+            if (request.signal.aborted) return;
+            renderNames(data.map(item => ({
+                item,
+                passage: item.excerpt_match ? {
+                    before: item.excerpt_before, match: item.excerpt_match, after: item.excerpt_after,
+                } : null,
+            })));
+            if (!data.length) searchStatus().textContent = countLabel(0);
         } catch {
             if (!request.signal.aborted) results.textContent = 'Ricerca temporaneamente non disponibile.';
         }
