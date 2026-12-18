@@ -235,6 +235,8 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   align-items: center;
   grid-template-columns: 12px minmax(0, 1fr);
   column-gap: 12px;
+  align-content: start;
+  overflow: hidden;
   width: min(282px, 85vw);
   padding: 11px 16px 11px 12px;
   background: var(--color-bg);
@@ -242,7 +244,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border-left: 3px solid var(--desk-accent);
   box-shadow: var(--shadow-xl);
   line-height: 1.35;
-  rotate: -1.5deg;
+  transition: rotate 140ms ease-out;
   transform-origin: 18px 20px;
 }
 .desk-float::before { grid-row: span 2; color: var(--desk-accent); }

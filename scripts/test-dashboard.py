@@ -1077,6 +1077,38 @@ class Dashboard(unittest.TestCase):
         expect(grip).to_be_focused()
         self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
 
+    def test_D09_transform_the_held_reference_unless_motion_is_reduced(self):
+        self.dragons()
+        self.page.evaluate("""() => {
+            window.flights = [];
+            const animate = Element.prototype.animate;
+            Element.prototype.animate = function(...args) {
+                const animation = animate.apply(this, args);
+                if (this.matches('.desk-float')) {
+                    const frames = animation.effect.getKeyframes();
+                    flights.push({duration: animation.effect.getTiming().duration,
+                                  start: parseFloat(frames[0].width), end: parseFloat(frames.at(-1).width)});
+                }
+                return animation;
+            };
+        }""")
+        table = self.page.locator(".desk-table")
+        self.drag(self.results, "Drago rosso", table, x=0.25)
+        flights = self.page.evaluate("flights")
+        self.assertTrue(any(120 <= f["duration"] <= 160 for f in flights), flights)
+        self.assertTrue(any(220 <= f["duration"] <= 300 and f["end"] > f["start"] for f in flights), flights)
+        expect(self.page.locator(".desk-float")).to_have_count(0)
+        red = self.page.get_by_role("article", name="Drago rosso")
+        self.drag(red, "Drago rosso", self.drawer().locator("summary"))
+        expect(self.page.locator(".desk-float")).to_have_count(0)
+        landing = self.page.evaluate("flights.at(-1)")
+        self.assertLess(landing["end"], landing["start"])
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.evaluate("flights.length = 0")
+        self.drag(self.results, "Drago rosso", table, x=0.75)
+        expect(red).to_be_in_viewport()
+        self.assertEqual(self.page.evaluate("flights"), [])
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

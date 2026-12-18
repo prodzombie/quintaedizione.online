@@ -15,6 +15,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const sidebar = desk.querySelector('.desk-sidebar');
     const row = desk.querySelector('.desk-cards');
     const empty = desk.querySelector('.desk-empty');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let move, pointer;
 
     function overlay(className) {
@@ -32,7 +33,41 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const meta = document.createElement('small');
         meta.textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         floating.append(title, meta);
+        if (!reduced.matches) floating.animate([{ scale: '.94', opacity: .6 }, { scale: '1', opacity: 1 }],
+            { duration: 140, easing: 'ease-out' });
         return floating;
+    }
+
+    function landingTarget(href, zone) {
+        if (!zone) return move.origin;
+        const record = cards.record(href);
+        if (zone.area === 'table') return record.card;
+        if (zone.area === 'drawer') return drawer.open ? record.li : drawer.querySelector('summary');
+        const match = Array.from(sidebar.querySelectorAll('.desk-location')).find(el => el.dataset.ref === href);
+        const hit = match?.closest('.desk-hit');
+        if (hit) {
+            const box = hit.getBoundingClientRect();
+            const rail = sidebar.querySelector('.desk-rail').getBoundingClientRect();
+            if (box.top >= rail.top && box.bottom <= rail.bottom) return hit;
+        }
+        return sidebar.querySelector('.desk-search');
+    }
+
+    // Only the floating shell changes size. The real text keeps its proportions
+    // and the destination is usable immediately, even during the landing.
+    function settle(floating, target) {
+        if (reduced.matches || !target.isConnected) return floating.remove();
+        const box = target.getBoundingClientRect();
+        const width = target.matches('.desk-card, .desk-hit') ? box.width : Math.min(210, box.width);
+        const end = { translate: box.left + 'px ' + box.top + 'px', rotate: '0deg',
+            width: width + 'px', height: box.height + 'px' };
+        const animation = floating.animate([
+            { width: floating.offsetWidth + 'px', height: floating.offsetHeight + 'px', opacity: 1 },
+            { ...end, opacity: .85, offset: .78 },
+            { ...end, opacity: 0 }
+        ], { duration: 260, easing: 'cubic-bezier(.22,.75,.22,1)' });
+        animation.onfinish = animation.oncancel = () => floating.remove();
+        target.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
     }
 
     function start(grip) {
@@ -115,7 +150,6 @@ function dashboardDrag(desk, cards, references, dismiss) {
         }
         if (!move) return;
         const { grip, hit, zone, index } = move;
-        move.floating?.remove();
         move.slot.remove();
         move.origin.classList.remove('desk-origin');
         desk.classList.remove('desk-moving');
@@ -130,6 +164,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
             grip.focus();
             status.textContent = 'Spostamento annullato';
         }
+        if (move.floating) settle(move.floating, landingTarget(hit.item.href, confirm && zone));
         move = null;
     }
 
@@ -139,7 +174,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const { floating } = move;
         const left = Math.max(6, Math.min(x - 18, innerWidth - floating.offsetWidth - 6));
         const top = Math.max(6, Math.min(y - 20, innerHeight - floating.offsetHeight - 6));
-        floating.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
+        floating.style.translate = left + 'px ' + top + 'px';
+        const tilt = Math.max(-3, Math.min(3, (x - pointer.x) * .1));
+        if (!reduced.matches) floating.style.rotate = (tilt - 1) + 'deg';
+        pointer.x = x;
+        pointer.y = y;
         const under = document.elementFromPoint(x, y);
         let zone;
         if (drawer.contains(under)) {
