@@ -1644,6 +1644,28 @@ class Dashboard(unittest.TestCase):
                 expect(self.page.get_by_role("region", name="Anteprima di Drago bianco")).to_be_visible()
                 self.query.focus()
 
+    def test_D24_focus_the_first_card_during_a_keyboard_drop(self):
+        self.page.set_viewport_size({"width": 1366, "height": 420})
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.move_by_key(self.results, "Drago " + color)
+        column = self.page.locator(".desk-column").first
+        self.results.get_by_role("button", name="Sposta Drago bianco").press("Space")
+        # Move focus after layout has settled but before the drop animation ends.
+        column.evaluate("""async column => {
+            document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+            const animations = column.getAnimations({subtree: true});
+            for (const animation of animations) animation.pause();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            column.querySelector('.desk-grip').focus();
+            for (const animation of animations) animation.finish();
+        }""")
+        expect(column.locator("h2")).to_have_text(["Drago rosso", "Drago verde", "Drago bianco"])
+        self.assertGreater(column.evaluate("el => el.scrollHeight - el.clientHeight"), 0)
+        first = column.locator(".desk-grip").first
+        expect(first).to_be_focused()
+        expect(first).to_be_in_viewport()
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

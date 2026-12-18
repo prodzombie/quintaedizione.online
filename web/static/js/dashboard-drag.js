@@ -81,8 +81,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function start(grip) {
         dismiss();
         const hit = references.get(grip) || cards.record(grip.closest('[data-ref]').dataset.ref);
-        // Keep a snapshot for the first manual placement. An in-flight expansion
-        // can change the browser's automatic wrapping before the user confirms.
+        // A late preview can change automatic wrapping before the user confirms.
         const layout = cards.columns();
         const lists = row.querySelectorAll('.desk-column');
         const columns = layout.map((items, column) => ({
@@ -153,13 +152,23 @@ function dashboardDrag(desk, cards, references, dismiss) {
         return parent.getBoundingClientRect().top + item.offsetTop - parent.scrollTop;
     }
 
+    // Revealing the dropped card can scroll the deck or a column. Measure
+    // movement within each list so stationary handles stay visible on focus.
+    function listPosition(item) {
+        const box = item.getBoundingClientRect();
+        return {
+            left: box.left + (row.contains(item) ? row.scrollLeft : 0),
+            top: box.top + (item.offsetParent?.scrollTop ?? 0),
+        };
+    }
+
     function flip(items, change) {
         if (reduced.matches) return change();
-        const from = items.filter(item => item.offsetParent).map(item => [item, item.getBoundingClientRect()]);
+        const from = items.filter(item => item.offsetParent).map(item => [item, listPosition(item)]);
         for (const [item] of from) shifting.get(item)?.cancel();
         change();
         for (const [item, first] of from) {
-            const last = item.getBoundingClientRect();
+            const last = listPosition(item);
             const dx = first.left - last.left;
             const dy = first.top - last.top;
             if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
