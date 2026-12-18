@@ -1070,7 +1070,39 @@ article[data-catalog-resource] a {
   width: 100%;
   font-variant-numeric: tabular-nums;
 }
-.catalog-class-progressions th small { display: block; font-size: .8rem; font-weight: 400; }
+/* Let feature names wrap in the reading column, keeping headings whole. */
+:is(.catalog-class-progressions, .catalog-subclass-progression) table {
+  width: 100%;
+  margin-bottom: var(--space-6);
+  border-spacing: 0;
+  text-align: left;
+}
+:is(.catalog-class-progressions, .catalog-subclass-progression) th {
+  overflow-wrap: normal;
+  text-align: left;
+}
+.catalog-class-progressions th small {
+  display: block;
+  font-size: .8rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+.catalog-subclass-progression :is(th,td) {
+  padding: .5rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+.catalog-subclass-progression td a { display: block; }
+.catalog-class-progressions ul { margin: 0; padding: 0; list-style: none; }
+.catalog-class-progressions li { margin: 0; }
+@media (min-width: 641px) {
+  .catalog-class-progressions :is(th,td) {
+    padding: .625rem .5rem;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .catalog-class-progressions thead { background-color: var(--color-bg-secondary); }
+}
 .class-level-table-scroll :is(th,td) {
   padding: .5rem .75rem;
   white-space: nowrap;
@@ -1109,10 +1141,7 @@ article[data-catalog-resource] a {
     padding-block: .875rem;
     border-top: 1px solid var(--color-border);
   }
-  .catalog-class-progressions th { text-align: left; }
   .catalog-class-progressions th[scope="row"]::before { content: "Livello "; }
   .catalog-class-progressions td::before { content: attr(data-label); font-size: .875rem; font-weight: 600; }
   .catalog-class-progressions td:not(:has(li)) { display: none; }
-  .catalog-class-progressions ul { margin: 0; padding: 0; list-style: none; }
-  .catalog-class-progressions li { margin: 0; overflow-wrap: anywhere; }
 }

@@ -1972,6 +1972,27 @@ class Dashboard(unittest.TestCase):
         self.assertTrue(self.page.locator(".desk-reader-body").evaluate("el => el.scrollWidth <= el.clientWidth"))
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_class_progression_keeps_whole_column_labels(self):
+        self.page.goto(self.base + "/catalog/classes/5.5e/wizard", wait_until="domcontentloaded")
+        table = self.page.locator(".catalog-class-progressions table")
+        for width in (1366, 820, 660):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 768})
+                self.assertTrue(table.evaluate("""table => {
+                    const range = document.createRange();
+                    const words = table.querySelectorAll('thead th');
+                    for (const cell of words) {
+                        const text = cell.firstChild;
+                        for (const word of text.data.matchAll(/[^ ]+/g)) {
+                            range.setStart(text, word.index);
+                            range.setEnd(text, word.index + word[0].length);
+                            if (range.getClientRects().length > 1) return false;
+                        }
+                    }
+                    return table.scrollWidth <= table.parentElement.clientWidth;
+                }"""))
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V06_wizard_level_labels_stay_with_their_slots(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.set_default_timeout(12000)
