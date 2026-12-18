@@ -23,8 +23,8 @@ make clean
 
 ## Prerequisites
 
-- Go 1.25.2
-- templ CLI: `go install github.com/a-h/templ/cmd/templ@latest`
+- Go 1.25.7
+- templ CLI: `go install github.com/a-h/templ/cmd/templ@v0.3.1001`
 
 ## Environment
 
@@ -33,69 +33,30 @@ Copy `.env.example` to `.env` and configure:
 
 ## Architecture
 
-Vertical-slice hexagonal architecture with embedded JSON data and in-memory store (no external database). Each bounded context is a self-contained slice with its own domain, application, infrastructure, and web layers:
+The dashboard and encounter calculator read one gRPC catalog per edition.
+Set `CATALOG_API_5E_ADDR` and `CATALOG_API_55E_ADDR`. See
+[the catalog guide](docs/catalogo.md) for running both services, importing
+the dataset and checking old links.
 
 ```
-cmd/app/               Entry point (wires all slices)
-data/ita/json/         Embedded JSON data files (source of truth)
+cmd/app/                         HTTP routes and middleware
 internal/
-  srd/                 SRD content viewer slice
-    domain/            Core domain models, ports, value objects
-      collections/     Collection definitions & registry
-      filters/         Filter types & predicates
-      repositories/    Repository interfaces (read-only)
-      search/          Search types & interfaces
-    application/       Business logic
-      filters/         Predicate builder, filter registry
-      parsers/         Markdown rendering, glossary linking
-      search/          Fuzzy search service & index
-      services/        Content & filter orchestration
-    infrastructure/    Technical concerns
-      config/          Collection metadata loader
-      datastore/       JSON loader + in-memory store
-      persistence/     Repository implementations
-    web/               HTTP handlers, middleware, mappers
-      config/          Cache config
-      display/         Collection display strategies
-      dto/             Data transfer objects
-      mappers/         Document mapper
-      models/          View models
-  combattimenti/       Encounter calculator slice
-    domain/            Encounter & monster entities
-    application/       XP calculation, queries
-    infrastructure/    Persistence & HTTP handlers
-  mappe/               Map gallery slice
-    domain/            Map entity & repository interface
-    infrastructure/    Map repository
-    web/               Gallery handlers & templates
-  infrastructure/      Shared cross-cutting concerns
-    config.go          Server configuration
-    cache.go           In-memory cache implementation
-pkg/                   Shared packages
-  mappers/             Data mappers
-  templates/           Template engine
-web/
-  static/              Static assets
-  templates/           Templ template files (.templ)
+  srd/infrastructure/persistence/catalog/   gRPC clients and search snapshots
+  srd/legacy/                    Redirects for existing SRD links
+  srd/web/                       Dashboard search, previews and articles
+  content/                       Release and permanent route registry
+  combattimenti/                 Encounter calculator
+  mappe/                         Map gallery
+  generatori/                    Random tables
+  infrastructure/                Server configuration
+pkg/                              Shared Go helpers
+web/templates/                    Shared templ components
+web/static/                       CSS and JavaScript
 ```
 
-## Tech Stack
-
-- **Framework**: net/http (stdlib)
-- **Templates**: a-h/templ
-- **Data**: Embedded JSON via `embed.FS` + in-memory store
-- **Markdown**: gomarkdown/markdown
-- **UI**: due-draghi-design-system (embedded CSS)
-
-## Content Pipeline
-
-```
-PDF → Python parser (scripts/parse_srd/) → JSON → Embedded in Go binary → In-memory store
-```
-
-JSON files in `data/ita/json/` are embedded at compile time and loaded into an in-memory store at startup. The Python PDF parser extracts structured data from the SRD PDF into JSON. The Go loader maps JSON fields (English) to Italian collection field names and renders markdown descriptions to HTML.
-
-Collections: incantesimi, mostri, animali, classi, backgrounds, equipaggiamenti, oggetti_magici, armi, armature, strumenti, cavalcature_veicoli, servizi, talenti, regole
+Keep full-page and fragment rendering in `CatalogArticle`. The client uses
+the native dialog and browser history in `web/static/js/dashboard-reader.js`.
+Only maps and generators use embedded data from `quintaedizione-data-ita`.
 
 ## Testing
 
@@ -107,7 +68,7 @@ make test
 go test -race ./...
 
 # Run specific package tests
-go test -v ./internal/srd/domain/...
+go test -v ./internal/srd/...
 ```
 
 ## CI Workflows

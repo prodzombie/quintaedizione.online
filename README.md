@@ -1,29 +1,19 @@
 # quintaedizione.online
 
-Sito web italiano per contenuti SRD di D&D 5a Edizione, strumenti per combattimenti, mappe e generatori casuali. I dati sono forniti dal modulo `quintaedizione-data-ita`, caricati da JSON strutturato e serviti da un'applicazione Go con store in memoria.
+Il compendio italiano di D&D 5e usa due istanze gRPC di [quintaedizione.api](https://github.com/prodzombie/quintaedizione.api), una per ciascuna edizione. Il sito Go serve la dashboard, il calcolatore di incontri, le mappe e i generatori.
 
-## Prerequisiti
+## Avvio
 
-- Go 1.25.2
-- [templ](https://templ.guide): `go install github.com/a-h/templ/cmd/templ@latest`
-
-## Setup
+Servono Go 1.25.7 o successivo e le due API con i cataloghi italiano e inglese già importati. Il Makefile usa templ v0.3.1001.
 
 ```bash
-cp .env.example .env  # configura PORT (default: 8000)
-make run              # genera template, formatta, avvia il server
+cp .env.example .env
+make run
 ```
 
-## Catalog API
+Apri [la dashboard locale](http://127.0.0.1:8000/). La [guida al catalogo](docs/catalogo.md) spiega come avviare entrambe le edizioni da sorgente, controllare i vecchi link e provare il lettore nel browser.
 
-The catalog search and detail pages use one gRPC API instance per edition. Set
-`CATALOG_API_5E_ADDR` and `CATALOG_API_55E_ADDR` to the corresponding targets.
-Each edition also accepts an optional `CATALOG_API_*_API_KEY` and a
-`CATALOG_API_*_TLS` value (`true` or `false`). TLS uses the system trust store
-and is disabled by default for local development; enable it for remote targets
-that terminate TLS. The app sends configured keys as `x-api-key` metadata and
-always sends `accept-language: it` for localized catalog calls. `docker compose`
-passes these values through to the app container.
+In `.env` imposta `CATALOG_API_5E_ADDR` per il 2014 e `CATALOG_API_55E_ADDR` per il 2024. Il sito invia `accept-language: it` e, se presente, la chiave `CATALOG_API_*_API_KEY` come metadato `x-api-key`. Per endpoint gRPC con TLS imposta `CATALOG_API_*_TLS=true`. La verifica usa i certificati di sistema. In locale TLS è disattivato per impostazione predefinita.
 
 ## Produzione su Dokploy
 
@@ -60,7 +50,7 @@ Prima degli aggiornamenti salvare la coppia di SHA e un backup del volume
 `mongo_data`. Aggiornare le revisioni in Dokploy ed eseguire il deploy.
 Al cambio di `API_SHA` l'importatore e le due API usano la stessa nuova
 immagine. Verificare che anche `app` sia ripartita per ricaricare il catalogo
-dei combattimenti. Per il ripristino, fermare i servizi, recuperare il volume
+di ricerca e dei combattimenti. Per il ripristino, fermare i servizi, recuperare il volume
 dal backup se i dati sono cambiati e ridistribuire con gli SHA precedenti.
 
 ## Comandi
@@ -75,13 +65,9 @@ dal backup se i dati sono cambiati e ridistribuire con gli SHA precedenti.
 
 ## Come funziona
 
-```
-quintaedizione-data-ita → JSON embed.FS → Loader Go → Store in memoria → net/http → templ
-```
+Il sito conserva in memoria i dati di ricerca dell'API per edizione. Il browser cerca subito nei nomi, poi integra i passaggi nel testo restituiti dal server. Un titolo apre il dettaglio sopra la dashboard. Anche l'accesso diretto a `/catalog/…` usa lo stesso articolo. Le schede fissate restano nel browser.
 
-I file JSON vengono embeddati nel modulo dati a compile time. Nessun database esterno: le sezioni dell'app usano repository in memoria costruiti all'avvio.
-
-**Contenuti**: incantesimi, mostri, classi, background, equipaggiamenti, oggetti magici, talenti, regole, glossario, specie, mappe, calcolatore combattimenti e generatori casuali.
+Gli incontri leggono i mostri dall'API. Solo le mappe e i generatori usano i dati incorporati di `quintaedizione-data-ita`.
 
 ## Stack
 
@@ -99,7 +85,7 @@ internal/
   combattimenti/     Calcolatore incontri
   generatori/        Tabelle casuali
   mappe/             Galleria mappe
-  srd/               Lettura, ricerca e rendering contenuti SRD
+  srd/               Client del catalogo, ricerca, lettore e vecchi link
 pkg/                 Helper condivisi per template, web e datastore
 web/
   static/            Asset statici
