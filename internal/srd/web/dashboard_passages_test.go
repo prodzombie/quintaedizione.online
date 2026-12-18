@@ -345,7 +345,7 @@ func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 		t.Fatalf("action search=%#v err=%v", search, err)
 	}
 	detail := catalog.Detail{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Complete: true, Fields: map[string]any{
-		"armorClass": 15, "hitPoints": 10,
+		"armorClass": []any{map[string]any{"value": 15}}, "hitPoints": map[string]any{"value": 10},
 		"bonusActions": []any{map[string]any{"name": "Fuga agile", "description": "Il goblin effettua l'azione di Disimpegno o Nascondersi."}},
 		"notes":        "<script>alert(1)</script>",
 	}}
@@ -355,7 +355,7 @@ func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
 	body := response.Body.String()
-	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Nascondersi") || !strings.Contains(body, "<span>15</span>") || !strings.Contains(body, "<span>10</span>") || strings.Contains(body, "<script>") || strings.Contains(body, "catalog-json") || strings.Contains(body, "<html") {
+	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Nascondersi") || !strings.Contains(body, "<dt>CA</dt><dd>15</dd>") || !strings.Contains(body, "<dt>PF</dt><dd>10</dd>") || strings.Contains(body, "<script>") || !strings.Contains(body, "catalog-json") || !strings.Contains(body, "catalog-markdown") || strings.Contains(body, "<html") {
 		t.Fatalf("entry fragment status=%d body=%s", response.Code, body)
 	}
 }
@@ -695,9 +695,18 @@ func TestDashboardReadsMarkdownAsVisibleText(t *testing.T) {
 	if sections[0].text != visible {
 		t.Fatalf("opening definition = %q", sections[0].text)
 	}
-	data := dashboardCatalogEntryData(catalog.Detail{ResourceType: "conditions", Slug: "prone", Fields: map[string]any{"description": source}}, "5.5e")
-	if !markDashboardPassage(&data, visible, sections[0]) || !data.PassageSelected {
-		t.Fatal("the inspected definition cannot be located in the expanded entry")
+	hits, err := index.Search(t.Context(), "5.5e", "puoi strisciare o rialzarti", "")
+	if err != nil || len(hits.Items) != 1 {
+		t.Fatalf("definition search = %#v, %v", hits.Items, err)
+	}
+	detail := catalog.Detail{ResourceType: "conditions", Slug: "prone", Name: "Prono", Fields: map[string]any{"description": source}}
+	handler := DashboardEntryHandler(NewDashboardNameIndex(snapshots, nil), map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}}, index)
+	request := "/dashboard/entry?ref=" + url.QueryEscape(hits.Items[0].Href) + "&at=" + url.QueryEscape(hits.Items[0].At)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, request, nil))
+	body := response.Body.String()
+	if strings.Count(body, "data-passage") != 1 || !strings.Contains(body, `<a href="/regole"><mark>strisciare</mark></a>`) || !strings.Contains(body, "<em><mark>rialzarti</mark></em>") {
+		t.Fatalf("selected passage should preserve inline links and formatting: %s", body)
 	}
 }
 

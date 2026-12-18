@@ -218,67 +218,6 @@ templ CatalogArticle(data models.CatalogDetailData) {
 	</article>
 }
 
-templ CatalogDetailFragment(data models.CatalogDetailData) {
-	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
-		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
-		<h2>{ data.Name }</h2>
-		if len(data.DescriptionParagraphs) > 0 {
-			<div class="item-description">
-				for index, paragraph := range data.DescriptionParagraphs {
-					if data.PassageSelected && data.PassageParagraph == index {
-						<p data-passage>{ paragraph[:data.PassageStart] }<mark>{ paragraph[data.PassageStart:data.PassageEnd] }</mark>{ paragraph[data.PassageEnd:] }</p>
-					} else {
-						<p>{ paragraph }</p>
-					}
-				}
-			</div>
-		}
-		@catalogFragmentFields(data.Fields)
-		if !data.Complete {
-			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
-		}
-	</article>
-}
-
-templ catalogFragmentFields(fields []models.CatalogDetailField) {
-	if len(fields) > 0 {
-		<dl class="catalog-detail-fields">
-			for _, field := range fields {
-				@catalogFragmentField(field)
-			}
-		</dl>
-	}
-}
-
-templ catalogFragmentField(field models.CatalogDetailField) {
-	<div data-passage?={ field.PassageSelected }>
-		<dt>{ field.Label }</dt>
-		<dd>@catalogFragmentFieldValue(field)</dd>
-	</div>
-}
-
-templ catalogFragmentFieldValue(field models.CatalogDetailField) {
-	if field.PassageSelected {
-		if field.Href != "" {
-			<a href={ field.Href }>{ field.Value[:field.PassageStart] }<mark>{ field.Value[field.PassageStart:field.PassageEnd] }</mark>{ field.Value[field.PassageEnd:] }</a>
-		} else {
-			<span>{ field.Value[:field.PassageStart] }<mark>{ field.Value[field.PassageStart:field.PassageEnd] }</mark>{ field.Value[field.PassageEnd:] }</span>
-		}
-	} else if field.Href != "" {
-		<a href={ field.Href }>{ field.Value }</a>
-	} else if field.Value != "" {
-		<span>{ field.Value }</span>
-	}
-	@catalogFragmentFields(field.Fields)
-	if len(field.Items) > 0 {
-		<ul>
-			for _, item := range field.Items {
-				<li>@catalogFragmentField(item)</li>
-			}
-		</ul>
-	}
-}
-
 templ catalogFields(fields []models.CatalogDetailField) {
 	if len(fields) > 0 {
 		<dl class="catalog-detail-fields">

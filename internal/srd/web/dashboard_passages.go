@@ -333,7 +333,7 @@ func foldPassageText(value string) foldedPassageText {
 }
 
 // Match the words a DM sees, so inline emphasis and links never interrupt
-// a query or shift its highlight in the expanded card.
+// a query or shift its highlight in the reader.
 func dashboardProse(source string) string {
 	if !strings.ContainsAny(source, "*_[`#|") {
 		return source

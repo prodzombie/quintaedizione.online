@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 	siteTemplates "github.com/emiliopalmerini/quintaedizione.online/web/templates"
 	htmlparser "golang.org/x/net/html"
 )
@@ -50,128 +48,24 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			http.NotFound(w, r)
 			return
 		}
-		data := dashboardCatalogEntryData(detail, edition)
+		var article strings.Builder
+		if err := siteTemplates.CatalogArticle(catalogDetailPageData(detail, edition)).Render(r.Context(), &article); err != nil {
+			http.Error(w, "catalog entry render failed", http.StatusInternalServerError)
+			return
+		}
+		body := article.String()
 		if encoded := r.URL.Query().Get("at"); encoded != "" {
 			_, sections, err := passages.Sections(r.Context(), edition)
-			_, section, match := resolvePassage(sections, ref, encoded)
+			locator, section, match := resolvePassage(sections, ref, encoded)
 			if err != nil || section == nil {
 				writePreview(w, http.StatusGone, DashboardPreview{Available: false})
 				return
 			}
-			markDashboardPassage(&data, match, *section)
+			body = highlightPassage(body, *section, locator, match)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := siteTemplates.CatalogDetailFragment(data).Render(r.Context(), w); err != nil {
-			http.Error(w, "catalog entry render failed", http.StatusInternalServerError)
-		}
+		_, _ = w.Write([]byte(body))
 	})
-}
-
-func dashboardCatalogEntryData(detail catalog.Detail, edition string) models.CatalogDetailData {
-	name := detail.Name
-	if name == "" {
-		name = detail.Slug
-	}
-	data := models.CatalogDetailData{
-		PageData:     models.PageData{Title: name, Description: name + " — " + catalogResourceLabels[detail.ResourceType]},
-		ResourceType: detail.ResourceType, ResourceLabel: catalogResourceLabels[detail.ResourceType], Edition: edition,
-		Slug: detail.Slug, Name: name, Complete: detail.Complete,
-	}
-	if description, ok := detail.Fields["description"]; ok {
-		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
-	} else if description, ok := detail.Fields["descriptionParagraphs"]; ok {
-		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
-	}
-	for i, paragraph := range data.DescriptionParagraphs {
-		data.DescriptionParagraphs[i] = dashboardProse(paragraph)
-	}
-	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
-	data.Fields = (catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}).fields(detail.Fields, true)
-	return data
-}
-
-func markDashboardPassage(data *models.CatalogDetailData, match string, section passageSection) bool {
-	if match == "" {
-		return false
-	}
-	group, _, _ := strings.Cut(section.id, "/")
-	if group == "" || group == "definition" || group == "description" {
-		for index, paragraph := range data.DescriptionParagraphs {
-			if start := strings.Index(paragraph, match); start >= 0 {
-				data.PassageParagraph = index
-				data.PassageStart = start
-				data.PassageEnd = start + len(match)
-				data.PassageSelected = true
-				return true
-			}
-		}
-	}
-	if label := passageSectionFieldLabel(group); label != "" {
-		for index := range data.Fields {
-			if data.Fields[index].Label == label && markNamedDashboardField(&data.Fields[index], section.heading, match) {
-				return true
-			}
-		}
-	}
-	return markDashboardFieldPassage(data.Fields, match)
-}
-
-func passageSectionFieldLabel(group string) string {
-	switch group {
-	case "bonus-actions":
-		return "Azioni bonus"
-	case "actions":
-		return "Azioni"
-	case "reactions":
-		return "Reazioni"
-	case "legendary-actions":
-		return "Azioni leggendarie"
-	case "traits":
-		return "Tratti"
-	case "features":
-		return "Privilegi"
-	default:
-		return ""
-	}
-}
-
-func markNamedDashboardField(field *models.CatalogDetailField, heading, match string) bool {
-	if field.Value == heading {
-		if start := strings.Index(field.Value, match); start >= 0 {
-			field.PassageStart = start
-			field.PassageEnd = start + len(match)
-			field.PassageSelected = true
-			return true
-		}
-		return markDashboardFieldPassage(field.Fields, match) || markDashboardFieldPassage(field.Items, match)
-	}
-	for index := range field.Items {
-		if markNamedDashboardField(&field.Items[index], heading, match) {
-			return true
-		}
-	}
-	for index := range field.Fields {
-		if markNamedDashboardField(&field.Fields[index], heading, match) {
-			return true
-		}
-	}
-	return false
-}
-
-func markDashboardFieldPassage(fields []models.CatalogDetailField, match string) bool {
-	for index := range fields {
-		field := &fields[index]
-		if start := strings.Index(field.Value, match); start >= 0 {
-			field.PassageStart = start
-			field.PassageEnd = start + len(match)
-			field.PassageSelected = true
-			return true
-		}
-		if markDashboardFieldPassage(field.Fields, match) || markDashboardFieldPassage(field.Items, match) {
-			return true
-		}
-	}
-	return false
 }
 
 func serveEmbeddedDashboardEntry(w http.ResponseWriter, r *http.Request, ref, edition string, known DashboardNamesResponse, passages *DashboardPassageIndex) {
