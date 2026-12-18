@@ -20,137 +20,69 @@ function bindOnce(el, key) {
 	return true;
 }
 
-// Fallback copy method using document.execCommand
-function copyToClipboardFallback(text, btn) {
-	try {
-		// Create temporary textarea element
-		const textarea = document.createElement('textarea');
-		textarea.value = text;
-		textarea.style.position = 'fixed';
-		textarea.style.left = '-9999px';
-		textarea.style.top = '-9999px';
-		textarea.style.opacity = '0';
-		textarea.setAttribute('readonly', '');
-		
-		document.body.appendChild(textarea);
-		
-		// Select and copy text
-		textarea.select();
-		textarea.setSelectionRange(0, textarea.value.length);
-		
-		const successful = document.execCommand('copy');
-		document.body.removeChild(textarea);
-		
-		if (successful) {
-			showCopyMessage(btn, 'Copiato', 'success');
-		} else {
-			// Final fallback: select text for manual copy
-			showSelectableText(text, btn);
-		}
-	} catch (err) {
-		// Final fallback: show selectable text
-		showSelectableText(text, btn);
-	}
-}
-
-// Show copy message with different types
-function showCopyMessage(btn, message, type = 'success') {
-	// Remove any existing messages
-	const existingMessage = btn.nextElementSibling;
-	if (existingMessage && existingMessage.className.includes('flash-message')) {
-		existingMessage.remove();
-	}
-	
+function showCopyMessage(button, message, type = 'success') {
+	const previous = button.nextElementSibling;
+	if (previous?.classList.contains('flash-message')) previous.remove();
 	const flash = document.createElement('span');
-	flash.className = `flash-message flash-${type}`;
+	flash.setAttribute('role', 'status');
+	flash.className = 'flash-message flash-' + type;
 	flash.textContent = message;
-	btn.insertAdjacentElement('afterend', flash);
+	button.after(flash);
 	setTimeout(() => flash.remove(), type === 'error' ? 3000 : 1200);
 }
 
-// Final fallback: show text in a modal for manual selection
-function showSelectableText(text, btn) {
-	const modal = document.createElement('div');
+// A textarea outside a modal reader is inert. Keep the dialog inside the
+// article so navigating away also removes any pending manual copy.
+function copyToClipboardFallback(text, button) {
+	if (!button.isConnected) return;
+	const modal = document.createElement('dialog');
 	modal.className = 'copy-text-modal';
-	const content = document.createElement('div');
-	content.className = 'copy-text-modal-content';
-	const header = document.createElement('div');
-	header.className = 'copy-text-header';
-	const title = document.createElement('h3');
-	title.textContent = 'Seleziona e copia il testo';
-	const closeBtn = document.createElement('button');
-	closeBtn.type = 'button';
-	closeBtn.className = 'copy-text-close';
-	closeBtn.textContent = '×';
-	header.appendChild(title);
-	header.appendChild(closeBtn);
-	const textarea = document.createElement('textarea');
-	textarea.readOnly = true;
-	textarea.className = 'copy-text-area';
-	textarea.value = text;
-	const footer = document.createElement('div');
-	footer.className = 'copy-text-footer';
-	const hint = document.createElement('small');
-	hint.textContent = 'Seleziona tutto il testo (Ctrl+A) e copialo (Ctrl+C)';
-	footer.appendChild(hint);
-	content.appendChild(header);
-	content.appendChild(textarea);
-	content.appendChild(footer);
-	modal.appendChild(content);
-	
-	document.body.appendChild(modal);
-	
-	// Close button handler
-	closeBtn.addEventListener('click', () => modal.remove());
-	
-	// Auto-select text and focus textarea
-	setTimeout(() => {
-		textarea.focus();
-		textarea.select();
-	}, 100);
-	
-	// Close modal on background click
-	modal.addEventListener('click', function(e) {
-		if (e.target === modal) {
-			modal.remove();
-		}
+	modal.setAttribute('aria-label', 'Copia il testo');
+	modal.innerHTML = `
+		<div class="copy-text-header">
+			<strong>Seleziona e copia il testo</strong>
+			<button type="button" class="copy-text-close" aria-label="Chiudi copia">×</button>
+		</div>
+		<textarea class="copy-text-area" aria-label="Testo da copiare" readonly autofocus></textarea>`;
+	button.closest('article').append(modal);
+	modal.addEventListener('close', () => {
+		modal.remove();
+		button.focus({ preventScroll: true });
+	}, { once: true });
+	modal.querySelector('button').addEventListener('click', () => modal.close());
+	modal.addEventListener('click', event => {
+		if (event.target === modal) modal.close();
 	});
-	
-	// Close modal on Escape key
-	document.addEventListener('keydown', function escapeHandler(e) {
-		if (e.key === 'Escape') {
-			modal.remove();
-			document.removeEventListener('keydown', escapeHandler);
+	const field = modal.querySelector('textarea');
+	field.value = text;
+	modal.showModal();
+	field.select();
+	try {
+		if (document.execCommand('copy')) {
+			modal.close();
+			showCopyMessage(button, 'Copiato');
 		}
-	});
+	} catch {
+		// Leave the text selected for manual copy.
+	}
 }
 
-
-// Handle exports in the reader and in generator results.
-function initCatalogCopy() {
-	if (initCatalogCopy._bound) return;
-	initCatalogCopy._bound = true;
-	document.body.addEventListener('click', function(e) {
-		var catalogCopyBtn = e.target.closest('[data-copy-catalog]');
-		if (catalogCopyBtn) {
-			e.preventDefault();
-			var format = catalogCopyBtn.getAttribute('data-copy-catalog');
-			var payload = catalogCopyBtn.closest('article').querySelector(format === 'markdown' ? '#catalog-markdown' : '#catalog-json');
-			var raw = payload && payload.textContent;
-			if (!raw) {
-				showCopyMessage(catalogCopyBtn, 'Nessun contenuto da copiare', 'error');
-				return;
-			}
-			if (navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(raw).then(() => {
-					showCopyMessage(catalogCopyBtn, 'Copiato', 'success');
-				}).catch(() => copyToClipboardFallback(raw, catalogCopyBtn));
-			} else {
-				copyToClipboardFallback(raw, catalogCopyBtn);
-			}
-			return;
-		}
-	});
+async function copyCatalogEntry(event) {
+	const button = event.target.closest('[data-copy-catalog]');
+	if (!button) return;
+	event.preventDefault();
+	const format = button.dataset.copyCatalog;
+	const raw = button.closest('article').querySelector('#catalog-' + format)?.textContent;
+	if (!raw) {
+		showCopyMessage(button, 'Nessun contenuto da copiare', 'error');
+		return;
+	}
+	try {
+		await navigator.clipboard.writeText(raw);
+		showCopyMessage(button, 'Copiato');
+	} catch {
+		copyToClipboardFallback(raw, button);
+	}
 }
 
 // Read saved theme from cookie (primary), localStorage, or system preference
@@ -329,8 +261,6 @@ function selectedEntry(selection) {
 }
 
 function initEntrySelectionCopy() {
-	if (initEntrySelectionCopy._bound) return;
-	initEntrySelectionCopy._bound = true;
 	document.addEventListener('mouseup', function() {
 		if (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) return;
 		var selection = window.getSelection();
@@ -364,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	initThemeToggle();
 	initHamburgerMenu();
 	initPatreonBanner();
-	initCatalogCopy();
+	document.addEventListener('click', copyCatalogEntry);
 	initEntrySelectionCopy();
 });
 

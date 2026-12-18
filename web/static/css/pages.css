@@ -932,28 +932,25 @@ article[data-catalog-resource] a {
    ======================================================================== */
 
 .copy-text-modal {
-  position: fixed; inset: 0; z-index: 200; background: var(--overlay-dark);
-  display: flex; align-items: center; justify-content: center; padding: var(--space-4);
+  position: fixed; inset: 0; margin: auto;
+  width: min(600px, calc(100vw - 32px)); padding: 0; border: 0;
+  background: var(--color-bg); color: var(--color-text);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-xl);
 }
-.copy-text-modal-content {
-  background: var(--color-bg); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl); max-width: 600px; width: 100%;
-}
+.copy-text-modal::backdrop { background: var(--overlay-dark); }
 .copy-text-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: var(--space-4); border-bottom: 1px solid var(--color-border);
 }
-.copy-text-header h3 { margin: 0; font-size: var(--text-base); }
 .copy-text-close {
   background: none; border: none; font-size: var(--text-xl);
   cursor: pointer; color: var(--color-text-secondary); padding: var(--space-1);
 }
 .copy-text-area {
-  width: 100%; min-height: 200px; padding: var(--space-4);
+  display: block; width: 100%; min-height: 200px; padding: var(--space-4); color: inherit;
   border: none; resize: vertical; font-family: var(--font-mono);
   font-size: var(--text-sm); background: var(--color-bg-secondary);
 }
-.copy-text-footer { padding: var(--space-3) var(--space-4); text-align: center; color: var(--color-text-secondary); }
 
 /* Read all timings before following an individual action. */
 .catalog-monster-combat, .catalog-monster-turn {

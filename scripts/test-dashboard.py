@@ -1996,6 +1996,31 @@ class Dashboard(unittest.TestCase):
             for label, ratio in ratios:
                 self.assertGreaterEqual(ratio, 4.5, (theme, label, ratio))
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_copy_from_the_reader_without_clipboard_access(self):
+        self.page.add_init_script("""
+            Object.defineProperty(navigator, 'clipboard', {value: undefined});
+            document.execCommand = () => false;
+        """)
+        self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
+        reader = self.page.locator("#desk-reader")
+        for fmt, close in (("JSON", "keyboard"), ("Markdown", "button")):
+            button = reader.get_by_role("button", name="Copia " + fmt)
+            button.click()
+            field = self.page.locator(".copy-text-area")
+            expect(field).to_be_focused()
+            self.assertEqual(field.evaluate("t => t.value.slice(t.selectionStart, t.selectionEnd)"),
+                             reader.locator("#catalog-" + fmt.lower()).text_content())
+            if close == "keyboard":
+                self.page.keyboard.press("Escape")
+            else:
+                self.page.locator(".copy-text-close").click()
+            expect(field).to_have_count(0)
+            expect(reader).to_be_visible()
+            expect(button).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(reader).not_to_be_visible()
+
     def test_H09_search_uses_only_the_sidebar(self):
         self.home()
         rail = self.page.get_by_role("complementary", name="Consultazione")
