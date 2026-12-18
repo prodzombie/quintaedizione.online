@@ -1027,6 +1027,43 @@ class Dashboard(unittest.TestCase):
         expect(selected).to_have_text("Copertura")
         expect(selected).to_be_in_viewport()
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_reload_returns_to_the_highlighted_passage(self):
+        phrase = "i gradi non sono cumulativi"
+        path = "/catalog/rules/5.5e/combat"
+        self.home("?edition=5.5e")
+        self.ready()
+        self.query.fill(phrase)
+        self.page.locator(f'.desk-result[href="{path}"] mark').click()
+        reader = self.page.locator("#desk-reader")
+        selected = reader.locator("[data-passage] mark").first
+        expect(selected).to_be_in_viewport()
+        expect(selected).to_have_text(phrase)
+        self.page.reload(wait_until="domcontentloaded")
+        expect(selected).to_be_in_viewport()
+        expect(selected).to_have_text(phrase)
+        self.page.keyboard.press("Escape")
+        expect(reader).to_be_hidden()
+        expect(self.query).to_have_value(phrase)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_reload_keeps_server_article_when_highlighting_is_offline(self):
+        path = "/catalog/rules/5.5e/combat"
+        self.page.goto(self.base + path, wait_until="domcontentloaded")
+        self.page.evaluate("""() => {
+            const state = history.state;
+            state.reader.at = 'previous-match';
+            history.replaceState(state, '');
+        }""")
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(status=503))
+        self.page.reload(wait_until="domcontentloaded")
+        reader = self.page.locator("#desk-reader")
+        expect(reader.get_by_role("status")).to_contain_text("evidenziare")
+        expect(reader.locator("article h1")).to_have_text("Combattimento")
+        expect(reader.locator("article")).to_contain_text("i gradi non sono cumulativi")
+        self.page.keyboard.press("Escape")
+        expect(reader).to_be_hidden()
+
     def test_C07_retry_reading_without_losing_the_pinned_excerpt(self):
         attempts = []
 

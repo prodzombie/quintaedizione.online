@@ -68,12 +68,19 @@ function dashboardReader(dialog, handlers) {
         }
     }
 
-    async function read(state) {
+    function notice(text) {
+        const message = document.createElement('p');
+        message.setAttribute('role', 'status');
+        message.textContent = text;
+        body.prepend(message);
+    }
+
+    async function read(state, initialArticle) {
         request?.abort();
         const controller = request = new AbortController();
         body.scrollTop = 0;
         save.hidden = true;
-        body.textContent = 'Caricamento…';
+        if (!initialArticle) body.textContent = 'Caricamento…';
         body.setAttribute('aria-busy', 'true');
         dialog.setAttribute('aria-label', 'Dettaglio');
         if (!dialog.open) dialog.showModal();
@@ -95,16 +102,18 @@ function dashboardReader(dialog, handlers) {
             body.removeAttribute('aria-busy');
             body.innerHTML = html;
             if (expired) {
-                const notice = document.createElement('p');
-                notice.setAttribute('role', 'status');
-                notice.textContent = 'Passaggio non più disponibile. Ecco la voce completa.';
-                body.prepend(notice);
+                notice('Passaggio non più disponibile. Ecco la voce completa.');
                 delete state.at;
                 history.replaceState({ reader: state }, '');
             }
             display(state);
         } catch {
             if (controller.signal.aborted) return;
+            if (initialArticle) {
+                notice('Non è stato possibile evidenziare il passaggio. Ecco la voce completa.');
+                display(state);
+                return;
+            }
             const error = document.createElement('p');
             error.setAttribute('role', 'alert');
             error.textContent = 'Voce completa non disponibile. ';
@@ -204,6 +213,9 @@ function dashboardReader(dialog, handlers) {
         history.replaceState({ reader: state }, '');
         dialog.removeAttribute('open');
         dialog.showModal();
-        display(state);
+        // A refresh retains history.state but the public URL contains no
+        // passage locator. Only that case needs the highlighted fragment.
+        if (state.at) read(state, article);
+        else display(state);
     }
 }
