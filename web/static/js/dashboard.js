@@ -15,7 +15,7 @@
 
     const results = document.querySelector('#landing-search-results');
     const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
-    const pin = dashboardCards(desk, dismissCardPreview, showPassage, bindEntryLinks);
+    const pin = dashboardCards(desk, dismissCardPreview, showPassage);
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;

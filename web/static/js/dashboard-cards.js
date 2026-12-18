@@ -1,5 +1,5 @@
 // Pins are independent of the current search. A card holds only its own reference.
-function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
+function dashboardCards(desk, dismiss, showPassage) {
     'use strict';
     const row = desk.querySelector('.desk-cards');
     const pins = new Map();
@@ -97,18 +97,16 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
     }
 
     function stash(state) {
-        const { item, edition, passage, toggle, reading } = state;
-        const offset = toggle.getAttribute('aria-expanded') === 'true' ? reading.scrollTop : state.offset;
-        putAway({ item, edition, passage, offset });
+        const { item, edition, passage } = state;
+        putAway({ item, edition, passage });
         removePin(state);
     }
 
     async function refresh(state) {
-        const { item, edition, passage, card, toggle, compact } = state;
+        const { item, edition, passage, card, title, compact } = state;
         const params = new URLSearchParams({ ref: item.href });
         if (passage?.at) params.set('at', passage.at);
         const request = state.refresh = new AbortController();
-        toggle.disabled = true;
         try {
             const response = await fetch('/dashboard/preview?' + params, { signal: request.signal });
             if (!response.ok && response.status !== 410) throw new Error('preview');
@@ -120,7 +118,9 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             compact.querySelector('.desk-card-facts').textContent = item.facts || '';
             if (passage?.at && (preview.available === false || preview.at !== passage.at)) {
                 compact.append('Passaggio non più disponibile');
-                toggle.hidden = true;
+                delete title.dataset.at;
+                state.passage = undefined;
+                persist();
                 return;
             }
             if (passage?.at) {
@@ -140,50 +140,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
             });
             error.append('Dati non disponibili ', retry);
             compact.append(error);
-        } finally {
-            toggle.disabled = false;
         }
-    }
-
-    async function expand(state) {
-        const { item, passage, toggle, reading } = state;
-        const params = new URLSearchParams({ ref: item.href });
-        if (passage?.at) params.set('at', passage.at);
-        toggle.setAttribute('aria-disabled', 'true');
-        toggle.textContent = 'Caricamento…';
-        reading.querySelector('[role="alert"]')?.remove();
-        try {
-            if (state.html === undefined) {
-                const request = state.request = new AbortController();
-                const response = await fetch('/dashboard/entry?' + params, { signal: request.signal });
-                if (!response.ok) throw new Error('entry');
-                const html = await response.text();
-                if (request.signal.aborted) return;
-                state.html = html;
-            }
-        } catch {
-            if (state.request?.signal.aborted) return;
-            const error = document.createElement('div');
-            error.setAttribute('role', 'alert');
-            error.textContent = 'Voce completa non disponibile';
-            reading.append(error);
-            toggle.textContent = 'Riprova';
-            toggle.removeAttribute('aria-disabled');
-            return;
-        }
-        const entry = document.createElement('div');
-        entry.className = 'desk-card-entry';
-        // Same-origin fragment rendered by the site's escaped reference templates.
-        entry.innerHTML = state.html;
-        bindEntryLinks(entry, state.edition);
-        reading.replaceChildren(entry);
-        const target = entry.querySelector('[data-passage]');
-        if (state.offset !== undefined) reading.scrollTop = state.offset;
-        else if (target) reading.scrollTop = target.getBoundingClientRect().top - reading.getBoundingClientRect().top - 12;
-        toggle.removeAttribute('aria-disabled');
-        toggle.textContent = 'Riduci';
-        toggle.setAttribute('aria-expanded', 'true');
-        if (state.card.matches(':focus-within')) reveal(state.card);
     }
 
     const narrow = matchMedia('(max-width: 640px)');
@@ -236,9 +193,7 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const { item, card } = state;
         const neighbor = card.nextElementSibling || card.previousElementSibling;
         dismiss(card);
-        state.request?.abort();
         state.refresh?.abort();
-        state.html = undefined;
         card.remove();
         pins.delete(item.href);
         updateOrder();
@@ -251,14 +206,14 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         reveal(card);
     }
 
-    function pin(item, edition, passage, offset) {
+    function pin(item, edition, passage) {
         if (!restoring) dismiss();
         const stored = storage.get(item.href);
         if (stored) {
             storage.delete(item.href);
             stored.li.remove();
             describeDrawer();
-            ({ item, edition, passage, offset } = stored);
+            ({ item, edition, passage } = stored);
         }
         const existing = pins.get(item.href);
         if (existing) {
@@ -268,31 +223,16 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks) {
         const card = template.content.firstElementChild.cloneNode(true);
         card.dataset.ref = item.href;
         card.setAttribute('aria-label', item.name);
-        card.querySelector('h2').textContent = item.name;
+        const title = card.querySelector('h2 a');
+        title.textContent = item.name;
+        title.href = item.href;
+        if (passage?.at) title.dataset.at = passage.at;
         card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         card.querySelector('.desk-card-facts').textContent = item.facts || '';
-        card.querySelector('.desk-card-actions a').href = item.href;
-        if (passage && item.kind) showPassage(card.querySelector('.desk-card-compact'), passage);
-        const toggle = card.querySelector('.desk-expand');
-        const reading = card.querySelector('.desk-card-reading');
         const compact = card.querySelector('.desk-card-compact');
-        const state = { item, edition, passage, offset, card, toggle, reading, compact };
-        if (!item.kind) refresh(state);
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.addEventListener('click', () => {
-            if (toggle.getAttribute('aria-disabled') === 'true') return;
-            toggle.focus({ preventScroll: true });
-            if (toggle.getAttribute('aria-expanded') === 'false') {
-                expand(state);
-                return;
-            }
-            state.offset = reading.scrollTop;
-            reading.replaceChildren(compact);
-            reading.scrollTop = 0;
-            toggle.textContent = 'Espandi';
-            toggle.setAttribute('aria-expanded', 'false');
-            reveal(card);
-        });
+        const state = { item, edition, passage, card, title, compact };
+        if (!item.kind || (passage?.at && !passage.match)) refresh(state);
+        else if (passage) showPassage(compact, passage);
         card.querySelector('.desk-stash').addEventListener('click', () => stash(state));
         card.querySelector('.desk-card-close').addEventListener('click', () => removePin(state));
         pins.set(item.href, state);

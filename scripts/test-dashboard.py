@@ -775,7 +775,7 @@ class Dashboard(unittest.TestCase):
         expect(card).to_be_focused()
         expect(card).to_contain_text("Incantesimo · 2024")
         expect(card).to_contain_text(facts)
-        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
+        expect(card.locator("h2 a")).to_have_attribute("href", path)
         expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_hidden()
         expect(icon).to_be_visible()
         self.assertEqual(self.page.url, before)
@@ -847,26 +847,31 @@ class Dashboard(unittest.TestCase):
         return ("<h3>Caratteristiche</h3>" + "<p>Una caratteristica</p>" * 80
                 + f"<p data-passage>{passage}</p>" + "<p>Dettaglio completo</p>" * 80)
 
-    def test_C05_expand_at_action_without_duplicate_or_navigation(self):
+    def test_C05_open_pinned_action_in_reader(self):
         requests = []
         self.page.route("**/dashboard/entry?*", lambda r: requests.append(r))
         card = self.goblin_passage()
         before = self.page.url
+        title = card.get_by_role("link", name="Goblin guerriero")
+        expect(title).to_have_attribute("href", "/catalog/monsters/5.5e/goblin-warrior")
+        expect(card.get_by_role("button", name="Espandi")).to_have_count(0)
         self.assertEqual(len(requests), 0)
         with self.page.expect_request("**/dashboard/entry?*"):
-            card.get_by_role("button", name="Espandi").click()
-        expect(card).to_contain_text("CA 15 · PF 10 · GS 1/4")
-        expect(card.locator("mark")).to_have_text("Fuga agile")
+            title.click()
         self.assertIn("at=bonus%2F1", requests[0].request.url)
         requests[0].fulfill(content_type="text/html", body=self.entry_html())
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
-        expect(card).to_contain_text("Caratteristiche")
-        expect(card).to_contain_text("Dettaglio completo")
-        self.assertEqual(card.inner_text().count("Fuga agile"), 1)
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("[data-passage]")).to_be_in_viewport()
+        expect(reader).to_contain_text("Caratteristiche")
+        expect(reader).to_contain_text("Dettaglio completo")
+        reader.get_by_label("Chiudi dettaglio").click()
+        expect(title).to_be_focused()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card).not_to_contain_text("Dettaglio completo")
         self.assertEqual(self.page.url, before)
 
-    def test_C06_expand_rule_owned_by_a_page(self):
-        ref = "/srd/regole/5.5e/combattimento"
+    def test_C06_open_rule_at_pinned_passage(self):
+        ref = "/catalog/rules/5.5e/combat"
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
             {"href": ref, "match": "i gradi non sono cumulativi", "heading": "Copertura", "at": "copertura"},
         ]}))
@@ -877,13 +882,14 @@ class Dashboard(unittest.TestCase):
         self.results.get_by_role("button", name="Fissa Combattimento").click()
         card = self.page.get_by_role("article", name="Combattimento")
         with self.page.expect_request("**/dashboard/entry?*") as request:
-            card.get_by_role("button", name="Espandi").click()
-        self.assertIn("ref=%2Fsrd%2Fregole%2F5.5e%2Fcombattimento", request.value.url)
+            card.get_by_role("link", name="Combattimento").click()
+        self.assertIn("ref=%2Fcatalog%2Frules%2F5.5e%2Fcombat", request.value.url)
         self.assertIn("at=copertura", request.value.url)
-        expect(card.locator("[data-passage]")).to_have_text("Copertura")
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        selected = self.page.get_by_role("dialog").locator("[data-passage]")
+        expect(selected).to_have_text("Copertura")
+        expect(selected).to_be_in_viewport()
 
-    def test_C07_retry_expansion_in_the_same_card(self):
+    def test_C07_retry_reading_without_losing_the_pinned_excerpt(self):
         attempts = []
 
         def entry(route):
@@ -895,49 +901,19 @@ class Dashboard(unittest.TestCase):
 
         self.page.route("**/dashboard/entry?*", entry)
         card = self.goblin_passage()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.get_by_role("alert")).to_contain_text("non disponibile")
+        card.locator("h2 a").click()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.get_by_role("alert")).to_contain_text("non disponibile")
+        reader.get_by_role("button", name="Riprova").click()
+        expect(reader.locator("[data-passage]")).to_be_in_viewport()
+        expect(reader.get_by_role("alert")).to_have_count(0)
+        self.page.keyboard.press("Escape")
         expect(card).to_contain_text("CA 15 · PF 10 · GS 1/4")
         expect(card.locator("mark")).to_have_text("Fuga agile")
-        card.get_by_role("button", name="Riprova").click()
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
-        expect(card.get_by_role("alert")).to_have_count(0)
         self.assertEqual(attempts, [attempts[0]] * 2)
 
-    def test_C08_collapse_returns_to_the_compact_excerpt(self):
-        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
-        card = self.goblin_passage()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
-        card.locator(".desk-card-reading").evaluate("el => el.scrollTop = el.scrollHeight")
-        card.get_by_role("button", name="Riduci").click()
-        expect(card.locator("[data-passage]")).to_have_count(0)
-        expect(card.get_by_text("Dettaglio completo")).to_have_count(0)
-        expect(card.locator("mark")).to_be_in_viewport()
-        expect(card.locator("mark")).to_have_text("Fuga agile")
-        expect(card.get_by_role("button", name="Espandi")).to_have_attribute("aria-expanded", "false")
-
-    def test_C09_reopen_without_network_at_same_position(self):
-        requests = []
-
-        def entry(route):
-            requests.append(route.request.url)
-            route.fulfill(content_type="text/html", body=self.entry_html())
-
-        self.page.route("**/dashboard/entry?*", entry)
-        card = self.goblin_passage()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
-        reading = card.locator(".desk-card-reading")
-        reading.evaluate("el => el.scrollTop = 543")
-        card.get_by_role("button", name="Riduci").click()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.locator("[data-passage]")).to_be_attached()
-        self.assertEqual(reading.evaluate("el => el.scrollTop"), 543)
-        self.assertEqual(len(requests), 1)
-
     def pin_names(self, *names):
-        self.lookup(*({"name": name, "kind": "Glossario", "href": "/srd/glossario/5.5e/" + name.lower()}
+        self.lookup(*({"name": name, "kind": "Glossario", "href": "/catalog/rules/5.5e/" + name.lower()}
                       for name in names))
         for name in names:
             self.query.fill(name[:2].lower())
@@ -967,14 +943,13 @@ class Dashboard(unittest.TestCase):
             };
         }""")
         with self.page.expect_request("**/dashboard/entry?*"):
-            card.get_by_role("button", name="Espandi").click()
-        card.get_by_role("button", name="Chiudi", exact=True).click()
+            card.locator("h2 a").click()
+        self.page.keyboard.press("Escape")
+        expect(card.locator("h2 a")).to_be_focused()
         held[0].fulfill(content_type="text/html", body="<p>Risposta tardiva</p>")
         self.assertTrue(self.page.evaluate("window.entrySignal?.aborted"))
-        expect(card).to_have_count(0)
-        self.results.get_by_role("button", name="Fissa Prono").click()
+        expect(self.page.locator("#desk-reader")).not_to_contain_text("Risposta tardiva")
         expect(card).to_have_count(1)
-        expect(card.get_by_text("Risposta tardiva")).to_have_count(0)
 
     def test_C12_cards_fill_each_column_from_top_to_bottom(self):
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
@@ -1002,18 +977,15 @@ class Dashboard(unittest.TestCase):
                 self.assertAlmostEqual(card["y"], boxes[0]["y"], delta=1)
             self.assertLessEqual(card["y"] + card["height"], bottom + 1)
 
-        first.get_by_role("button", name="Espandi").click()
-        expect(first.locator("[data-passage]")).to_be_in_viewport()
-        neighbor = second.bounding_box()
-        self.assertGreater(neighbor["x"], first.bounding_box()["x"])
-        reading = first.locator(".desk-card-reading")
-        reading.evaluate("el => el.scrollTop = 432")
-        self.assertEqual(reading.evaluate("el => el.scrollTop"), 432)
-        self.assertEqual(second.bounding_box(), neighbor)
+        first.locator("h2 a").click()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("[data-passage]")).to_be_in_viewport()
+        reader.locator(".desk-reader-body").evaluate("el => el.scrollTop = 432")
+        self.page.keyboard.press("Escape")
+        expect(first.locator("h2 a")).to_be_focused()
         self.assertEqual(self.query.bounding_box(), header)
         self.assertEqual(self.page.evaluate("document.scrollingElement.scrollTop"), 0)
-        first.get_by_role("button", name="Riduci").click()
-        self.assertAlmostEqual(second.bounding_box()["y"], boxes[1]["y"], delta=1)
+        self.assertEqual(second.bounding_box(), boxes[1])
 
     def test_C13_extra_columns_scroll_only_inside_the_deck(self):
         first, second, *_, last = self.pin_names(
@@ -1038,8 +1010,8 @@ class Dashboard(unittest.TestCase):
             buttons = card.get_by_role("button")
             self.assertEqual(buttons.evaluate_all(
                 "els => els.map(el => el.getAttribute('aria-label') || el.textContent.trim())"
-            ), ["Chiudi", "Espandi", "Metti da parte"])
-            expect(card.get_by_role("link", name="Apri pagina")).to_be_visible()
+            ), ["Chiudi", "Metti da parte"])
+            expect(card.locator("h2 a")).to_be_visible()
         self.query.press("ArrowDown")
         expect(self.results.get_by_role("link").first).to_be_focused()
         self.page.keyboard.press("ArrowUp")
@@ -1047,15 +1019,15 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Attacco"])
 
     def test_C15_card_link_returns_without_moving_the_card(self):
-        ref = "/srd/glossario/5.5e/attacco"
+        ref = "/catalog/rules/5.5e/attacco"
         html = self.entry_html(f'<a href="{ref}">Attacco</a>')
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=html))
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
         first, second = self.pin_names("Prono", "Attacco")
-        first.get_by_role("button", name="Espandi").click()
-        link = first.get_by_role("link", name="Attacco")
+        first.locator("h2 a").click()
+        link = self.page.get_by_role("dialog").get_by_role("link", name="Attacco")
         expect(link).to_be_in_viewport()
-        body = first.locator(".desk-card-reading")
+        body = self.page.locator(".desk-reader-body")
         top = body.evaluate("el => el.scrollTop")
         self.assertGreater(top, 0)
         link.focus()
@@ -1080,8 +1052,9 @@ class Dashboard(unittest.TestCase):
 
         self.page.route("**/dashboard/entry?*", entry)
         card = self.goblin_passage()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        card.locator("h2 a").click()
+        expect(self.page.locator("#desk-reader [data-passage]")).to_be_in_viewport()
+        self.page.keyboard.press("Escape")
         card.get_by_role("button", name="Metti da parte").click()
         expect(card).to_have_count(0)
         expect(self.page.get_by_text("Dettaglio completo")).to_have_count(0)
@@ -1093,29 +1066,14 @@ class Dashboard(unittest.TestCase):
         expect(item).to_contain_text("2024")
         self.assertEqual(len(requests), 1)
 
-    def test_W02_restore_scroll_after_fetching_again(self):
-        requests = []
-
-        def entry(route):
-            requests.append(route.request.url)
-            route.fulfill(content_type="text/html", body=self.entry_html())
-
-        self.page.route("**/dashboard/entry?*", entry)
-        first, second = self.pin_names("Prono", "Vantaggio")
-        first.get_by_role("button", name="Espandi").click()
-        expect(first.locator("[data-passage]")).to_be_in_viewport()
-        reading = first.locator(".desk-card-reading")
-        reading.evaluate("el => el.scrollTop = 320")
-        first.get_by_role("button", name="Metti da parte").click()
-        expect(second).to_be_focused()
+    def test_W02_restore_the_passage_from_the_drawer(self):
+        card = self.goblin_passage()
+        card.get_by_role("button", name="Metti da parte").click()
         self.drawer().locator("summary").click()
-        self.drawer().get_by_role("button", name="Ripristina Prono").click()
-        expect(first).to_be_focused()
-        expect(self.page.locator(".desk-card h2")).to_have_text(["Vantaggio", "Prono"])
-        first.get_by_role("button", name="Espandi").click()
-        expect(first.locator("[data-passage]")).to_be_attached()
-        self.assertEqual(reading.evaluate("el => el.scrollTop"), 320)
-        self.assertEqual(len(requests), 2)
+        self.drawer().get_by_role("button", name="Ripristina Goblin guerriero").click()
+        expect(card).to_be_focused()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card.locator("h2 a")).to_have_attribute("data-at", "bonus/1")
 
     def test_W03_repin_takes_a_reference_out_of_the_drawer(self):
         card = self.goblin_passage()
@@ -1160,8 +1118,9 @@ class Dashboard(unittest.TestCase):
         self.drawer().get_by_role("button", name="Ripristina Attacco").click()
         self.drawer().locator("summary").click()
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
-        third.get_by_role("button", name="Espandi").click()
-        expect(third.locator("[data-passage]")).to_be_in_viewport()
+        third.locator("h2 a").click()
+        expect(self.page.locator("#desk-reader [data-passage]")).to_be_in_viewport()
+        self.page.keyboard.press("Escape")
         self.page.locator("#landing-search-edition").select_option("5e")
         self.ready()
         context.close()
@@ -1173,7 +1132,7 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
         expect(self.page.locator(".desk-card h2")).to_have_text(["Vantaggio", "Attacco"])
         self.assertEqual([meta[-4:] for meta in self.page.locator(".desk-card small").all_inner_texts()], ["2024", "2024"])
-        expect(self.page.get_by_role("button", name="Espandi", exact=True)).to_have_count(2)
+        expect(self.page.get_by_role("button", name="Espandi", exact=True)).to_have_count(0)
         drawer = self.drawer()
         expect(drawer.locator("summary")).to_contain_text("Cassetto (2)")
         expect(drawer.locator("ul")).to_be_hidden()
@@ -1220,7 +1179,7 @@ class Dashboard(unittest.TestCase):
         card = self.page.get_by_role("article", name="Goblin guerriero")
         expect(card).to_contain_text("Passaggio non più disponibile")
         expect(card).not_to_contain_text("Una voce diversa")
-        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", href)
+        expect(card.locator("h2 a")).to_have_attribute("href", href)
 
     def test_W08_one_failed_restore_retains_its_slot_and_can_retry(self):
         tries = []
@@ -1268,8 +1227,9 @@ class Dashboard(unittest.TestCase):
     def test_W10_local_storage_has_only_identity_title_and_locator(self):
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
         card = self.goblin_passage()
-        card.get_by_role("button", name="Espandi").click()
-        expect(card.locator("[data-passage]")).to_be_in_viewport()
+        card.locator("h2 a").click()
+        expect(self.page.locator("#desk-reader [data-passage]")).to_be_in_viewport()
+        self.page.keyboard.press("Escape")
         self.query.fill("una ricerca privata")
         saved = self.page.evaluate("""() => Object.fromEntries(Object.keys(localStorage)
             .filter(key => key.startsWith('desk.')).map(key => [key, localStorage.getItem(key)]))""")
@@ -1290,12 +1250,12 @@ class Dashboard(unittest.TestCase):
         expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
 
     def test_W12_back_from_a_pinned_page_preserves_both_lists(self):
-        self.page.route(self.base + "/srd/glossario/5.5e/prono", lambda r: r.fulfill(body="Prono"))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html("Prono")))
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Glossario", "available": True}))
         first, second, third = self.pin_names("Prono", "Attacco", "Vantaggio")
         second.get_by_role("button", name="Metti da parte").click()
-        first.get_by_role("link", name="Apri pagina").click()
-        expect(self.page).to_have_url(self.base + "/srd/glossario/5.5e/prono")
+        first.locator("h2 a").click()
+        expect(self.page).to_have_url(self.base + "/catalog/rules/5.5e/prono")
         self.page.go_back(wait_until="domcontentloaded")
         self.ready()
         expect(self.query).to_have_value("va")
@@ -1348,23 +1308,21 @@ class Dashboard(unittest.TestCase):
         expect(self.drawer().locator("summary")).to_be_in_viewport()
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
-    def test_M03_resize_does_not_destroy_reading_offsets(self):
+    def test_M03_resize_keeps_the_reader_and_both_cards(self):
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html", body=self.entry_html()))
         first, second = self.pin_names("Prono", "Vantaggio")
-        for card, offset in ((first, 410), (second, 725)):
-            card.get_by_role("button", name="Espandi").click()
-            expect(card.locator("[data-passage]")).to_be_in_viewport()
-            card.locator(".desk-card-reading").evaluate("(el, y) => el.scrollTop = y", offset)
+        second.locator("h2 a").click()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("[data-passage]")).to_be_in_viewport()
         self.page.set_viewport_size({"width": 390, "height": 844})
-        switcher = self.page.get_by_role("group", name="Cambia scheda")
-        switcher.get_by_role("button", name="Scheda precedente").click()
-        expect(first).to_be_in_viewport(ratio=0.99)
+        expect(reader).to_have_css("width", "390px")
+        expect(reader).to_have_css("height", "844px")
+        reader.get_by_label("Chiudi dettaglio").click()
+        expect(second.locator("h2 a")).to_be_focused()
         self.page.set_viewport_size({"width": 1366, "height": 768})
-        expect(switcher).to_be_hidden()
         expect(self.page.locator(".desk-card h2")).to_have_text(["Prono", "Vantaggio"])
-        for card, offset in ((first, 410), (second, 725)):
+        for card in (first, second):
             expect(card).to_be_in_viewport(ratio=0.99)
-            self.assertEqual(card.locator(".desk-card-reading").evaluate("el => el.scrollTop"), offset)
 
     def test_M04_scrolled_result_tap_hits_the_link(self):
         self.touch_page()
@@ -1454,14 +1412,15 @@ class Dashboard(unittest.TestCase):
         self.page.locator("#landing-search-edition").select_option("5.5e")
         self.ready()
         card = self.page.get_by_role("article", name="Goblin")
-        card.get_by_role("button", name="Espandi").click()
-        card.get_by_role("link", name="Prono").focus()
+        card.locator("h2 a").click()
+        self.page.get_by_role("dialog").get_by_role("link", name="Prono").focus()
         preview = self.page.get_by_role("region", name="Anteprima di Prono")
         expect(preview).to_contain_text("Movimento limitato")
         self.page.keyboard.press("Shift+Enter")
+        self.page.keyboard.press("Escape")
         pinned = self.page.get_by_role("article", name="Prono")
         expect(pinned).to_contain_text("Condizione · 2014")
-        expect(pinned.get_by_role("link", name="Apri pagina")).to_have_attribute("href", old)
+        expect(pinned.locator("h2 a")).to_have_attribute("href", old)
 
     def test_X06_pin_immediately_after_dismissing_preview(self):
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
@@ -1472,18 +1431,19 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Shift+Enter")
         expect(self.page.get_by_role("article", name="Prono")).to_be_focused()
 
-    def test_X07_close_card_also_closes_its_link_chain(self):
+    def test_X07_close_reader_also_closes_its_link_chain(self):
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(content_type="text/html",
-            body='<p><a href="/srd/glossario/5.5e/attacco">Attacco</a></p>'))
+            body='<p><a href="/catalog/rules/5.5e/attacco">Attacco</a></p>'))
         card, second = self.pin_names("Prono", "Attacco")
-        card.get_by_role("button", name="Espandi").click()
-        card.get_by_role("link", name="Attacco").focus()
+        card.locator("h2 a").click()
+        reader = self.page.get_by_role("dialog")
+        reader.get_by_role("link", name="Attacco").focus()
         preview = self.page.get_by_role("region", name="Anteprima di Attacco")
         expect(preview).to_be_visible()
-        card.get_by_role("button", name="Chiudi", exact=True).press("Enter")
-        expect(card).to_have_count(0)
+        reader.get_by_label("Chiudi dettaglio").press("Enter")
         expect(preview).to_have_count(0)
-        expect(second).to_be_focused()
+        expect(card.locator("h2 a")).to_be_focused()
+        expect(second).to_be_visible()
 
     def test_X08_keyboard_preview_returns_to_results_when_tabbing_out(self):
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
@@ -1548,7 +1508,7 @@ class Dashboard(unittest.TestCase):
         from dashboard_metrics import measure_waits
 
         waits = measure_waits(self.browser, self.base, hold_ms=500)
-        self.assertEqual(set(waits), {"cold_names_ms", "passage_ms", "first_expansion_ms"})
+        self.assertEqual(set(waits), {"cold_names_ms", "passage_ms", "first_reader_ms"})
         for point, elapsed in waits.items():
             with self.subTest(point=point):
                 self.assertGreaterEqual(elapsed, 500)
@@ -1560,11 +1520,11 @@ class Dashboard(unittest.TestCase):
         self.page.close()
         checkpoints = measure_lifetimes(self.browser, self.base)
         self.assertEqual(checkpoints["list held"]["lists"], [])
-        self.assertEqual(checkpoints["10 expanded"]["cards"], 10)
+        self.assertEqual(checkpoints["10 pinned"]["cards"], 10)
         for label, sample in checkpoints.items():
             with self.subTest(stage=label):
                 self.assertEqual(sample["lists"], [sample["edition"]] if label != "list held" else [])
-                self.assertEqual(sample["cards"], 10 if label == "10 expanded" else 0)
+                self.assertEqual(sample["cards"], 10 if label == "10 pinned" else 0)
                 self.assertEqual(sample["responses"], 0)
                 self.assertEqual(sample["detached"], 0)
 
@@ -1574,7 +1534,7 @@ class Dashboard(unittest.TestCase):
         self.restore_pins({"href": path, "title": "Goblin guerriero", "edition": "5.5e", "at": "expired"})
         card = self.page.get_by_role("article", name="Goblin guerriero")
         expect(card).to_contain_text("Passaggio non più disponibile")
-        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
+        expect(card.locator("h2 a")).to_have_attribute("href", path)
         expect(card.get_by_role("button", name="Espandi")).not_to_be_visible()
         expect(card.get_by_role("button", name="Riprova")).to_have_count(0)
 
@@ -1685,10 +1645,10 @@ class Dashboard(unittest.TestCase):
         other = self.page.get_by_role("article", name="Prono")
         expect(other).to_be_focused()
         other.get_by_role("button", name="Metti da parte").press("Enter")
-        goblin.get_by_role("button", name="Espandi").press("Enter")
-        expect(goblin.locator("[data-passage] mark")).to_have_text("Fuga agile")
-        expect(goblin.locator("[data-passage] mark")).to_be_in_viewport()
-        goblin.get_by_role("button", name="Riduci").press("Enter")
+        goblin.locator("h2 a").press("Enter")
+        expect(self.page.locator("#desk-reader [data-passage] mark")).to_have_text("Fuga agile")
+        expect(self.page.locator("#desk-reader [data-passage] mark")).to_be_in_viewport()
+        keyboard.press("Escape")
         expect(goblin.locator(".desk-card-compact")).to_have_text(excerpt, use_inner_text=True)
         context.close()
 
@@ -1740,10 +1700,11 @@ class Dashboard(unittest.TestCase):
             self.page.keyboard.press("Shift+Enter")
             card = self.page.get_by_role("article", name=title)
             expect(card.locator("mark")).to_have_text(phrase)
-            card.get_by_role("button", name="Espandi").click()
-            selected = card.locator("mark[data-passage]")
+            card.locator("h2 a").click()
+            selected = self.page.locator("#desk-reader [data-passage] mark, #desk-reader mark[data-passage]")
             expect(selected.first).to_be_in_viewport()
             self.assertEqual("".join(selected.all_inner_texts()), phrase)
+            self.page.keyboard.press("Escape")
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_JourneyAliases_distinguish_same_name_and_rarity(self):
@@ -1854,32 +1815,21 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         self.assertEqual(self.page.evaluate("scrollY"), 0)
 
-    def test_C16_follow_the_active_card_when_its_height_changes_columns(self):
+    def test_C16_reader_leaves_card_positions_untouched(self):
         pending = []
         self.page.route("**/dashboard/entry?*", lambda r: pending.append(r))
         *_, last = self.pin_names("Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce")
         deck = self.page.locator(".desk-cards")
         before = last.bounding_box()
-        self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
-        toggle = last.locator(".desk-expand")
+        title = last.locator("h2 a")
         with self.page.expect_request("**/dashboard/entry?*"):
-            toggle.press("Enter")
-        expect(toggle).to_be_disabled()
-        expect(toggle).to_be_focused()
-        self.page.keyboard.press("Enter")
+            title.press("Enter")
         pending[0].fulfill(content_type="text/html", body=self.entry_html())
-        expect(toggle).to_have_text("Riduci")
-        self.assertEqual(len(pending), 1)
-        expect(last).to_be_in_viewport(ratio=0.99)
-        self.assertGreater(deck.evaluate("el => el.scrollLeft"), 0)
-        expect(toggle).to_be_focused()
-        toggle.press("Enter")
-        expect(last).to_be_in_viewport(ratio=0.99)
+        expect(self.page.locator("#desk-reader [data-passage]")).to_be_visible()
+        self.page.keyboard.press("Escape")
+        expect(title).to_be_focused()
         self.assertEqual(last.bounding_box(), before)
-        expect(toggle).to_be_focused()
-        expect(self.page.locator(".desk-card h2")).to_have_text(
-            ["Prono", "Vantaggio", "Attacco", "Scudo", "Fuga", "Luce"]
-        )
+        self.assertEqual(deck.evaluate("el => el.scrollLeft"), 0)
         self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
 
     def test_C17_a_single_visible_column_still_fills_vertically(self):

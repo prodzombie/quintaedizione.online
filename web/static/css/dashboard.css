@@ -215,11 +215,11 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--color-border); }
 .desk .desk-card h2 { font-size: 1.25rem; padding: 0; line-height: 1.3; }
 .desk-card small { font-size: .82rem; color: var(--desk-muted); }
-.desk-card-reading { overflow: auto; overscroll-behavior: contain; line-height: 1.55; }
-.desk-card-compact { padding: 16px 18px; }
+.desk-card h2 a { color: inherit; }
+.desk-card h2 a:is(:hover, :focus-visible) { color: var(--desk-accent); text-decoration: underline; }
+.desk-card-compact { overflow: auto; overscroll-behavior: contain; line-height: 1.55; padding: 16px 18px; }
 .desk-card-facts { font-weight: 600; }
 .desk-card-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--color-border); }
-.desk-card-actions a { color: var(--desk-accent); text-decoration: underline; font-size: .875rem; margin-left: auto; }
 .desk-card .desk-excerpt { display: block; font-size: 1rem; margin-top: 12px; }
 .desk-card .desk-excerpt b { font-size: .9rem; color: var(--desk-muted); margin-bottom: 4px; }
 .desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
@@ -233,9 +233,6 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border: 1px solid var(--color-border-strong);
   border-radius: 6px;
 }
-.desk-card-entry { padding: 16px 18px; }
-.desk-card-entry :is(p, ul, ol) { margin: 0 0 .85em; }
-.desk-card-entry [data-passage] { box-shadow: inset 3px 0 var(--desk-accent); padding-left: 12px; }
 .desk-card [role="alert"] { color: var(--desk-accent); padding: 8px 18px; font-size: .875rem; }
 .desk-page .desk-card-close {
   float: right;
@@ -332,7 +329,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-table-head h1 { padding: 10px 12px; font-size: .95rem; }
   .desk-card-head { padding: 12px; }
   .desk .desk-card h2 { font-size: 1.1rem; }
-  .desk-card-compact, .desk-card-entry { padding: 12px; }
+  .desk-card-compact { padding: 12px; }
   .desk-card-actions { padding: 6px 10px; flex-wrap: wrap; }
   .desk-page .desk-card-actions button { min-height: 40px; padding: 6px 8px; }
   .desk-drawer summary { padding-inline: 12px; }

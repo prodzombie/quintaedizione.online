@@ -45,11 +45,11 @@ LIFETIMES = """(() => {
         new MutationObserver(changes => {
             for (const change of changes) {
                 for (const node of change.addedNodes) {
-                    if (node.matches?.('.desk-card, .desk-card-entry, .desk-hit, .desk-preview'))
+                    if (node.matches?.('.desk-card, .item-content, .desk-hit, .desk-preview'))
                         views.push(new WeakRef(node));
                 }
             }
-        }).observe(document.querySelector('.desk'), {childList: true, subtree: true});
+        }).observe(document.querySelector('#page-root'), {childList: true, subtree: true});
     });
     window.lifetimes = () => ({
         edition: document.getElementById('landing-search-edition').value,
@@ -114,8 +114,10 @@ def measure_lifetimes(browser, base):
             for i in range(number):
                 hits.nth(i).click()
                 card = cards.nth(i)
-                card.locator(".desk-expand").click()
-                expect(card.locator(".desk-card-entry")).to_be_visible(timeout=15_000)
+                card.locator("h2 a").click()
+                expect(page.locator("#desk-reader article")).to_be_visible(timeout=15_000)
+                page.keyboard.press("Escape")
+                expect(card.locator("h2 a")).to_be_focused()
             query.fill("")
 
         def close_cards():
@@ -140,7 +142,7 @@ def measure_lifetimes(browser, base):
                 query.fill("")
                 sample(f"{i} searches")
         open_cards(10)
-        sample("10 expanded")
+        sample("10 pinned")
         close_cards()
         sample("10 closed")
         for i, edition in enumerate(("5e", "5.5e", "5e", "5.5e", "5e"), start=1):

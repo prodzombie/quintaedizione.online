@@ -199,8 +199,8 @@ def measure_waits(browser, base, hold_ms):
                     timeToPaint("passage_ms", e.timeStamp, ".desk-result mark");
             }, true);
             addEventListener("click", e => {
-                if (e.target.matches(".desk-expand"))
-                    timeToPaint("first_expansion_ms", e.timeStamp, ".desk-card-entry [data-passage]");
+                if (e.target.matches(".desk-card h2 a"))
+                    timeToPaint("first_reader_ms", e.timeStamp, "#desk-reader [data-passage]");
             }, true);
         })()""")
         page.goto(f"{base}/?edition=5.5e", wait_until="domcontentloaded")
@@ -211,9 +211,9 @@ def measure_waits(browser, base, hold_ms):
         expect(page.locator(".desk-result mark").first).to_have_text("metà dei danni subiti")
         field.press("Shift+Enter")
         card = page.get_by_role("article", name="Concentrazione", exact=True)
-        card.get_by_role("button", name="Espandi").click()
-        page.wait_for_function("() => waits.first_expansion_ms")
-        expect(card.locator(".desk-card-entry")).to_contain_text("metà dei danni subiti")
+        card.locator("h2 a").click()
+        page.wait_for_function("() => waits.first_reader_ms")
+        expect(page.locator("#desk-reader")).to_contain_text("metà dei danni subiti")
         waits = page.evaluate("window.waits")
         print("Waits", json.dumps({"hold_ms": hold_ms, **waits}), flush=True)
         return waits
