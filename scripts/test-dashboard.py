@@ -77,22 +77,17 @@ class Dashboard(unittest.TestCase):
     def test_H01_compact_workspace(self):
         self.home()
         expect(self.query).to_be_in_viewport()
-        index = self.page.get_by_role("navigation", name="Tutto il compendio")
-        expect(index).to_be_visible()
-        self.assertLessEqual(index.bounding_box()["width"], 1366 / 4)
+        rail = self.page.get_by_role("complementary", name="Consultazione")
+        self.assertLessEqual(rail.bounding_box()["width"], 1366 / 4)
         expect(self.page.get_by_text("Cerca una voce e fissala qui")).to_be_in_viewport()
         self.page.mouse.wheel(0, 1000)
         expect(self.query).to_be_in_viewport()
 
-    def test_H02_compact_navigation(self):
+    def test_H02_search_replaces_the_index(self):
         self.home()
-        for name, destination in (("Giocare", "/giocare"), ("Preparare", "/preparare"),
-                                  ("Compendio", "/srd"), ("Mostri", "/srd/mostri")):
-            expect(self.page.get_by_role("link", name=name, exact=True)).to_have_attribute("href", destination)
-        self.page.get_by_text("Strumenti", exact=True).click()
-        tools = self.page.get_by_role("navigation", name="Strumenti")
-        for path in ("/combattimenti", "/mappe", "/generatori"):
-            expect(tools.locator(f'a[href="{path}"]')).to_be_visible()
+        expect(self.page.get_by_role("navigation", name="Tutto il compendio")).to_have_count(0)
+        expect(self.page.locator("#landing-search-results")).to_be_empty()
+        expect(self.page.get_by_role("radiogroup", name="Tema")).to_be_visible()
 
     def test_H03_native_form(self):
         page = self.browser.new_page(java_script_enabled=False)
@@ -133,7 +128,8 @@ class Dashboard(unittest.TestCase):
         self.home()
         self.ready()
         self.assertEqual(requests, ["edition=5.5e"])
-        expect(self.page.locator("#desk-count")).to_have_text("1 voce")
+        self.query.fill("pa")
+        expect(self.page.locator(".desk-result")).to_contain_text("Palla di fuoco")
 
     def test_H06_url_over_saved_edition(self):
         requests = self.catalog()
@@ -355,13 +351,12 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#landing-search-results a")).to_contain_text("Palla di fuoco")
         expect(self.page.get_by_text("Risultati parziali")).to_be_hidden()
 
-    def test_N14_whitespace_returns_to_index(self):
+    def test_N14_whitespace_clears_the_results(self):
         self.lookup({"name": "Prono", "kind": "Condizione", "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("p")
-        index = self.page.get_by_role("navigation", name="Tutto il compendio")
-        expect(index).to_be_hidden()
+        expect(self.results.get_by_role("link")).to_have_count(1)
         self.query.fill("    ")
-        expect(index).to_be_visible()
+        expect(self.page.get_by_role("radiogroup", name="Tema")).to_be_visible()
         expect(self.results.get_by_role("link")).to_have_count(0)
 
     def test_T01_names_do_not_wait_for_passages(self):
@@ -1801,7 +1796,7 @@ class Dashboard(unittest.TestCase):
             for label, ratio in ratios:
                 self.assertGreaterEqual(ratio, 4.5, (theme, label, ratio))
 
-    def test_H09_search_uses_only_the_index_column(self):
+    def test_H09_search_uses_only_the_sidebar(self):
         self.home()
         rail = self.page.get_by_role("complementary", name="Consultazione")
         form = self.page.get_by_role("search")
@@ -1812,7 +1807,7 @@ class Dashboard(unittest.TestCase):
         search = form.bounding_box()
         desk = self.page.locator(".desk-table").bounding_box()
         self.assertLessEqual(search["x"] + search["width"], column["x"] + column["width"])
-        self.assertLessEqual(search["y"] + search["height"], self.page.locator("#desk-index").bounding_box()["y"])
+        self.assertLessEqual(search["y"] + search["height"], self.page.locator(".desk-rail").bounding_box()["y"])
         self.assertEqual(desk["y"], 0)
         self.assertEqual(desk["height"], 768)
         self.page.get_by_text("Supporto, crediti e licenze", exact=True).click()

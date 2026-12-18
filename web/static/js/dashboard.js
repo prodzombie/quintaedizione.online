@@ -7,7 +7,6 @@
     const query = document.querySelector('#landing-search-query');
     const partial = document.querySelector('#desk-partial');
     const offline = document.querySelector('#desk-offline');
-    const count = document.querySelector('#desk-count');
     const names = new Map();
     let listRequest;
 
@@ -533,7 +532,6 @@
         names.clear();
         offline.hidden = true;
         desk.dataset.ready = 'false';
-        count.textContent = 'Caricamento…';
         search();
         try {
             const response = await fetch('/dashboard/names?edition=' + edition.value,
@@ -553,12 +551,10 @@
                 else firstByLabel.set(label, item);
                 names.set(item.href, item);
             }
-            count.textContent = names.size === 1 ? '1 voce' : names.size + ' voci';
             desk.dataset.ready = 'true';
             search();
         } catch {
             if (request.signal.aborted) return;
-            count.textContent = '';
             offline.hidden = false;
         }
     }

@@ -1,7 +1,5 @@
 package templates
 
-import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
-
 import pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 
 templ dashboardAssets() {
@@ -37,38 +35,6 @@ templ LandingPage() {
 					</div>
 					<div id="desk-partial" hidden>Risultati parziali</div>
 					<div id="landing-search-results"></div>
-					<nav id="desk-index" aria-label="Tutto il compendio">
-						<h2>Indice <span id="desk-count" role="status"></span></h2>
-						for _, group := range collections.GetGroups() {
-							<section>
-								<h3>{ group.Label }</h3>
-								for _, collection := range group.Collections {
-									<a href={ templ.URL("/srd/" + collection.String()) }>
-										@CollectionIcon(collection.String())
-										{ collections.Registry[collection].Title }
-									</a>
-								}
-							</section>
-						}
-						<section>
-							<h3>Al tavolo</h3>
-							<a href="/srd/area/personaggi">Crea un personaggio</a>
-						</section>
-						<section>
-							<h3>Compendio e strumenti</h3>
-							<a href="/giocare">Giocare</a>
-							<a href="/preparare">Preparare</a>
-							<a href="/srd">Compendio</a>
-							<details class="desk-tools">
-								<summary>Strumenti</summary>
-								<nav aria-label="Strumenti">
-									<a href="/combattimenti">Prepara un incontro</a>
-									<a href="/mappe">Mappe</a>
-									<a href="/generatori">Generatori</a>
-								</nav>
-							</details>
-						</section>
-					</nav>
 					<div class="desk-settings">
 						<a href="/" class="desk-brand">
 							<svg width="21" height="23" viewBox="0 0 28 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">

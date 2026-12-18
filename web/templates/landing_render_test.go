@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestLandingPageProvidesNativeSearchAndTaskNavigation(t *testing.T) {
+func TestLandingPageProvidesSearchWithoutIndex(t *testing.T) {
 	var rendered bytes.Buffer
 	if err := LandingPage().Render(context.Background(), &rendered); err != nil {
 		t.Fatalf("render landing page: %v", err)
@@ -22,42 +22,17 @@ func TestLandingPageProvidesNativeSearchAndTaskNavigation(t *testing.T) {
 		`data-catalog-edition`,
 		`minlength="3"`,
 		`value="5.5e"`,
-		`Giocare`,
-		`Preparare`,
-		`href="/giocare"`,
-		`href="/preparare"`,
-		`Crea un personaggio`,
-		`Prepara un incontro`,
-		`Tutto il compendio`,
+		`id="theme-switcher"`,
+		`Supporto, crediti e licenze`,
+		`Schede fissate`,
 	} {
 		if !strings.Contains(html, expected) {
 			t.Errorf("expected landing page to contain %q", expected)
 		}
 	}
-}
-
-func TestLandingPageLinksToEveryCollection(t *testing.T) {
-	var rendered bytes.Buffer
-	if err := LandingPage().Render(context.Background(), &rendered); err != nil {
-		t.Fatalf("render landing page: %v", err)
-	}
-
-	html := rendered.String()
-	for _, collection := range []string{
-		"classi",
-		"specie",
-		"backgrounds",
-		"talenti",
-		"regole",
-		"glossario",
-		"incantesimi",
-		"equipaggiamenti",
-		"oggetti_magici",
-		"servizi",
-		"mostri",
-	} {
-		if !strings.Contains(html, `/srd/`+collection) {
-			t.Errorf("expected landing page to link collection %q", collection)
+	for _, removed := range []string{`id="desk-index"`, `id="desk-count"`, `class="desk-tools"`, `href="/srd`, `href="/preparare"`, `href="/giocare"`} {
+		if strings.Contains(html, removed) {
+			t.Errorf("landing page still contains %q", removed)
 		}
 	}
 }

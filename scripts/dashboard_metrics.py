@@ -150,7 +150,7 @@ def measure_names(browser, base, edition, hold_ms):
         ready(page)
         data = incoming.value.json()
         source = {item["href"]: item for item in data["items"]}
-        expect(page.locator("#desk-count")).to_have_text(f"{len(source)} voci")
+        assert len(source) == len(data["items"]) and source, "expected unique searchable references"
         report = {
             "edition": edition, "revision": data["revision"], "count": len(source),
             "script": page.locator('script[src*="/dashboard."]').get_attribute("src"),
@@ -193,7 +193,7 @@ def measure_waits(browser, base, hold_ms):
                 }
                 requestAnimationFrame(observe);
             }
-            timeToPaint("cold_names_ms", 0, '.desk[data-ready="true"] #desk-count');
+            timeToPaint("cold_names_ms", 0, '.desk[data-ready="true"] .desk-search');
             addEventListener("input", e => {
                 if (e.target.id === "landing-search-query")
                     timeToPaint("passage_ms", e.timeStamp, ".desk-result mark");
