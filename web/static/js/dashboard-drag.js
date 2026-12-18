@@ -59,12 +59,17 @@ function dashboardDrag(desk, cards, references, dismiss) {
     // and the destination is usable immediately, even during the landing.
     function settle(floating, target) {
         if (reduced.matches || !target.isConnected) return floating.remove();
+        // A release can interrupt the resize halfway between two destinations.
+        const from = floating.getBoundingClientRect();
+        const start = { translate: from.left + 'px ' + from.top + 'px', opacity: 1,
+            width: floating.offsetWidth + 'px', height: floating.offsetHeight + 'px' };
+        floating.style.transition = 'none';
         const box = target.getBoundingClientRect();
         const width = target.matches('.desk-card, .desk-hit') ? box.width : Math.min(210, box.width);
         const end = { translate: box.left + 'px ' + box.top + 'px', rotate: '0deg',
             width: width + 'px', height: box.height + 'px' };
         const animation = floating.animate([
-            { width: floating.offsetWidth + 'px', height: floating.offsetHeight + 'px', opacity: 1 },
+            start,
             { ...end, opacity: .85, offset: .78 },
             { ...end, opacity: 0 }
         ], { duration: 260, easing: 'cubic-bezier(.22,.75,.22,1)' });
@@ -113,6 +118,10 @@ function dashboardDrag(desk, cards, references, dismiss) {
     }
 
     function describe() {
+        if (move.floating) {
+            const area = move.zone?.area || '';
+            if (move.floating.dataset.area !== area) move.floating.dataset.area = area;
+        }
         sidebar.classList.toggle('desk-removing', move.zone?.area === 'remove');
         drawer.classList.toggle('desk-receiving', move.zone === move.stored);
         const description = move.hit.item.name + (move.zone ? ' · ' + destination() : '') +
@@ -246,11 +255,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
     // independently, using the same ordered destinations as the keyboard.
     function pointAt(x, y) {
         const { floating } = move;
-        const left = Math.max(10, Math.min(x - 18, innerWidth - floating.offsetWidth - 10));
         const drawerTop = drawer.getBoundingClientRect().top;
-        const above = y >= drawerTop || pointer.touch || narrow.matches;
-        const top = Math.min(above ? y - floating.offsetHeight - 26 : y - 20, drawerTop - floating.offsetHeight - 20);
-        floating.style.translate = left + 'px ' + Math.max(20, top) + 'px';
+        floating.style.setProperty('--pointer-x', x + 'px');
+        floating.style.setProperty('--pointer-y', y + 'px');
+        floating.style.setProperty('--drawer-top', drawerTop + 'px');
+        floating.toggleAttribute('data-above', y >= drawerTop || pointer.touch || narrow.matches);
         const tilt = Math.max(-3, Math.min(3, (x - pointer.x) * .1));
         if (!reduced.matches) floating.style.rotate = (tilt - 1) + 'deg';
         pointer.x = x;

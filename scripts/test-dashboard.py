@@ -1329,6 +1329,32 @@ class Dashboard(unittest.TestCase):
         self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
         expect(self.query).to_have_value("drago")
 
+    def test_D20_the_held_title_changes_shape_before_release(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        x, y = self.point(grip)
+        mouse = self.page.mouse
+        mouse.move(x, y)
+        mouse.down()
+        mouse.move(x + 12, y)
+        floating = self.page.locator(".desk-float")
+        initial = floating.evaluate("el => el.offsetWidth")
+        deck = self.page.locator(".desk-table")
+        mouse.move(*self.point(deck, x=0.99))
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        self.page.wait_for_function("width => document.querySelector('.desk-float').offsetWidth > width",
+                                    arg=initial)
+        expect(floating.locator("strong")).to_have_text("Drago rosso")
+        mouse.move(*self.point(self.drawer().locator("summary"), x=0.99))
+        self.page.wait_for_function("width => document.querySelector('.desk-float').offsetWidth < width",
+                                    arg=initial)
+        expect(floating).to_be_in_viewport(ratio=0.99)
+        expect(floating.locator("strong")).to_be_visible()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
+        mouse.up()
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+        expect(floating).to_have_count(0)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

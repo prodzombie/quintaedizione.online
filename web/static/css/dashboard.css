@@ -246,8 +246,16 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   border-left: 3px solid var(--desk-accent);
   box-shadow: var(--shadow-xl);
   line-height: 1.35;
-  transition: rotate 140ms ease-out;
+  /* Percentages follow the live size, including a title wrapping between frames. */
+  translate: clamp(10px, var(--pointer-x) - 18px, 100vw - 100% - 10px)
+             max(20px, min(var(--pointer-y) - var(--grip-y, 20px), var(--drawer-top) - 100% - 20px));
   transform-origin: 18px 20px;
+}
+.desk-float[data-above] { --grip-y: calc(100% + 26px); }
+.desk-float[data-area="table"] { width: min(348px, 85vw); }
+.desk-float[data-area="drawer"] { width: min(240px, 85vw); }
+@media (prefers-reduced-motion: no-preference) {
+  .desk-float { transition: rotate 140ms ease-out, width 160ms ease-out; }
 }
 .desk-float::before { grid-row: span 2; color: var(--desk-accent); }
 .desk-float strong {
