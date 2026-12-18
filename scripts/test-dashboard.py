@@ -1502,6 +1502,27 @@ class Dashboard(unittest.TestCase):
         for card in (first, second):
             expect(card).to_be_in_viewport(ratio=0.99)
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_reach_third_result_with_only_the_results_rail(self):
+        for width, height in ((1280, 800), (402, 874)):
+            with self.subTest(width=width):
+                if width == 402:
+                    self.touch_page()
+                self.page.set_viewport_size({"width": width, "height": height})
+                self.home()
+                self.ready()
+                self.query.fill("fuoco")
+                # A locator click could scroll a clipping ancestor for us.
+                result = self.page.locator("#landing-search-results a").nth(2)
+                self.assertTrue(result.evaluate("""link => {
+                    const rail = link.closest('.desk-rail');
+                    const offset = link.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+                    rail.scrollBy({top: offset - rail.clientHeight / 2, behavior: 'instant'});
+                    const box = link.getBoundingClientRect();
+                    const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+                    return link.contains(target);
+                }"""))
+
     def test_M04_scrolled_result_tap_hits_the_link(self):
         self.touch_page()
         self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/catalog/rules/5.5e/{i}"}
@@ -1995,6 +2016,29 @@ class Dashboard(unittest.TestCase):
             self.assertGreaterEqual(len(ratios), 3)
             for label, ratio in ratios:
                 self.assertGreaterEqual(ratio, 4.5, (theme, label, ratio))
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_reader_copies_a_desktop_selection_and_respects_touch(self):
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                if touch:
+                    self.touch_page()
+                self.page.add_init_script("""
+                    window.copied = 'untouched';
+                    Object.defineProperty(navigator, 'clipboard', {value: {
+                        writeText: async text => { window.copied = text; }
+                    }});
+                """)
+                self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
+                selected = self.page.get_by_text("Lancio", exact=True).evaluate("""term => {
+                    const group = term.parentElement;
+                    const selection = window.getSelection();
+                    selection.selectAllChildren(group);
+                    group.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+                    return selection.toString();
+                }""")
+                self.assertIn("Tempo di lancio\nazione", selected)
+                self.assertEqual(self.page.evaluate("window.copied"), "untouched" if touch else selected)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_copy_from_the_reader_without_clipboard_access(self):
