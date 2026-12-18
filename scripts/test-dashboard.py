@@ -1,5 +1,6 @@
 """Exercise the homepage with Playwright. Set BASE_URL for a running catalog stack."""
 
+import argparse
 import os
 from pathlib import Path
 import socket
@@ -11,6 +12,18 @@ import unittest
 from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
+
+
+if __name__ == "__main__":
+    options = argparse.ArgumentParser(add_help=False)
+    options.add_argument("--base-url", default=os.environ.get("BASE_URL"))
+    options.add_argument("--browser", choices=("chromium", "webkit", "firefox"))
+    args, remaining = options.parse_known_args()
+    if args.base_url:
+        os.environ["BASE_URL"] = args.base_url
+    if args.browser:
+        os.environ["DASHBOARD_BROWSER"] = args.browser
+    sys.argv[1:] = remaining
 
 
 class Dashboard(unittest.TestCase):
@@ -172,6 +185,37 @@ class Dashboard(unittest.TestCase):
         self.home()
         self.ready()
         self.results = self.page.locator("#landing-search-results")
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_every_title_and_alias_reaches_its_own_result(self):
+        for edition in ("5e", "5.5e"):
+            with self.page.expect_response("**/dashboard/names?edition=" + edition) as response:
+                self.home("?edition=" + edition)
+            self.ready()
+            items = response.value.json()["items"]
+            self.assertTrue(items)
+            # Exercise the actual input handler. Avoid a full-text request and
+            # browser history write for each of the thousands of name searches.
+            missing = self.query.evaluate("""(query, items) => {
+                const results = document.querySelector('#landing-search-results');
+                const missing = [];
+                window.fetch = () => Promise.resolve(Response.json({items: []}));
+                history.replaceState = () => {};
+                for (const {name, alias, href} of items) {
+                    for (const title of new Set([name, alias].filter(Boolean))) {
+                        query.value = title;
+                        query.dispatchEvent(new Event('input'));
+                        const found = () => Array.from(results.querySelectorAll('a'))
+                            .some(link => link.getAttribute('href') === href);
+                        while (!found() && results.querySelector('.desk-more')) {
+                            results.querySelector('.desk-more').click();
+                        }
+                        if (!found()) missing.push({title, href});
+                    }
+                }
+                return missing;
+            }""", items)
+            self.assertEqual(missing, [], edition)
 
     def test_N01_prefixes_without_network(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"},
