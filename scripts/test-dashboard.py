@@ -1253,6 +1253,18 @@ class Dashboard(unittest.TestCase):
         self.drawer().locator("summary").click()
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
+    def test_D15_the_first_card_lands_where_the_placeholder_was(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.point(self.page.locator(".desk-table"), x=0.75))
+        slot = self.page.locator(".desk-slot").bounding_box()
+        self.page.mouse.up()
+        card = self.page.get_by_role("article", name="Drago rosso").bounding_box()
+        for measure in ("x", "y", "width"):
+            self.assertAlmostEqual(slot[measure], card[measure], delta=1)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

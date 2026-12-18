@@ -166,8 +166,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const mobile = narrow.matches && zone?.area === 'table';
         makeRoom(slot.hidden || mobile ? [] : zone.items.slice(index));
         if (slot.hidden) return;
+        slot.toggleAttribute('data-empty-column', zone.area === 'table' && !zone.items.length);
         if (mobile && row.firstElementChild) {
-            const box = (row.firstElementChild ? row : empty).getBoundingClientRect();
+            const box = row.getBoundingClientRect();
             const before = zone.items[index];
             const after = zone.items[index - 1];
             const right = after && (!before || after.getBoundingClientRect().right > box.left);

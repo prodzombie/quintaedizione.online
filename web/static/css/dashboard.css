@@ -450,7 +450,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-page .desk-switch button:disabled { opacity: .38; }
 @media (width > 640px) {
   /* Keep the section heading accessible without taking space from the cards. */
-  .desk-table:has(.desk-card) .desk-table-head {
+  .desk-moving .desk-table-head, .desk-table:has(.desk-card) .desk-table-head {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -465,6 +465,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
     scroll-padding-inline: var(--card-gap);
   }
   .desk-cards:has(.desk-column) { flex-flow: row nowrap; }
+  .desk-slot[data-empty-column] { height: min(160px, 30dvh); }
   .desk-column {
     display: flex;
     flex-direction: column;
