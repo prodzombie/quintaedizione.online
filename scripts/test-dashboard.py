@@ -1965,10 +1965,11 @@ class Dashboard(unittest.TestCase):
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V08_reader_links_and_edition_are_legible_in_both_themes(self):
         self.page.set_default_timeout(12000)
-        self.page.goto(self.base + "/catalog/monsters/5.5e/goblin-warrior", wait_until="domcontentloaded")
         article = self.page.locator("article[data-catalog-resource]")
         for theme in ("Chiaro", "Scuro"):
+            self.home()
             self.page.get_by_role("radio", name=theme).press("Space")
+            self.page.goto(self.base + "/catalog/monsters/5.5e/goblin-warrior", wait_until="domcontentloaded")
             self.page.wait_for_function("dark => document.documentElement.classList.contains('dark') === dark",
                                         arg=theme == "Scuro")
             self.page.evaluate("() => Promise.all(document.getAnimations().map(anim => anim.finished))")
