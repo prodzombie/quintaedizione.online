@@ -1001,14 +1001,15 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_have_count(3)
         self.move_by_key(self.results, "Drago verde", "ArrowDown")
         self.query.fill("rosso")
-        before = self.page.url
+        before = self.base + "/?edition=5.5e&q=rosso"
+        expect(self.page).to_have_url(before)
         self.drawer().locator("summary").click()
         self.move_by_key(self.drawer(), "Drago verde", "ArrowLeft", "ArrowLeft", "ArrowLeft")
         expect(self.drawer().locator("summary")).to_contain_text("Cassetto (0)")
         expect(self.query).to_be_focused()
         expect(self.query).to_have_value("rosso")
         expect(self.results.get_by_role("link")).to_have_count(1)
-        self.assertEqual(self.page.url, before)
+        expect(self.page).to_have_url(before)
 
     def point(self, locator, x=0.5, y=0.5):
         box = locator.bounding_box()
