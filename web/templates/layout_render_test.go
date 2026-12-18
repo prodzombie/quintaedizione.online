@@ -1,34 +1,11 @@
 package templates
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/a-h/templ"
-	pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 )
-
-func TestSiteLayoutIsStableAcrossPreferenceCookies(t *testing.T) {
-	handler := pkgweb.ThemeMiddleware(pkgweb.PatreonBannerMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := SiteLayout("", "", "", templ.NopComponent).Render(r.Context(), w); err != nil {
-			t.Fatalf("render site layout: %v", err)
-		}
-	})))
-
-	plain := httptest.NewRecorder()
-	handler.ServeHTTP(plain, httptest.NewRequest("GET", "/", nil))
-	personalized := httptest.NewRecorder()
-	r := httptest.NewRequest("GET", "/", nil)
-	r.AddCookie(&http.Cookie{Name: "theme", Value: "dark"})
-	r.AddCookie(&http.Cookie{Name: "patreon_banner_dismissed", Value: "1"})
-	handler.ServeHTTP(personalized, r)
-
-	if plain.Body.String() != personalized.Body.String() {
-		t.Fatal("cacheable layout must not vary with preference cookies")
-	}
-}
 
 func TestSiteLayoutUsesTaskOrientedNavigation(t *testing.T) {
 	var rendered strings.Builder

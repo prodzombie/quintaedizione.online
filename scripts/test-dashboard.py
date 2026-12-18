@@ -118,6 +118,22 @@ class Dashboard(unittest.TestCase):
         self.query.focus()
         expect(self.page.get_by_role("search")).to_have_css("outline-style", "solid")
 
+    def test_preference_cookies_work_across_tools_and_catalog(self):
+        plain = self.page.goto(self.base + "/preparare", wait_until="domcontentloaded").body()
+        banner = self.page.locator("#patreon-banner")
+        expect(banner).to_be_visible()
+        banner.get_by_role("button", name="Chiudi").click()
+        expect(banner).to_be_hidden()
+        self.page.get_by_role("radio", name="Scuro").press("Space")
+        self.page.evaluate("localStorage.clear()")
+        # The cacheable HTML stays identical for readers with preferences.
+        self.assertEqual(self.page.request.get(self.base + "/preparare").body(), plain)
+        self.home()
+        expect(self.page.locator("html")).to_have_class("dark")
+        self.page.goto(self.base + "/giocare", wait_until="domcontentloaded")
+        expect(self.page.get_by_role("radio", name="Scuro")).to_be_checked()
+        expect(banner).to_be_hidden()
+
     def catalog(self, *rows):
         requests = []
 

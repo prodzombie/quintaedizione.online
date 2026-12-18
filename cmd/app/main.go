@@ -226,8 +226,6 @@ func main() {
 
 	var handler http.Handler = mux
 	handler = pkgweb.CompressionMiddleware(handler)
-	handler = pkgweb.ThemeMiddleware(handler)
-	handler = pkgweb.PatreonBannerMiddleware(handler)
 	handler = pkgweb.CORSMiddleware(handler)
 	handler = pkgweb.RateLimitMiddleware(rateLimiter)(handler)
 	handler = pkgweb.SecurityMiddleware(handler)
