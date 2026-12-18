@@ -795,6 +795,30 @@ class Dashboard(unittest.TestCase):
         preview.get_by_role("button", name="Fissa", exact=True).click()
         return self.page.get_by_role("article", name="Goblin guerriero")
 
+    def test_pin_current_passage_from_reader(self):
+        ref = "/catalog/monsters/5e/goblin"
+        hit = {"href": ref, "match": "Fuga agile", "at": "bonus/1"}
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [hit]}))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body='<article><h1>Goblin</h1><p data-passage>Fuga agile</p></article>'))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            **hit, "kind": "Mostro", "available": True, "name": "Goblin", "facts": "CA 15"}))
+        self.catalog({"name": "Goblin", "kind": "Mostro", "href": ref, "facts": "CA 15"})
+        self.home("?edition=5e")
+        self.ready()
+        self.query.fill("fuga")
+        self.page.locator(".desk-result mark").click()
+        dialog = self.page.get_by_role("dialog")
+        dialog.get_by_role("button", name="Fissa", exact=True).click()
+        expect(dialog.get_by_role("button", name="Fissata", exact=True)).to_be_disabled()
+        self.page.keyboard.press("Escape")
+        card = self.page.get_by_role("article", name="Goblin")
+        expect(card).to_contain_text("Mostro · 2014")
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(card.locator("h2 a")).to_have_attribute("data-at", hit["at"])
+        card.locator("h2 a").click()
+        expect(dialog.get_by_role("button", name="Fissata", exact=True)).to_be_disabled()
+
     def test_C02_pin_freezes_the_bonus_action(self):
         card = self.goblin_passage()
         self.query.fill("prono")

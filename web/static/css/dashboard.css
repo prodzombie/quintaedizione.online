@@ -361,6 +361,15 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   gap: 4px;
   padding: 6px 12px;
 }
+.desk-reader-head .desk-pin {
+  display: flex;
+  gap: 5px;
+  width: auto;
+  padding-inline: 8px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.desk-reader-head .desk-pin:disabled { color: var(--desk-muted); cursor: default; background: none; }
 .desk-reader-close {
   display: grid;
   place-items: center;

@@ -2,9 +2,30 @@
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
     'use strict';
-    const { beforeOpen, beforeClose, afterClose, bindEntryLinks } = handlers;
+    const { beforeOpen, beforeClose, afterClose, bindEntryLinks, pinTemplate, pinEntry, isPinned } = handlers;
     const body = dialog.querySelector('.desk-reader-body');
     const close = dialog.querySelector('.desk-reader-close');
+    const save = pinTemplate.cloneNode(true);
+    const label = document.createElement('span');
+    save.append(label);
+    save.hidden = true;
+    close.before(save);
+
+    function showPin(state) {
+        save.hidden = false;
+        save.disabled = isPinned(state.ref);
+        label.textContent = save.disabled ? 'Fissata' : 'Fissa';
+        save.title = label.textContent;
+        save.setAttribute('aria-label', label.textContent);
+    }
+
+    save.addEventListener('click', () => {
+        const state = history.state.reader;
+        pinEntry(state, dialog.getAttribute('aria-label'));
+        showPin(state);
+        body.focus({ preventScroll: true });
+    });
+
     const homeTitle = dialog.dataset.homeTitle;
     let request;
     let source;
@@ -16,6 +37,7 @@ function dashboardReader(dialog, handlers) {
             dialog.setAttribute('aria-label', heading.textContent);
             document.title = heading.textContent + ' — quintaedizione.online';
         }
+        showPin(state);
         initHeadingAnchors();
         bindEntryLinks(body, state.ref.split('/')[3]);
         const target = document.getElementById(location.hash.slice(1)) ||
@@ -31,6 +53,7 @@ function dashboardReader(dialog, handlers) {
         request?.abort();
         const controller = request = new AbortController();
         body.scrollTop = 0;
+        save.hidden = true;
         body.textContent = 'Caricamento…';
         body.setAttribute('aria-busy', 'true');
         dialog.setAttribute('aria-label', 'Dettaglio');
@@ -68,6 +91,7 @@ function dashboardReader(dialog, handlers) {
         body.replaceChildren();
         document.title = homeTitle;
         afterClose(source);
+        source = null;
         closing = false;
     }
 

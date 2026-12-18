@@ -242,5 +242,5 @@ function dashboardCards(desk, dismiss, showPassage) {
     }
 
     restoreWorkspace();
-    return pin;
+    return { pin, isPinned: href => pins.has(href) };
 }
