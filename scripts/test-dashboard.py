@@ -535,6 +535,45 @@ class Dashboard(unittest.TestCase):
         expect(link).to_be_focused()
         expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
 
+    def test_reader_history_keeps_subclass_and_both_scroll_positions(self):
+        first = "/catalog/subclasses/5e/life?class_slug=cleric"
+        second = "/catalog/classes/5e/cleric"
+
+        def entry(route):
+            link = f'<a href="{second}">Chierico</a>'
+            if "subclasses" in route.request.url:
+                self.assertIn("class_slug%3Dcleric", route.request.url)
+                article = self.entry_html(link)
+            else:
+                article = self.entry_html("Chierico")
+            route.fulfill(content_type="text/html", body=article)
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.catalog({"name": "Dominio della vita", "kind": "Sottoclasse", "href": first})
+        self.home("?edition=5e&q=do")
+        self.ready()
+        self.page.locator(".desk-result").click()
+        dialog = self.page.get_by_role("dialog")
+        reading = dialog.locator(".desk-reader-body")
+        expect(dialog.get_by_text("Chierico", exact=True)).to_be_in_viewport()
+        top = reading.evaluate("el => el.scrollTop")
+        reading.get_by_role("link", name="Chierico").click()
+        expect(self.page).to_have_url(self.base + second)
+        expect(dialog.locator("[data-passage]")).to_have_text("Chierico")
+        reading.evaluate("el => el.scrollTop = 432")
+        self.page.go_back()
+        expect(self.page).to_have_url(self.base + first)
+        expect(reading.get_by_role("link", name="Chierico")).to_be_visible()
+        self.assertAlmostEqual(reading.evaluate("el => el.scrollTop"), top, delta=1)
+        self.page.go_forward()
+        expect(self.page).to_have_url(self.base + second)
+        expect(dialog.locator("[data-passage]")).to_have_text("Chierico")
+        self.assertEqual(reading.evaluate("el => el.scrollTop"), 432)
+        self.page.keyboard.press("Escape")
+        expect(self.page).to_have_url(self.base + "/?edition=5e&q=do")
+        expect(self.query).to_have_value("do")
+        expect(self.page.locator(".desk-result")).to_be_focused()
+
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
         self.query.fill("pa")

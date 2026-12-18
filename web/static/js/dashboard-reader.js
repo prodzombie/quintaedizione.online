@@ -30,6 +30,15 @@ function dashboardReader(dialog, handlers) {
     let request;
     let source;
     let closing = false;
+    // popstate fires after the browser has selected the destination. Keep
+    // the outgoing offset by depth without retaining articles or responses.
+    const offsets = [];
+    let displayedDepth;
+
+    function rememberPosition() {
+        if (displayedDepth != null) offsets[displayedDepth] = body.scrollTop;
+        displayedDepth = undefined;
+    }
 
     function display(state) {
         const heading = body.querySelector('h1,h2');
@@ -43,8 +52,10 @@ function dashboardReader(dialog, handlers) {
         const target = document.getElementById(location.hash.slice(1)) ||
             body.querySelector('[data-passage]');
         body.focus({ preventScroll: true });
-        body.scrollTop = state.top ?? 0;
-        if (state.top == null && target && body.contains(target)) {
+        displayedDepth = state.depth;
+        const top = offsets[state.depth] ?? state.top;
+        body.scrollTop = top ?? 0;
+        if (top == null && target && body.contains(target)) {
             target.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
     }
@@ -66,6 +77,7 @@ function dashboardReader(dialog, handlers) {
             const html = await response.text();
             if (controller.signal.aborted) return;
             // Only the same-origin, server-rendered entry fragment is inserted here.
+            body.removeAttribute('aria-busy');
             body.innerHTML = html;
             display(state);
         } catch {
@@ -86,6 +98,7 @@ function dashboardReader(dialog, handlers) {
 
     function hide() {
         request?.abort();
+        displayedDepth = undefined;
         beforeClose();
         dialog.close();
         body.replaceChildren();
@@ -119,6 +132,7 @@ function dashboardReader(dialog, handlers) {
         }
     });
     window.addEventListener('popstate', event => {
+        rememberPosition();
         const state = event.state?.reader;
         if (closing && state) {
             history.replaceState(null, '', state.home);
@@ -142,6 +156,7 @@ function dashboardReader(dialog, handlers) {
         }
         if (!/^\/catalog\/[\w-]+\/(5e|5\.5e)\/[^/]+$/.test(link.pathname)) return;
         event.preventDefault();
+        rememberPosition();
         const previous = history.state?.reader;
         if (previous) history.replaceState({ reader: { ...previous, top: body.scrollTop } }, '');
         const hit = beforeOpen(link);
@@ -151,6 +166,7 @@ function dashboardReader(dialog, handlers) {
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };
+        offsets.length = state.depth;
         history.pushState({ reader: state }, '', link.href);
         read(state);
     });
