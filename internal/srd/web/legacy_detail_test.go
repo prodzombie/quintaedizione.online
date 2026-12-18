@@ -8,7 +8,7 @@ import (
 
 func TestRedirectHistoricalDetails(t *testing.T) {
 	mux := http.NewServeMux()
-	RegisterLegacyRedirects(mux, "5.5e")
+	RegisterLegacyRedirects(mux)
 	for path, want := range map[string]string{
 		"/srd":            "/",
 		"/srd/":           "/",
@@ -19,6 +19,8 @@ func TestRedirectHistoricalDetails(t *testing.T) {
 		"/search/dropdown?q=luce":                              "/?q=luce",
 		"/srd/search/dropdown?q=luce":                          "/?q=luce",
 		"/search?q=prono":                                      "/?q=prono",
+		"/srd/mostri/goblin":                                   "/catalog/monsters/5e/goblin",
+		"/srd/animali/scorpione-gigante":                       "/catalog/monsters/5.5e/giant-scorpion",
 		"/srd/glossario/concentrazione":                        "/catalog/rules/5.5e/glossary-concentration",
 		"/srd/glossario/inesistente":                           "",
 		"/srd/inesistente":                                     "",

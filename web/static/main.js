@@ -644,7 +644,7 @@ function initCopyMarkdownButton() {
 		if (catalogCopyBtn) {
 			e.preventDefault();
 			var format = catalogCopyBtn.getAttribute('data-copy-catalog');
-			var payload = document.getElementById(format === 'markdown' ? 'catalog-markdown' : 'catalog-json');
+			var payload = catalogCopyBtn.closest('article').querySelector(format === 'markdown' ? '#catalog-markdown' : '#catalog-json');
 			var raw = payload && payload.textContent;
 			if (!raw) {
 				showCopyMessage(catalogCopyBtn, 'Nessun contenuto da copiare', 'error');

@@ -8,7 +8,7 @@ import (
 )
 
 // RegisterLegacyRedirects keeps bookmarks working without mounting the SRD viewer.
-func RegisterLegacyRedirects(mux *http.ServeMux, defaultEdition string) {
+func RegisterLegacyRedirects(mux *http.ServeMux) {
 	for _, path := range []string{"/srd", "/srd/{$}", "/srd/area/{area}", "/search", "/search/dropdown", "/srd/search", "/srd/search/dropdown"} {
 		mux.HandleFunc("GET "+path, redirectToSearch)
 	}
@@ -18,12 +18,8 @@ func RegisterLegacyRedirects(mux *http.ServeMux, defaultEdition string) {
 	}
 	mux.Handle("GET /srd/sitemap.xml", http.RedirectHandler("/sitemap.xml", http.StatusMovedPermanently))
 	mux.Handle("GET /srd/robots.txt", http.RedirectHandler("/robots.txt", http.StatusMovedPermanently))
-	mux.HandleFunc("GET /srd/{collection}/{slug}", func(w http.ResponseWriter, r *http.Request) {
-		redirectDetail(w, r, "/srd/"+r.PathValue("collection")+"/"+defaultEdition+"/"+r.PathValue("slug"))
-	})
-	mux.HandleFunc("GET /srd/{collection}/{source}/{slug}", func(w http.ResponseWriter, r *http.Request) {
-		redirectDetail(w, r, r.URL.Path)
-	})
+	mux.HandleFunc("GET /srd/{collection}/{slug}", redirectDetail)
+	mux.HandleFunc("GET /srd/{collection}/{source}/{slug}", redirectDetail)
 }
 
 func redirectToSearch(w http.ResponseWriter, r *http.Request) {
@@ -42,8 +38,8 @@ func redirectToSearch(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target.String(), http.StatusMovedPermanently)
 }
 
-func redirectDetail(w http.ResponseWriter, r *http.Request, path string) {
-	to := legacy.Target(path)
+func redirectDetail(w http.ResponseWriter, r *http.Request) {
+	to := legacy.Target(r.URL.Path)
 	if to == "" {
 		http.NotFound(w, r)
 		return

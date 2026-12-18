@@ -187,8 +187,8 @@
   text-decoration: underline;
 }
 
-/* SRD Content Preview */
-.roll-result-preview-wrapper {
+/* Catalog article loaded for a roll */
+.roll-result-preview {
   margin-top: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -196,11 +196,6 @@
   box-shadow: var(--shadow-sm);
   text-align: left;
   animation: slideInUp 0.3s ease-out;
-}
-.roll-result-preview-wrapper:has(.roll-result-preview:empty) {
-  display: none;
-}
-.roll-result-preview {
   padding: var(--space-4);
   font-size: var(--text-sm);
   max-height: 400px;
@@ -208,9 +203,6 @@
 }
 .roll-result-preview:empty {
   display: none;
-}
-.roll-result-copy-btn {
-  margin: 0 var(--space-4) var(--space-4);
 }
 
 @keyframes slideInUp {

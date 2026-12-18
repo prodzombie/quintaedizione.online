@@ -185,7 +185,7 @@ func main() {
 		w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://quintaedizione.online/</loc><priority>1.0</priority></url><url><loc>https://quintaedizione.online/giocare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/preparare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/combattimenti</loc><priority>0.9</priority></url></urlset>`))
 	})
 
-	web.RegisterLegacyRedirects(mux, defaultEdition)
+	web.RegisterLegacyRedirects(mux)
 
 	editions := []combatTemplates.EditionOption{
 		{SourceID: "srd-5.5e", Name: "SRD 5.2.1 (2024)", ShortName: "5.5e", Ruleset: "2024", IsDefault: true},

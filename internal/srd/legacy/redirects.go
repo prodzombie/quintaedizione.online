@@ -33,7 +33,32 @@ func load() (map[string]string, map[string]string) {
 	return targets, aliases
 }
 
-func Target(oldPath string) string { return destinations[oldPath] }
+// Target resolves both published edition-specific links and the earlier
+// unversioned paths still present in generator tables. Some of those entries
+// exist only in 2014. An explicit edition is never changed.
+func Target(oldPath string) string {
+	if to := destinations[oldPath]; to != "" {
+		return to
+	}
+	relative, ok := strings.CutPrefix(oldPath, "/srd/")
+	if !ok {
+		return ""
+	}
+	group, slug, ok := strings.Cut(relative, "/")
+	if !ok || strings.Contains(slug, "/") {
+		return ""
+	}
+	switch group {
+	case "animali":
+		group = "mostri"
+	case "armi", "armature":
+		group = "equipaggiamenti"
+	}
+	if to := destinations["/srd/"+group+"/5.5e/"+slug]; to != "" {
+		return to
+	}
+	return destinations["/srd/"+group+"/5e/"+slug]
+}
 
 func Paths() iter.Seq[string] { return maps.Keys(destinations) }
 

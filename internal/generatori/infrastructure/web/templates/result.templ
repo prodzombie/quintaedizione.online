@@ -1,6 +1,19 @@
 package templates
 
-import "github.com/emiliopalmerini/quintaedizione.online/internal/generatori/domain"
+import (
+	"net/url"
+	"strings"
+
+	"github.com/emiliopalmerini/quintaedizione.online/internal/generatori/domain"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
+)
+
+func generatorLink(link string) string {
+	if strings.HasPrefix(link, "/srd/") {
+		return legacy.Target(link)
+	}
+	return link
+}
 
 templ Result(result domain.RollResult) {
 	<div class="roll-result-value">
@@ -8,8 +21,8 @@ templ Result(result domain.RollResult) {
 			<div class="roll-entries">
 				for _, entry := range result.Entries {
 					<span class="roll-entry-label">{ entry.Column }</span>
-					if entry.Link != "" {
-						<a href={ templ.SafeURL(entry.Link) } class="roll-entry-value roll-entry-link">{ entry.Value }</a>
+					if href := generatorLink(entry.Link); href != "" {
+						<a href={ href } class="roll-entry-value roll-entry-link">{ entry.Value }</a>
 					} else {
 						<span class="roll-entry-value">{ entry.Value }</span>
 					}
@@ -18,8 +31,8 @@ templ Result(result domain.RollResult) {
 			@resultPreview(result.Entries)
 		} else {
 			for _, entry := range result.Entries {
-				if entry.Link != "" {
-					<p><a href={ templ.SafeURL(entry.Link) } class="roll-entry-link">{ entry.Value }</a></p>
+				if href := generatorLink(entry.Link); href != "" {
+					<p><a href={ href } class="roll-entry-link">{ entry.Value }</a></p>
 				} else {
 					<p>{ entry.Value }</p>
 				}
@@ -31,19 +44,8 @@ templ Result(result domain.RollResult) {
 
 templ resultPreview(entries []domain.RollEntry) {
 	for _, entry := range entries {
-		if entry.Link != "" {
-			<div class="roll-result-preview-wrapper" data-md-section>
-				<div
-					class="roll-result-preview"
-					hx-get={ entry.Link }
-					hx-trigger="load"
-					hx-select=".item-content"
-					hx-swap="innerHTML"
-				></div>
-				<button type="button" class="btn btn-primary roll-result-copy-btn">
-					Copia
-				</button>
-			</div>
+		if href := generatorLink(entry.Link); strings.HasPrefix(href,"/catalog/") {
+			<div class="roll-result-preview" hx-get={ "/dashboard/entry?ref=" + url.QueryEscape(href) } hx-trigger="load"></div>
 		}
 	}
 }
