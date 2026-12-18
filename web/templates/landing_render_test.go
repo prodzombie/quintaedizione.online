@@ -30,7 +30,7 @@ func TestLandingPageProvidesSearchWithoutIndex(t *testing.T) {
 			t.Errorf("expected landing page to contain %q", expected)
 		}
 	}
-	for _, removed := range []string{`id="desk-index"`, `id="desk-count"`, `class="desk-tools"`, `href="/srd`, `href="/preparare"`, `href="/giocare"`} {
+	for _, removed := range []string{`htmx.min`, `id="page-loading"`, `id="desk-index"`, `id="desk-count"`, `class="desk-tools"`, `href="/srd`, `href="/preparare"`, `href="/giocare"`} {
 		if strings.Contains(html, removed) {
 			t.Errorf("landing page still contains %q", removed)
 		}

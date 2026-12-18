@@ -1519,6 +1519,15 @@ class Dashboard(unittest.TestCase):
             expect(self.page.locator(".desk")).to_have_count(0)
         self.assertEqual(requests, [])
 
+    def test_dashboard_bundle_only_has_current_search_and_reader(self):
+        self.home()
+        css = self.page.locator('link[rel="stylesheet"][href^="/static/"]').first
+        bundle = self.page.request.get(self.base + css.get_attribute("href")).text()
+        self.assertIn(".desk-result", bundle)
+        self.assertIn(".desk-reader-body", bundle)
+        for selector in (".collection-grid", ".search-dropdown", ".filter-overlay", ".stat-block", ".version-switcher"):
+            self.assertNotIn(selector, bundle, selector)
+
     def test_retired_srd_lists_redirect_to_dashboard_search(self):
         for path, target in [
             ("/srd", "/"),

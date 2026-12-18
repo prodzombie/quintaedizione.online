@@ -132,8 +132,6 @@ func main() {
 	criticalCSS := []string{"tokens.css", "base.css"}
 	bundleCSS := []string{
 		"components.css",
-		"search.css",
-		"collections.css",
 		"pages.css",
 		"mappe.css",
 		"generatori.css",

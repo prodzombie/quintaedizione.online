@@ -31,7 +31,9 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 		<script>
 			(function(){var d=document.documentElement,c=document.cookie.match(/(?:^|;\s*)theme=(dark|light)/),t=c?c[1]:null;if(!t)try{t=localStorage.getItem('theme')}catch(e){}if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark')d.classList.add('dark');else d.classList.remove('dark')})()
 		</script>
-		<script src={ pkgweb.ScriptAssetPath("htmx.min.js") } defer></script>
+		if activeNav == "combattimenti" || activeNav == "generatori" || activeNav == "mappe" {
+			<script src={ pkgweb.ScriptAssetPath("htmx.min.js") } defer></script>
+		}
 		@templ.Raw("<style type=\"text/css\">" + pkgweb.CriticalCSS() + "</style>")
 		<link rel="preload" as="style" href={ pkgweb.CSSBundlePath() }/>
 		<link rel="stylesheet" href={ pkgweb.CSSBundlePath() }/>
@@ -89,11 +91,6 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 		<main class="flex-1">
 			<div id="page-root" class="container mx-auto max-w-4xl py-8">
 				{ children... }
-				<div id="page-loading" class="page-overlay" aria-hidden="true">
-					<div class="page-overlay-inner">
-						<span class="spinner"></span>
-					</div>
-				</div>
 			</div>
 		</main>
 

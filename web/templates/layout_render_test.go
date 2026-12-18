@@ -66,3 +66,16 @@ func TestSiteLayoutMarksCurrentTaskHub(t *testing.T) {
 		t.Error("Giocare link must expose its current-page state")
 	}
 }
+
+func TestLoadHTMXOnlyForInteractiveTools(t *testing.T) {
+	for _, nav := range []string{"dashboard", "preparare", "giocare", "combattimenti", "mappe", "generatori"} {
+		var rendered strings.Builder
+		if err := SiteLayout("", "", nav, nil).Render(t.Context(), &rendered); err != nil {
+			t.Fatal(err)
+		}
+		want := nav == "combattimenti" || nav == "mappe" || nav == "generatori"
+		if got := strings.Contains(rendered.String(), "htmx.min"); got != want {
+			t.Errorf("nav %s: HTMX loaded %t, want %t", nav, got, want)
+		}
+	}
+}

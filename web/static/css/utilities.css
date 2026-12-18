@@ -1,102 +1,18 @@
-/* quintaedizione.online — Utility Classes */
-/* Layout and spacing helpers only */
-
-/* Display */
+/* Layout and spacing helpers */
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
-.flex-wrap { flex-wrap: wrap; }
 .flex-1 { flex: 1; min-width: 0; }
-.inline-flex { display: inline-flex; }
-.block { display: block; }
-.inline-block { display: inline-block; }
 .hidden { display: none !important; }
-
-/* Alignment */
-.items-center { align-items: center; }
-.items-start { align-items: flex-start; }
-.items-end { align-items: flex-end; }
-.justify-center { justify-content: center; }
-.justify-between { justify-content: space-between; }
-.justify-end { justify-content: flex-end; }
-
-/* Gap */
-.gap-1 { gap: var(--space-1); }
-.gap-2 { gap: var(--space-2); }
-.gap-3 { gap: var(--space-3); }
-.gap-4 { gap: var(--space-4); }
-.gap-6 { gap: var(--space-6); }
-.gap-8 { gap: var(--space-8); }
-
-/* Margin */
 .m-0 { margin: 0; }
 .mx-auto { margin-left: auto; margin-right: auto; }
-.ml-auto { margin-left: auto; }
 .mt-auto { margin-top: auto; }
-.mt-2 { margin-top: var(--space-2); }
-.mt-4 { margin-top: var(--space-4); }
-.mt-6 { margin-top: var(--space-6); }
-.mb-2 { margin-bottom: var(--space-2); }
 .mb-4 { margin-bottom: var(--space-4); }
 .mb-6 { margin-bottom: var(--space-6); }
-
-/* Padding */
-.p-0 { padding: 0; }
-.p-2 { padding: var(--space-2); }
-.p-4 { padding: var(--space-4); }
-.p-6 { padding: var(--space-6); }
-.px-4 { padding-left: var(--space-4); padding-right: var(--space-4); }
-.py-4 { padding-top: var(--space-4); padding-bottom: var(--space-4); }
 .py-6 { padding-top: var(--space-6); padding-bottom: var(--space-6); }
 .py-8 { padding-top: var(--space-8); padding-bottom: var(--space-8); }
-.py-12 { padding-top: var(--space-12); padding-bottom: var(--space-12); }
-
-/* Size */
-.w-full { width: 100%; }
-.max-w-md { max-width: 28rem; }
 .max-w-4xl { max-width: var(--container-max); }
 .min-h-screen { min-height: 100vh; }
-
-/* Text */
 .text-center { text-align: center; }
-.text-sm { font-size: var(--text-sm); }
 .text-xs { font-size: var(--text-xs); }
-.text-lg { font-size: var(--text-lg); }
-.text-2xl { font-size: var(--text-2xl); }
-.text-6xl { font-size: var(--text-4xl); } /* capped at 4xl (3rem) to stay within scale */
-.font-medium { font-weight: var(--weight-medium); }
-.font-semibold { font-weight: var(--weight-semibold); }
-.font-bold { font-weight: var(--weight-bold); }
 .text-secondary { color: var(--color-text-secondary); }
-.text-gray-300 { color: var(--gray-300); }
-.text-gray-600 { color: var(--gray-600); }
-.text-gray-700 { color: var(--gray-700); }
-.text-primary { color: var(--color-link); }
-.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Border */
-.border { border: 1px solid var(--color-border); }
 .border-t { border-top: 1px solid var(--color-border); }
-.border-b { border-bottom: 1px solid var(--color-border); }
-.rounded { border-radius: var(--radius-md); }
-.rounded-lg { border-radius: var(--radius-lg); }
-
-/* Position */
-.relative { position: relative; }
-.absolute { position: absolute; }
-.sticky { position: sticky; }
-
-/* Background */
-.bg-white { background: var(--color-bg); }
-.bg-gray-100 { background: var(--gray-100); }
-.bg-neutral-50 { background: var(--color-bg-secondary); }
-
-/* Dividers & Spacing */
-.divide-y > * + * { border-top: 1px solid var(--color-border); }
-.space-x-4 > * + * { margin-left: var(--space-4); }
-
-/* Misc */
-.cursor-pointer { cursor: pointer; }
-.pointer-events-none { pointer-events: none; }
-.opacity-50 { opacity: 0.5; }
-.w-auto { width: auto; }
-@media (min-width: 640px) { .sm\:px-4 { padding-left: var(--space-4); padding-right: var(--space-4); } }
