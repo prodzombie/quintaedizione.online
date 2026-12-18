@@ -1196,3 +1196,23 @@ func TestR31SpellSaveNamesItsAbilityInFull(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectCatalogLinkRendersTheCompleteEntryInsideTheDashboard(t *testing.T) {
+	stub := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "subclasses", Slug: "life", Name: "Dominio della vita", Complete: true,
+		Fields: map[string]any{"description": "Un dono divino."},
+	}}
+	mux := http.NewServeMux()
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(map[string]CatalogDetailReader{"5e": stub}, "5.5e"))
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/subclasses/5e/life?class_slug=cleric", nil))
+	body := response.Body.String()
+	for _, want := range []string{`class="desk"`, `id="landing-search-query"`, `<dialog`, `id="desk-reader"`, "Chiudi dettaglio", "dashboard.js", "Dominio della vita", "Un dono divino.", "Copia JSON", "Copia Markdown"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(body, `class="site-nav"`) || strings.Count(body, `id="item-title"`) != 1 {
+		t.Error("expected a single article in the dashboard layout")
+	}
+}

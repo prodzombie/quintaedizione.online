@@ -25,7 +25,21 @@ templ dashboardSearch() {
 }
 
 templ LandingPage() {
-	@SiteLayout("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", "dashboard", dashboardAssets()) {
+	@dashboardPage("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", nil)
+}
+
+templ dashboardPage(title, description string, entry templ.Component) {
+	@SiteLayout(title, description, "dashboard", dashboardAssets()) {
+		<dialog id="desk-reader" aria-label="Dettaglio" open?={ entry != nil }>
+			<div class="desk-reader-head">
+				<a class="desk-reader-close" href="/" aria-label="Chiudi dettaglio" title="Chiudi (Esc)">×</a>
+			</div>
+			<div class="desk-reader-body" tabindex="0">
+				if entry != nil {
+					@entry
+				}
+			</div>
+		</dialog>
 		<div class="desk">
 			<aside class="desk-sidebar" aria-label="Consultazione">
 				@dashboardSearch()

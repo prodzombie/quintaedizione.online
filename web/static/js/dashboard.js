@@ -1,8 +1,20 @@
-// The dashboard is loaded only on the homepage. Prose stays on the server.
+// Search and pinned cards stay mounted while reading a catalog entry.
 (() => {
     'use strict';
 
     const desk = document.querySelector('.desk');
+    const reader = document.querySelector('#desk-reader');
+    const initialArticle = reader.querySelector('article');
+    if (initialArticle) {
+        // The server also exposes the article to readers without JavaScript.
+        reader.removeAttribute('open');
+        reader.showModal();
+        reader.querySelector('.desk-reader-close').href = '/?edition=' + initialArticle.dataset.catalogEdition;
+        reader.addEventListener('cancel', () => reader.querySelector('.desk-reader-close').click());
+        reader.addEventListener('click', event => {
+            if (event.target === reader) reader.querySelector('.desk-reader-close').click();
+        });
+    }
     const edition = document.querySelector('#landing-search-edition');
     const query = document.querySelector('#landing-search-query');
     const partial = document.querySelector('#desk-partial');
@@ -20,6 +32,7 @@
     let passagePages = 0;
 
     function syncAddress(text) {
+        if (reader.open) return;
         const params = new URLSearchParams({ edition: edition.value });
         if (text) params.set('q', text);
         const search = '?' + params;
@@ -494,7 +507,7 @@
     }
 
     document.addEventListener('keydown', event => {
-        if (event.key !== '/' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+        if (reader.open || event.key !== '/' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
             event.target.isContentEditable || event.target.closest('input, textarea, select')) return;
         event.preventDefault();
         query.focus();
@@ -560,7 +573,7 @@
     }
 
     function selectEdition() {
-        const requested = new URLSearchParams(location.search).get('edition');
+        const requested = initialArticle?.dataset.catalogEdition || new URLSearchParams(location.search).get('edition');
         let saved;
         try { saved = localStorage.getItem('desk.edition'); } catch { /* private browsing */ }
         edition.value = [requested, saved].find(value => value === '5e' || value === '5.5e') || '5.5e';
