@@ -194,10 +194,10 @@ function dashboardDrag(desk, cards, references, dismiss) {
 
     function finish(confirm) {
         if (pointer) {
-            const { grip, id, frame } = pointer;
+            const { id, frame } = pointer;
             cancelAnimationFrame(frame);
             pointer = null;
-            if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+            if (desk.hasPointerCapture(id)) desk.releasePointerCapture(id);
         }
         if (!move) return;
         const { grip, hit, zone, index } = move;
@@ -222,7 +222,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         move = null;
     }
 
-    // Pointer capture keeps events on the handle. Hit-test the actual point
+    // Pointer capture keeps events on the desk. Hit-test the actual point
     // independently, using the same ordered destinations as the keyboard.
     function pointAt(x, y) {
         const { floating } = move;
@@ -311,7 +311,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const grip = event.target.closest('.desk-grip');
         if (move || pointer || !grip || !event.isPrimary || event.button !== 0) return;
         event.preventDefault();
-        grip.setPointerCapture(event.pointerId);
+        // A partial result can be replaced while its handle is held.
+        desk.setPointerCapture(event.pointerId);
         pointer = { grip, id: event.pointerId, x: event.clientX, y: event.clientY };
     });
     desk.addEventListener('pointermove', event => {

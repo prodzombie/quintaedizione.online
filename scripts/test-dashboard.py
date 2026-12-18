@@ -1202,6 +1202,33 @@ class Dashboard(unittest.TestCase):
         self.assertAlmostEqual(white.bounding_box()["x"], red.bounding_box()["x"], delta=1)
         self.assertLess(green.bounding_box()["x"], red.bounding_box()["x"])
 
+    def test_D13_a_partial_result_can_finish_its_drag_after_the_index_arrives(self):
+        names = []
+        self.page.route("**/dashboard/names?*", lambda r: names.append(r))
+        self.page.route("**/catalog-search?*", lambda r: r.fulfill(json=[{
+            "name": "Berserker", "resource_type": "subclasses", "class_slug": "barbarian",
+            "slug": "berserker", "excerpt_match": "Berserker"
+        }]))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Sottoclasse"}))
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": []}))
+        self.home("?edition=5e")
+        self.query.fill("berserker")
+        results = self.page.locator("#landing-search-results")
+        expect(results.locator("mark")).to_have_text("Berserker")
+        mouse = self.page.mouse
+        mouse.move(*self.point(results.get_by_role("button", name="Sposta Berserker")))
+        mouse.down()
+        mouse.move(600, 150)
+        path = "/catalog/subclasses/5e/berserker?class_slug=barbarian"
+        names[0].fulfill(json={"items": [{"name": "Berserker", "kind": "Sottoclasse", "href": path}]})
+        self.ready()
+        mouse.move(1100, 150)
+        mouse.up()
+        card = self.page.get_by_role("article", name="Berserker")
+        expect(card).to_contain_text("Sottoclasse · 2014")
+        expect(card.get_by_role("link", name="Apri pagina")).to_have_attribute("href", path)
+        expect(results.get_by_role("button", name="Colonna 2")).to_be_visible()
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

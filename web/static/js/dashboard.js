@@ -300,6 +300,11 @@
             link.append(hint);
         }
         if (passage) showPassage(link, passage);
+        return resultRow(link, hit);
+    }
+
+    function resultRow(link, hit) {
+        const { item } = hit;
         hit.link = link;
         const row = document.createElement('div');
         row.className = 'desk-hit';
@@ -333,7 +338,17 @@
             const response = await fetch('/catalog-search?' + params, { signal: request.signal });
             if (!response.ok) throw new Error('partial');
             const data = await response.json();
-            if (!request.signal.aborted) renderCatalogSearchResults(results, data, edition.value);
+            if (request.signal.aborted) return;
+            renderCatalogSearchResults(results, data, edition.value);
+            if (data.length) {
+                const rows = Array.from(results.querySelectorAll('a'), (link, index) => {
+                    link.removeAttribute('role');
+                    link.classList.add('desk-result');
+                    const item = { name: data[index].name, href: link.pathname + link.search };
+                    return resultRow(link, { item });
+                });
+                results.replaceChildren(...rows);
+            }
         } catch {
             if (!request.signal.aborted) results.textContent = 'Ricerca temporaneamente non disponibile.';
         }
