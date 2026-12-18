@@ -10,6 +10,7 @@ function dashboardCards(desk, dismiss, showPassage) {
 
     const workspaceKey = 'desk.workspace';
     let restoring = false;
+    let canPersist = true;
 
     function storageWarning() {
         desk.querySelector('#desk-unsaved').hidden = false;
@@ -20,7 +21,7 @@ function dashboardCards(desk, dismiss, showPassage) {
     }
 
     function persist() {
-        if (restoring) return;
+        if (restoring || !canPersist) return;
         const workspace = {
             version: 1,
             row: Array.from(row.children, node => savedReference(pins.get(node.dataset.ref))),
@@ -31,7 +32,7 @@ function dashboardCards(desk, dismiss, showPassage) {
         } catch { storageWarning(); }
     }
 
-    function restoreWorkspace() {
+    async function restoreWorkspace() {
         let saved;
         try {
             saved = JSON.parse(localStorage.getItem(workspaceKey));
@@ -41,10 +42,25 @@ function dashboardCards(desk, dismiss, showPassage) {
         }
         if (saved?.version !== 1 || !Array.isArray(saved.row) || !Array.isArray(saved.drawer)) return;
         restoring = true;
+        const needsMigration = [...saved.row, ...saved.drawer].some(record =>
+            typeof record?.href === 'string' && record.href.startsWith('/srd/'));
+        let redirects;
+        if (needsMigration) {
+            try {
+                const response = await fetch('/dashboard/redirects');
+                if (!response.ok) throw new Error('redirects');
+                redirects = await response.json();
+            } catch {
+                // Do not overwrite the old workspace if the mapping is offline.
+                storageWarning();
+                canPersist = false;
+            }
+        }
         function read(record) {
-            const { href, title, edition, at } = record || {};
+            const { href: path, title, edition, at } = record || {};
+            const href = redirects?.[path] || path;
             if (typeof href !== 'string' || typeof title !== 'string' || !title ||
-                !['5e', '5.5e'].includes(edition) || !/^\/(catalog|srd)\/[\w-]+\/(5e|5\.5e)\/[^/\\?#]+(?:\?class_slug=[^&#]+)?$/.test(href) ||
+                !['5e', '5.5e'].includes(edition) || !/^\/catalog\/[\w-]+\/(5e|5\.5e)\/[^/\\?#]+(?:\?class_slug=[^&#]+)?$/.test(href) ||
                 href.split('/')[3] !== edition || pins.has(href) || storage.has(href)) return;
             return { item: { href, name: title }, edition, passage: typeof at === 'string' && at ? { at } : undefined };
         }
@@ -57,6 +73,7 @@ function dashboardCards(desk, dismiss, showPassage) {
             if (pinData) putAway(pinData);
         }
         restoring = false;
+        if (needsMigration) persist();
     }
 
     function describeDrawer() {

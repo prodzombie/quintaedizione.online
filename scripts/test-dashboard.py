@@ -243,7 +243,7 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("link")).to_contain_text("Palla di fuoco")
 
     def test_N03_normalized_name(self):
-        self.lookup({"name": "L’acqua dell’immortalità", "kind": "Regola", "href": "/srd/regole/5.5e/acqua"})
+        self.lookup({"name": "L’acqua dell’immortalità", "kind": "Regola", "href": "/catalog/rules/5.5e/acqua"})
         self.query.fill("   L'ACQUA   dell'immortalita ")
         expect(self.results.get_by_role("link")).to_contain_text("L’acqua dell’immortalità")
 
@@ -314,7 +314,7 @@ class Dashboard(unittest.TestCase):
             expect(row).to_contain_text(kind + " · 2024")
 
     def test_N11_reach_names_beyond_twenty(self):
-        self.lookup(*({"name": f"Prova {i:03}", "kind": "Regola", "href": f"/srd/regole/5.5e/{i}"}
+        self.lookup(*({"name": f"Prova {i:03}", "kind": "Regola", "href": f"/catalog/rules/5.5e/{i}"}
                       for i in range(120)))
         self.query.fill("p")
         expect(self.results.get_by_role("link")).to_have_count(20)
@@ -371,7 +371,7 @@ class Dashboard(unittest.TestCase):
     def test_T01_names_do_not_wait_for_passages(self):
         requests = []
         self.page.route("**/dashboard/passages?*", lambda route: requests.append(route))
-        self.lookup({"name": "Fuga", "kind": "Regola", "href": "/srd/regole/5.5e/fuga"},
+        self.lookup({"name": "Fuga", "kind": "Regola", "href": "/catalog/rules/5.5e/fuga"},
                     {"name": "Goblin guerriero", "kind": "Mostro", "href": "/catalog/monsters/5.5e/goblin-warrior"})
         self.query.fill("fug")
         expect(self.results.get_by_text("Cerco anche nel testo…")).to_be_visible()
@@ -386,10 +386,10 @@ class Dashboard(unittest.TestCase):
 
     def test_T02_mark_source_as_text(self):
         self.page.route("**/dashboard/passages?*", lambda route: route.fulfill(json={"items": [
-            {"href": "/srd/glossario/5.5e/concentrazione", "heading": "Concentrazione", "at": "p1",
+            {"href": "/catalog/rules/5.5e/glossary-concentration", "heading": "Concentrazione", "at": "p1",
              "before": "<img> ", "match": "metà", "after": " dei danni subiti"},
         ]}))
-        self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": "/srd/glossario/5.5e/concentrazione"})
+        self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": "/catalog/rules/5.5e/glossary-concentration"})
         self.query.fill("meta")
         expect(self.results.locator("mark")).to_have_text("metà")
         expect(self.results.get_by_role("link")).to_contain_text("<img> metà dei danni subiti")
@@ -462,13 +462,13 @@ class Dashboard(unittest.TestCase):
     def test_T07_more_passages_after_merged_row(self):
         def text(route):
             if "after=second" in route.request.url:
-                route.fulfill(json={"items": [{"href": "/srd/regole/5.5e/20", "match": "via", "at": "p"}]})
+                route.fulfill(json={"items": [{"href": "/catalog/rules/5.5e/20", "match": "via", "at": "p"}]})
             else:
-                route.fulfill(json={"items": [{"href": f"/srd/regole/5.5e/{i}", "match": "via", "at": "p"}
+                route.fulfill(json={"items": [{"href": f"/catalog/rules/5.5e/{i}", "match": "via", "at": "p"}
                                               for i in range(20)], "next": "second"})
 
         self.page.route("**/dashboard/passages?*", text)
-        self.lookup(*({"name": f"Voce {i}" if i else "Via", "kind": "Regola", "href": f"/srd/regole/5.5e/{i}"}
+        self.lookup(*({"name": f"Voce {i}" if i else "Via", "kind": "Regola", "href": f"/catalog/rules/5.5e/{i}"}
                       for i in range(21)))
         self.query.fill("via")
         expect(self.results.get_by_role("link")).to_have_count(20)
@@ -596,7 +596,7 @@ class Dashboard(unittest.TestCase):
         expect(self.results.get_by_role("status")).to_have_text("Nessun risultato")
 
     def test_I04_arrow_keys_navigate_results(self):
-        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/catalog/rules/5.5e/{i}"}
                       for i in range(20)))
         self.query.fill("pr")
         self.query.press("ArrowDown")
@@ -660,7 +660,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(len(entries), 1)
 
     def test_I07_preview_the_matched_line(self):
-        ref = "/srd/glossario/5.5e/concentrazione"
+        ref = "/catalog/rules/5.5e/glossary-concentration"
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
             {"href": ref, "before": "almeno ", "match": "metà dei danni subiti", "after": " in un colpo", "at": "p2"},
         ]}))
@@ -717,7 +717,7 @@ class Dashboard(unittest.TestCase):
 
     def test_I10_nested_preview_keeps_parent_position(self):
         prone = "/catalog/conditions/5.5e/prone"
-        linked = "/srd/glossario/5.5e/concentrazione"
+        linked = "/catalog/rules/5.5e/glossary-concentration"
 
         def excerpt(route):
             if "prone" in route.request.url:
@@ -886,7 +886,7 @@ class Dashboard(unittest.TestCase):
 
     def test_C03_shortcut_pins_current_reference(self):
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una definizione.", "at": "p1"}))
-        self.lookup(*({"name": name, "kind": "Voce", "href": "/srd/glossario/5.5e/" + slug}
+        self.lookup(*({"name": name, "kind": "Voce", "href": "/catalog/rules/5.5e/" + slug}
                       for name, slug in (("Prono", "prono"), ("Prova", "prova"), ("Vantaggio", "vantaggio"))))
         self.query.fill("pr")
         self.query.press("Shift+Enter")
@@ -1228,6 +1228,38 @@ class Dashboard(unittest.TestCase):
         self.ready()
         return calls
 
+    def test_migrate_saved_srd_references(self):
+        old = "/srd/glossario/5.5e/concentrazione"
+        current = "/catalog/rules/5.5e/glossary-concentration"
+        goblin = "/catalog/monsters/5e/goblin"
+        previews = []
+        def preview(route):
+            previews.append(route.request.url)
+            route.fulfill(json={"available": True, "kind": "Glossario", "facts": "Regola"})
+        self.page.route("**/dashboard/preview?*", preview)
+        self.restore_pins({"href": old, "title": "Concentrazione", "edition": "5.5e"},
+                          {"href": goblin, "title": "Goblin", "edition": "5e"},
+                          drawer=[{"href": current, "title": "Doppione", "edition": "5.5e"},
+                                  {"href": "/srd/classi/5e/mago", "title": "Mago", "edition": "5e"}])
+        expect(self.page.locator(".desk-card h2 a").first).to_have_attribute("href", current)
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Concentrazione", "Goblin"])
+        expect(self.drawer().locator("summary")).to_contain_text("Cassetto (1)")
+        saved = self.page.evaluate("JSON.parse(localStorage.getItem('desk.workspace'))")
+        self.assertEqual([r["href"] for r in saved["row"]], [current, goblin])
+        self.assertEqual([r["href"] for r in saved["drawer"]], ["/catalog/classes/5e/wizard"])
+        self.assertFalse(any("%2Fsrd" in url for url in previews))
+        self.page.route("**/dashboard/redirects", lambda _: self.fail("Already migrated"))
+        self.page.reload()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Concentrazione", "Goblin"])
+
+    def test_failed_pin_migration_does_not_replace_saved_references(self):
+        old = {"href": "/srd/classi/5e/mago", "title": "Mago", "edition": "5e"}
+        self.page.route("**/dashboard/redirects", lambda r: r.fulfill(status=503))
+        self.restore_pins(old)
+        expect(self.page.locator("#desk-unsaved")).to_be_visible()
+        saved = self.page.evaluate("JSON.parse(localStorage.getItem('desk.workspace'))")
+        self.assertEqual(saved["row"], [old])
+
     def test_W06_refresh_only_visible_pins_from_their_original_edition(self):
         requests = []
         old = "/catalog/monsters/5e/goblin"
@@ -1240,7 +1272,7 @@ class Dashboard(unittest.TestCase):
         self.page.route("**/dashboard/preview?*", preview)
         self.page.route("**/dashboard/entry?*", lambda _: self.fail("Restoring opened a full entry"))
         calls = self.restore_pins({"href": old, "title": "Goblin", "edition": "5e", "at": "traits/1"},
-                                 drawer=[{"href": "/srd/glossario/5.5e/prono", "title": "Prono", "edition": "5.5e"}])
+                                 drawer=[{"href": "/catalog/conditions/5.5e/prone", "title": "Prono", "edition": "5.5e"}])
         card = self.page.get_by_role("article", name="Goblin")
         expect(card).to_contain_text("Mostro · 2014")
         expect(card).to_contain_text("CA 15 · PF 7")
@@ -1273,7 +1305,7 @@ class Dashboard(unittest.TestCase):
 
         self.page.route("**/dashboard/preview?*", preview)
         names = ["Prono", "Attacco", "Vantaggio"]
-        self.restore_pins(*({"href": "/srd/glossario/5.5e/" + title.lower(), "title": title, "edition": "5.5e"}
+        self.restore_pins(*({"href": "/catalog/rules/5.5e/" + title.lower(), "title": title, "edition": "5.5e"}
                             for title in names))
         cards = self.page.get_by_role("article")
         expect(cards.first).to_contain_text("Regola di gioco")
@@ -1296,7 +1328,7 @@ class Dashboard(unittest.TestCase):
         other = context.new_page()
         other.route("https://fonts.**", lambda r: r.abort())
         other.route("**/dashboard/names?*", lambda r: r.fulfill(json={"revision": "new", "items": [
-            {"name": "Prono", "href": "/srd/glossario/5.5e/prono", "kind": "Glossario"}]}))
+            {"name": "Prono", "href": "/catalog/conditions/5.5e/prone", "kind": "Glossario"}]}))
         other.goto(url, wait_until="domcontentloaded")
         expect(other.locator("#landing-search-query")).to_have_value("prono")
         expect(other.locator("#landing-search-results strong")).to_have_text("Prono")
@@ -1351,7 +1383,7 @@ class Dashboard(unittest.TestCase):
     def test_M01_touch_opens_a_sheet_without_navigation(self):
         self.touch_page()
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"before": "Una condizione."}))
-        self.lookup({"name": "Prono", "kind": "Glossario", "href": "/srd/glossario/5.5e/prono"})
+        self.lookup({"name": "Prono", "kind": "Glossario", "href": "/catalog/conditions/5.5e/prone"})
         self.query.fill("pr")
         before = self.page.url
         trigger = self.results.get_by_role("button", name="Anteprima di Prono")
@@ -1405,7 +1437,7 @@ class Dashboard(unittest.TestCase):
 
     def test_M04_scrolled_result_tap_hits_the_link(self):
         self.touch_page()
-        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/catalog/rules/5.5e/{i}"}
                       for i in range(35)))
         self.query.fill("pr")
 
@@ -1420,17 +1452,17 @@ class Dashboard(unittest.TestCase):
         verify_center(16)
         self.results.get_by_role("button", name="Altri risultati").tap()
         verify_center(29)
-        path = "/srd/glossario/5.5e/29"
+        path = "/catalog/rules/5.5e/29"
         self.page.route(self.base + path, lambda r: r.fulfill(body="Una voce"))
         self.results.get_by_role("link").nth(29).tap()
         expect(self.page).to_have_url(self.base + path)
 
     def test_X02_more_names_precede_passage_only_hits(self):
-        path = "/srd/regole/5.5e/combattimento"
+        path = "/catalog/rules/5.5e/combat"
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
             {"href": path, "before": "Essere ", "match": "prono", "at": "effects"},
         ]}))
-        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/srd/glossario/5.5e/{i}"}
+        self.lookup(*({"name": f"Prono {i:02}", "kind": "Voce", "href": f"/catalog/rules/5.5e/{i}"}
                       for i in range(21)), {"name": "Combattimento", "kind": "Regola", "href": path})
         self.query.fill("prono")
         expect(self.results.locator("mark")).to_have_text("prono")
@@ -1975,7 +2007,7 @@ class Dashboard(unittest.TestCase):
         self.page.route("**/dashboard/passages?*", lambda route: held.append(route))
         self.page.route("**/dashboard/preview?*", lambda route: route.fulfill(json={"match": "Definizione."}))
         prone = "/catalog/conditions/5.5e/prone"
-        linked = "/srd/glossario/5.5e/concentrazione"
+        linked = "/catalog/rules/5.5e/glossary-concentration"
         self.lookup({"name": "Prono", "kind": "Condizione", "href": prone},
                     {"name": "Concentrazione", "kind": "Glossario", "href": linked})
         with self.page.expect_request("**/dashboard/passages?*"):

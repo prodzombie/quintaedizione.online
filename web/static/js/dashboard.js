@@ -135,7 +135,7 @@
         const known = names.get(href);
         if (known) return known;
         // An older visible pin must not require a second edition's list.
-        if (name && /^\/(?:catalog|srd)\/[\w-]+\/(?:5e|5\.5e)\/[^/]+$/.test(href) &&
+        if (name && /^\/catalog\/[\w-]+\/(?:5e|5\.5e)\/[^/]+$/.test(href) &&
             href.split('/')[3] === sourceEdition) return { href, name };
     }
 
