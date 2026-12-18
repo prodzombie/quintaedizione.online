@@ -1947,6 +1947,31 @@ class Dashboard(unittest.TestCase):
             expect(self.page.locator(f'#landing-search-results a[href="{href}"]')).to_have_count(1)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_travel_table_scrolls_without_splitting_terrain_names(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(self.base + "/catalog/rules/5.5e/travel-pace", wait_until="domcontentloaded")
+        table = self.page.locator("#desk-reader table").first
+        region = table.locator("..")
+        self.assertTrue(region.evaluate("el => el.scrollWidth > el.clientWidth"))
+        expect(region).to_have_attribute("tabindex", "0")
+        label = table.get_by_role("rowheader", name="Montagna")
+        label.scroll_into_view_if_needed()
+        # The distance cell may occupy two lines. Measure only the terrain label.
+        self.assertEqual(label.evaluate("""el => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            return text.getClientRects().length;
+        }"""), 1)
+        start = label.bounding_box()
+        region.evaluate("el => { el.scrollLeft = el.scrollWidth }")
+        self.assertAlmostEqual(start["x"], label.bounding_box()["x"], delta=1)
+        self.assertTrue(label.evaluate("""el => {
+            const box = el.getBoundingClientRect();
+            return document.elementFromPoint(box.x + 5, box.y + 5) === el;
+        }"""))
+        self.assertTrue(self.page.locator(".desk-reader-body").evaluate("el => el.scrollWidth <= el.clientWidth"))
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V06_wizard_level_labels_stay_with_their_slots(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.set_default_timeout(12000)

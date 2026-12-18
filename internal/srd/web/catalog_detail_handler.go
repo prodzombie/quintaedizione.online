@@ -849,12 +849,19 @@ func renderCatalogProse(source string) string {
 		}
 		return ast.GoToNext
 	})
-	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML, RenderNodeHook: accessibleTableCell})
-	rendered := string(markdown.Render(root, renderer))
-	return rendered
+	renderer := mdhtml.NewRenderer(mdhtml.RendererOptions{Flags: mdhtml.SkipHTML, RenderNodeHook: accessibleTable})
+	return string(markdown.Render(root, renderer))
 }
 
-func accessibleTableCell(w io.Writer, node ast.Node, entering bool) (ast.WalkStatus, bool) {
+func accessibleTable(w io.Writer, node ast.Node, entering bool) (ast.WalkStatus, bool) {
+	if _, ok := node.(*ast.Table); ok {
+		if entering {
+			_, _ = io.WriteString(w, `<div class="catalog-table-scroll" tabindex="0" role="region" aria-label="Tabella"><table>`)
+		} else {
+			_, _ = io.WriteString(w, "</table></div>\n")
+		}
+		return ast.GoToNext, true
+	}
 	cell, ok := node.(*ast.TableCell)
 	if !ok {
 		return ast.GoToNext, false
