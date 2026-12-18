@@ -1383,6 +1383,17 @@ class Dashboard(unittest.TestCase):
         self.drawer().locator("summary").click()
         move_to_bottom(self.drawer().locator("ul"))
 
+    def test_D22_returning_to_the_same_position_keeps_automatic_wrapping(self):
+        self.dragons()
+        self.results.get_by_role("button", name="Fissa Drago rosso").click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        before = self.page.evaluate("localStorage['desk.workspace']")
+        self.drag(red, "Drago rosso", red)
+        self.assertEqual(self.page.evaluate("localStorage['desk.workspace']"), before)
+        expect(self.page.locator(".desk-column")).to_have_count(0)
+        expect(red).to_be_in_viewport()
+        expect(self.page.locator(".desk-slot")).to_have_count(0)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

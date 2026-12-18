@@ -370,8 +370,13 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         const existing = pins.get(item.href);
         if (existing) {
             if (target) {
-                place(existing.card, target);
-                updateOrder();
+                // A drop between the same neighbors is still an automatic layout.
+                const original = target.layout[target.column];
+                const index = original.indexOf(existing.card);
+                if (index < 0 || original[index + 1] !== target.before) {
+                    place(existing.card, target);
+                    updateOrder();
+                }
             }
             focusPin(existing.card);
             return;
