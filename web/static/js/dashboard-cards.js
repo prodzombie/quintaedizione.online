@@ -318,9 +318,8 @@ function dashboardCards(desk, dismiss, showPassage, bindEntryLinks, onChange) {
         // Moving an element between parents can reset its nested scroll position.
         const readers = manual() ? [card.querySelector('.desk-card-reading')] : row.querySelectorAll('.desk-card-reading');
         const offsets = Array.from(readers, reader => [reader, reader.scrollTop]);
-        if (!manual()) {
-            const groups = restoring ? [] : columns();
-            for (const group of groups) addColumn(group);
+        if (!manual() && target.layout) {
+            for (const group of target.layout) addColumn(group);
         }
         if (!target) {
             if (narrow.matches) {

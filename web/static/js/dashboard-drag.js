@@ -75,7 +75,10 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function start(grip) {
         dismiss();
         const hit = references.get(grip) || cards.record(grip.closest('[data-ref]').dataset.ref);
-        const columns = cards.columns().map((items, column) => ({ area: 'table', column, items }));
+        // Keep a snapshot for the first manual placement. An in-flight expansion
+        // can change the browser's automatic wrapping before the user confirms.
+        const layout = cards.columns();
+        const columns = layout.map((items, column) => ({ area: 'table', column, items: items.slice() }));
         const stored = { area: 'drawer', items: Array.from(drawer.querySelectorAll('li')) };
         const zones = [...columns, stored];
         const record = cards.record(hit.item.href);
@@ -90,7 +93,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
         if (node) zone.items.splice(index, 1);
         const origin = grip.closest('.desk-hit, .desk-card, li');
         origin.classList.add('desk-origin');
-        move = { grip, origin, hit, zones, columns, stored, zone, index, slot: overlay('desk-slot'),
+        move = { grip, origin, hit, layout, zones, columns, stored, zone, index, slot: overlay('desk-slot'),
             initial: zone === stored ? columns[0] : zone, initialIndex: zone === stored ? 0 : index };
         desk.classList.add('desk-moving');
         if (pointer) {
@@ -214,7 +217,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const neighbors = narrow.matches ? move.stored.items : move.zones.flatMap(z => z.items);
         flip(neighbors, () => {
             for (const node of move.shifted || []) node.classList.remove('desk-shifted');
-            if (confirm && zone) cards.move(hit, { area: zone.area, column: zone.column, before: zone.items[index] });
+            if (confirm && zone) cards.move(hit, {
+                area: zone.area, column: zone.column, before: zone.items[index], layout: move.layout,
+            });
         });
         if (confirm && zone) {
             status.textContent = hit.item.name + ' · ' + (zone.area === 'remove' ? 'Rimossa' : destination());

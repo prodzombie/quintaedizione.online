@@ -1265,6 +1265,26 @@ class Dashboard(unittest.TestCase):
         for measure in ("x", "y", "width"):
             self.assertAlmostEqual(slot[measure], card[measure], delta=1)
 
+    def test_D16_keep_the_selected_slot_across_a_late_expansion(self):
+        requests, errors = [], []
+        self.page.on("pageerror", lambda error: errors.append(str(error)))
+        self.page.route("**/dashboard/entry?*", lambda r: requests.append(r))
+        self.dragons()
+        for color in ("rosso", "verde"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        red = self.page.get_by_role("article", name="Drago rosso")
+        with self.page.expect_request("**/dashboard/entry?*"):
+            red.get_by_role("button", name="Espandi").click()
+        self.results.get_by_role("button", name="Sposta Drago bianco").press("Space")
+        self.page.keyboard.press("ArrowUp")
+        expect(self.page.locator(".desk-slot")).to_contain_text("Colonna 1 · Posizione 2")
+        requests[0].fulfill(content_type="text/html", body=self.entry_html())
+        expect(red.locator(".desk-card-entry")).to_be_visible()
+        self.page.keyboard.press("Enter")
+        self.assertEqual(errors, [])
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Drago rosso", "Drago bianco", "Drago verde"])
+        expect(self.results.get_by_role("button", name="Colonna 1")).to_have_count(3)
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
