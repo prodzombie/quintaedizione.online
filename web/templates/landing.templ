@@ -4,6 +4,7 @@ import pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 
 templ dashboardAssets() {
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard-cards.js") } defer></script>
+	<script src={ pkgweb.ScriptAssetPath("js/dashboard-reader.js") } defer></script>
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard.js") } defer></script>
 }
 
@@ -30,7 +31,7 @@ templ LandingPage() {
 
 templ dashboardPage(title, description string, entry templ.Component) {
 	@SiteLayout(title, description, "dashboard", dashboardAssets()) {
-		<dialog id="desk-reader" aria-label="Dettaglio" open?={ entry != nil }>
+		<dialog id="desk-reader" data-home-title="D&amp;D 5e in italiano — quintaedizione.online" aria-label="Dettaglio" open?={ entry != nil }>
 			<div class="desk-reader-head">
 				<a class="desk-reader-close" href="/" aria-label="Chiudi dettaglio" title="Chiudi (Esc)">×</a>
 			</div>

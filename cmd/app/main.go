@@ -219,7 +219,7 @@ func main() {
 	}
 	mux.Handle("GET "+pkgweb.CSSBundlePath(), pkgweb.CSSBundleHandler())
 	const staticDir = "./web/static"
-	scripts := []string{"main.js", "htmx.min.js", "js/encounters.js", "js/dashboard-cards.js", "js/dashboard.js"}
+	scripts := []string{"main.js", "htmx.min.js", "js/encounters.js", "js/dashboard-cards.js", "js/dashboard-reader.js", "js/dashboard.js"}
 	if err := pkgweb.LoadScriptAssets(staticDir, scripts); err != nil {
 		log.Fatalf("Failed to load script assets: %v", err)
 	}

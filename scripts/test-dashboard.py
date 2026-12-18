@@ -68,6 +68,7 @@ class Dashboard(unittest.TestCase):
         self.page = self.browser.new_page(viewport={"width": 1366, "height": 768})
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(3000)
+        self.page.on("pageerror", lambda error: print("Page error:", error, file=sys.stderr))
         self.page.route("https://fonts.**", lambda route: route.abort())
         self.query = self.page.locator("#landing-search-query")
 
@@ -492,11 +493,47 @@ class Dashboard(unittest.TestCase):
 
     def test_I02_enter_opens_first_result(self):
         path = "/catalog/spells/5.5e/fireball"
-        self.page.route(self.base + path, lambda route: route.fulfill(body="Palla di fuoco"))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body='<article class="item-content"><h1>Palla di fuoco</h1><p>8d6</p></article>'))
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "alias": "Fireball", "href": path})
         self.query.fill("fireball")
+        home = self.page.url
         self.query.press("Enter")
         expect(self.page).to_have_url(self.base + path)
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("8d6")
+        self.assertTrue(dialog.evaluate("el => el.matches(':modal')"))
+        self.assertLessEqual(dialog.bounding_box()["width"], 900)
+        self.assertAlmostEqual(dialog.bounding_box()["x"] * 2 + dialog.bounding_box()["width"], 1366)
+        self.page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        expect(self.page).to_have_url(home)
+        expect(self.query).to_be_focused()
+        expect(self.query).to_have_value("fireball")
+
+    def test_reader_from_preview_restores_result_and_keeps_background_inert(self):
+        path = "/catalog/conditions/5e/prone"
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body='<article class="item-content"><h1>Prono</h1><p>A terra.</p></article>'))
+        self.catalog({"name": "Prono", "kind": "Condizione", "href": path})
+        self.home("?edition=5e&q=pr")
+        self.ready()
+        link = self.page.locator(".desk-result")
+        link.focus()
+        self.page.locator(".desk-preview h2 a").click()
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_contain_text("A terra.")
+        self.query.evaluate("el => el.focus()")
+        expect(self.query).not_to_be_focused()
+        self.page.mouse.click(10, 10)
+        expect(dialog).to_have_count(0)
+        expect(link).to_be_focused()
+        expect(self.page.locator(".desk-preview")).to_have_count(0)
+        link.press("Enter")
+        expect(dialog).to_be_visible()
+        dialog.get_by_label("Chiudi dettaglio").click()
+        expect(link).to_be_focused()
+        expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
 
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})

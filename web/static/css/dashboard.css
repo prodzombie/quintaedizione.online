@@ -154,7 +154,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   box-shadow: var(--shadow-lg);
   overflow-wrap: anywhere;
 }
-.desk .desk-preview h2 { padding: 0; font-size: 1.25rem; }
+.desk-page .desk-preview h2 { padding: 0; margin: 0; font-size: 1.25rem; }
 .desk-preview h2 a { color: inherit; cursor: pointer; }
 .desk-preview h2 a:is(:hover, :focus-visible) { color: var(--desk-accent); text-decoration: underline; }
 .desk-preview-head { display: flex; align-items: center; margin: -12px -12px -4px 0; }
@@ -394,3 +394,11 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   .desk-reader-close { width: 44px; height: 44px; }
   .desk-reader-body .item-content { padding: 0 20px 36px; }
 }
+
+.desk-reader-body:is([aria-busy], :has(> [role="alert"])) {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--desk-muted);
+}
+.desk-reader-body [role="alert"] button { border: none; background: none; text-decoration: underline; }

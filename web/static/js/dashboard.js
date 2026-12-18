@@ -4,17 +4,8 @@
 
     const desk = document.querySelector('.desk');
     const reader = document.querySelector('#desk-reader');
-    const initialArticle = reader.querySelector('article');
-    if (initialArticle) {
-        // The server also exposes the article to readers without JavaScript.
-        reader.removeAttribute('open');
-        reader.showModal();
-        reader.querySelector('.desk-reader-close').href = '/?edition=' + initialArticle.dataset.catalogEdition;
-        reader.addEventListener('cancel', () => reader.querySelector('.desk-reader-close').click());
-        reader.addEventListener('click', event => {
-            if (event.target === reader) reader.querySelector('.desk-reader-close').click();
-        });
-    }
+    const initialEdition = reader.querySelector('article')?.dataset.catalogEdition;
+    const searchParams = new URLSearchParams(history.state?.reader?.home?.split('?')[1] ?? location.search);
     const edition = document.querySelector('#landing-search-edition');
     const query = document.querySelector('#landing-search-query');
     const partial = document.querySelector('#desk-partial');
@@ -151,6 +142,7 @@
     function bindEntryLinks(entry, sourceEdition) {
         for (const link of entry.querySelectorAll('a[href]')) {
             if (link.origin !== location.origin) continue;
+            if (link.getAttribute('href').startsWith('#')) continue;
             const href = link.pathname + link.search;
             const item = linkedItem(href, link.textContent.trim(), sourceEdition);
             if (item) bindReference(link, { item, edition: sourceEdition });
@@ -209,7 +201,7 @@
         panel.append(head, title, facts, body);
         panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
         panel.addEventListener('pointerleave', leavePreview);
-        desk.append(panel);
+        (reader.open ? reader : desk).append(panel);
 
         const box = (trigger.closest('.desk-hit') || trigger).getBoundingClientRect();
         const rightEdge = innerWidth - panel.offsetWidth - 8;
@@ -531,7 +523,7 @@
     query.addEventListener('keydown', navigate);
     results.addEventListener('keydown', navigate);
     query.removeAttribute('minlength');
-    query.value = new URLSearchParams(location.search).get('q') || '';
+    query.value = searchParams.get('q') || '';
     query.addEventListener('input', search);
     query.addEventListener('focus', () => dismiss());
     query.form.addEventListener('submit', event => {
@@ -573,7 +565,7 @@
     }
 
     function selectEdition() {
-        const requested = initialArticle?.dataset.catalogEdition || new URLSearchParams(location.search).get('edition');
+        const requested = searchParams.get('edition') || initialEdition;
         let saved;
         try { saved = localStorage.getItem('desk.edition'); } catch { /* private browsing */ }
         edition.value = [requested, saved].find(value => value === '5e' || value === '5.5e') || '5.5e';
@@ -584,6 +576,27 @@
     }
 
     offline.querySelector('button').addEventListener('click', loadNames);
+    dashboardReader(reader, {
+        bindEntryLinks,
+        beforeOpen(link) {
+            let layer = inspection;
+            while (layer?.parent) layer = layer.parent;
+            const trigger = link?.closest('.desk-preview') ? layer?.trigger :
+                document.activeElement === query ? query : link;
+            const at = references.get(link)?.passage?.at || link?.dataset.at ||
+                (inspection?.panel.contains(link) && link?.closest('h2') ? inspection.passage?.at : undefined);
+            dismiss();
+            return { trigger, at };
+        },
+        beforeClose() {
+            dismiss();
+            returningFocus = true;
+        },
+        afterClose(trigger) {
+            (trigger?.isConnected ? trigger : query).focus({ preventScroll: true });
+            returningFocus = false;
+        },
+    });
     selectEdition();
     saveEdition();
     edition.addEventListener('change', saveEdition);
