@@ -239,6 +239,7 @@ func TestCompleteCatalogResources(t *testing.T) {
 	}{
 		{"magic-items", "/magicitems.v1.MagicItemsService/GetMagicItem", "magicItem", `{"slug":"adamantine-armor","name":"Armatura adamantina","rarity":{"name":"Non comune"},"description":["Primo.","Secondo."]}`},
 		{"classes", "/classes.v1.ClassesService/GetClass", "class", `{"slug":"barbarian","name":"Barbaro","hitDie":12,"progression":{"events":[{"type":"feature","level":1,"grants":{"featureIds":["rage"]}}],"features":[{"slug":"rage","name":"Ira","description":["Entra in ira."]}]}}`},
+		{"classes", "/classes.v1.ClassesService/GetClass", "class", `{"slug":"warlock","name":"Warlock","hitDie":8,"progression":{"events":[{"type":"level","level":7,"proficiencyBonus":3,"spellcasting":{"cantripsKnown":3,"spellsKnown":8,"slots":[0,0,0,2]}}]}}`},
 		{"subclasses", "/classes.v1.ClassesService/GetSubclass", "subclass", `{"slug":"berserker","name":"Berserker","class":{"slug":"barbarian","name":"Barbaro"},"progression":{"levels":[{"level":3,"features":[{"slug":"frenzy","name":"Frenesia"}]}]}}`},
 		{"backgrounds", "/backgrounds.v1.BackgroundsService/GetBackground", "background", `{"slug":"acolyte","name":"Accolito","benefits":{"feature":{"name":"Rifugio","description":["Un tempio."]}}}`},
 		{"feats", "/feats.v1.FeatsService/GetFeat", "feat", `{"slug":"grappler","name":"Lottatore","description":["Vantaggio."],"prerequisites":{"required":[{"abilityScore":{"slug":"str","name":"Forza"},"minimumScore":13}]}}`},
