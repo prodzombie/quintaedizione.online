@@ -143,7 +143,7 @@
         for (const link of entry.querySelectorAll('a[href]')) {
             if (link.origin !== location.origin) continue;
             if (link.getAttribute('href').startsWith('#')) continue;
-            const href = link.pathname + link.search;
+            const href = catalogReference(link);
             const item = linkedItem(href, link.textContent.trim(), sourceEdition);
             if (item) bindReference(link, { item, edition: sourceEdition });
         }

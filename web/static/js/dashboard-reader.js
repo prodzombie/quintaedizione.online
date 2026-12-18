@@ -1,3 +1,11 @@
+// Only a subclass needs a query parameter to identify the catalog entry.
+// Keep the original URL in browser history, including any shared link tags.
+function catalogReference({ pathname, search }) {
+    if (!pathname.startsWith('/catalog/subclasses/')) return pathname;
+    const parent = new URLSearchParams(search).get('class_slug');
+    return parent ? pathname + '?' + new URLSearchParams({ class_slug: parent }) : pathname;
+}
+
 // Each reader visit owns a history entry. The dashboard stays in the document,
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
@@ -162,7 +170,7 @@ function dashboardReader(dialog, handlers) {
         const hit = beforeOpen(link);
         if (!previous) source = hit.trigger;
         const state = {
-            ref: link.pathname + link.search, at: hit.at,
+            ref: catalogReference(link), at: hit.at,
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };
@@ -175,7 +183,7 @@ function dashboardReader(dialog, handlers) {
     if (article) {
         // The server exposes direct links even without JavaScript.
         const state = history.state?.reader || {
-            ref: location.pathname + location.search, depth: 0,
+            ref: catalogReference(location), depth: 0,
             home: '/?edition=' + article.dataset.catalogEdition,
         };
         history.replaceState({ reader: state }, '');

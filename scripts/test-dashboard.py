@@ -556,6 +556,36 @@ class Dashboard(unittest.TestCase):
         expect(link).to_be_focused()
         expect(self.page.locator("#landing-search-edition")).to_have_value("5e")
 
+    def test_pin_canonical_subclass_reference_from_a_shared_link(self):
+        path = "/catalog/subclasses/5e/life?class_slug=cleric"
+        self.catalog({"name": "Dominio della vita", "kind": "Sottoclasse", "href": path})
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body="<article><h1>Dominio della vita</h1></article>"))
+        self.home("?edition=5e")
+        self.ready()
+        self.query.fill("vita")
+        link = self.page.locator(".desk-result")
+        link.evaluate("node => node.href += '&via=encounter'")
+        link.click()
+        reader = self.page.get_by_role("dialog")
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator(".desk-card h2 a")).to_have_attribute("href", path)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage['desk.workspace']).row[0].href"), path)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_old_bookmark_keeps_a_canonical_pin_on_reload(self):
+        self.page.goto(self.base + "/srd/glossario/5.5e/concentrazione?via=encounter", wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("h1")).to_have_text("Concentrazione")
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        self.page.keyboard.press("Escape")
+        link = self.page.locator(".desk-card h2 a")
+        expect(link).to_have_attribute("href", "/catalog/rules/5.5e/glossary-concentration")
+        self.page.reload(wait_until="domcontentloaded")
+        link.click()
+        expect(reader.locator("h1")).to_have_text("Concentrazione")
+
     def test_reader_history_keeps_subclass_and_both_scroll_positions(self):
         first = "/catalog/subclasses/5e/life?class_slug=cleric"
         second = "/catalog/classes/5e/cleric"
