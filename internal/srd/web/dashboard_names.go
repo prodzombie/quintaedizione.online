@@ -4,18 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
-	"golang.org/x/text/unicode/norm"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"unicode"
 
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
 )
 
 type DashboardNameItem struct {
@@ -32,10 +28,6 @@ type DashboardNamesResponse struct {
 	Items    []DashboardNameItem `json:"items"`
 }
 
-type EmbeddedNameReader interface {
-	ListDashboardNames(context.Context, string) ([]DashboardNameItem, string, error)
-}
-
 type dashboardEditionProjection struct {
 	mu    sync.Mutex
 	ready *DashboardNamesResponse
@@ -45,11 +37,10 @@ type DashboardNameIndex struct {
 	mu          sync.Mutex
 	projections map[string]*dashboardEditionProjection
 	snapshots   *catalog.SearchSnapshots
-	embedded    EmbeddedNameReader
 }
 
-func NewDashboardNameIndex(snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader) *DashboardNameIndex {
-	return &DashboardNameIndex{projections: make(map[string]*dashboardEditionProjection), snapshots: snapshots, embedded: embedded}
+func NewDashboardNameIndex(snapshots *catalog.SearchSnapshots) *DashboardNameIndex {
+	return &DashboardNameIndex{projections: make(map[string]*dashboardEditionProjection), snapshots: snapshots}
 }
 
 func (index *DashboardNameIndex) Read(ctx context.Context, edition string) (DashboardNamesResponse, error) {
@@ -79,133 +70,46 @@ func cloneDashboardNames(response DashboardNamesResponse) DashboardNamesResponse
 }
 
 func (index *DashboardNameIndex) build(ctx context.Context, edition string) (DashboardNamesResponse, error) {
-	response := DashboardNamesResponse{Items: make([]DashboardNameItem, 0)}
-	catalogNames := make(map[string]string)
-	if index.snapshots != nil {
-		snapshot, err := index.snapshots.Read(ctx, edition)
-		if err != nil {
-			return DashboardNamesResponse{}, err
-		}
-		response.Revision = snapshot.Revision
-		response.Items = make([]DashboardNameItem, 0, len(snapshot.Items))
-		for _, document := range snapshot.Items {
-			href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-			if href == "" || strings.TrimSpace(document.Name) == "" {
-				continue
-			}
-			catalogNames[href] = document.Name
-			response.Items = append(response.Items, DashboardNameItem{
-				Href: href, Name: document.Name, Kind: catalogResourceLabel(document.ResourceType, document.Slug),
-				Alias: document.EnglishName, LegacyTitle: legacy.Title(href), Facts: dashboardFacts(document),
-			})
-		}
+	if index.snapshots == nil {
+		return DashboardNamesResponse{}, fmt.Errorf("catalog unavailable")
 	}
-	if index.embedded != nil {
-		embeddedItems, embeddedRevision, err := index.embedded.ListDashboardNames(ctx, edition)
-		if err != nil {
-			return DashboardNamesResponse{}, err
-		}
-		for _, item := range embeddedItems {
-			// A title or a shared slug cannot prove that a legacy detail redirects.
-			// Require an observed route and the same destination in this snapshot.
-			target := legacy.Target(item.Href)
-			if name, ok := catalogNames[target]; ok && normalizeCatalogName(name) == normalizeCatalogName(item.Name) {
-				continue
-			}
-			response.Items = append(response.Items, item)
-		}
-		if response.Revision == "" {
-			response.Revision = embeddedRevision
-		} else {
-			response.Revision = fmt.Sprintf("%s|%s", response.Revision, embeddedRevision)
-		}
+	snapshot, err := index.snapshots.Read(ctx, edition)
+	if err != nil {
+		return DashboardNamesResponse{}, err
 	}
-	seen := make(map[string]struct{}, len(response.Items))
-	unique := response.Items[:0]
-	for _, item := range response.Items {
-		if _, ok := seen[item.Href]; ok {
+	response := DashboardNamesResponse{Revision: snapshot.Revision, Items: make([]DashboardNameItem, 0, len(snapshot.Items))}
+	seen := make(map[string]bool, len(snapshot.Items))
+	for _, document := range snapshot.Items {
+		href := dashboardHref(edition, document)
+		if href == "" || seen[href] {
 			continue
 		}
-		seen[item.Href] = struct{}{}
-		unique = append(unique, item)
+		seen[href] = true
+		response.Items = append(response.Items, DashboardNameItem{
+			Href: href, Name: document.Name, Kind: catalogResourceLabel(document.ResourceType, document.Slug),
+			Alias: document.EnglishName, LegacyTitle: legacy.Title(href), Facts: dashboardFacts(document),
+		})
 	}
-	response.Items = unique
 	sort.Slice(response.Items, func(i, j int) bool { return response.Items[i].Href < response.Items[j].Href })
 	return response, nil
 }
 
-func normalizeCatalogName(value string) string {
-	var normalized strings.Builder
-	for _, char := range norm.NFD.String(strings.ToLower(value)) {
-		if unicode.Is(unicode.Mn, char) {
-			continue
-		}
-		if unicode.IsLetter(char) || unicode.IsNumber(char) {
-			normalized.WriteRune(char)
-		}
+func dashboardHref(edition string, document catalog.SearchDocument) string {
+	if strings.TrimSpace(document.Name) == "" {
+		return ""
 	}
-	return normalized.String()
+	return catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
 }
 
-type MonsterSlugResolver interface {
-	CanonicalSlug(context.Context, string, string) (string, bool, error)
-}
-
-func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReader *StoreEmbeddedPassages, readers map[string]CatalogDetailReader) {
-	names := NewDashboardNameIndex(snapshots, embedded)
-	passages := NewDashboardPassageIndex(snapshots, passageReader)
-	passages.names = names
+func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, defaultEdition string, readers map[string]CatalogDetailReader) {
+	names := NewDashboardNameIndex(snapshots)
+	passages := NewDashboardPassageIndex(snapshots)
 	mux.Handle("GET /dashboard/names", DashboardNamesHandler(names, defaultEdition))
 	mux.Handle("GET /dashboard/passages", DashboardPassagesHandler(passages, defaultEdition))
 	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
 	if readers != nil {
 		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages))
 	}
-}
-
-type StoreEmbeddedNames struct {
-	store           *datastore.Store
-	monsterResolver MonsterSlugResolver
-}
-
-func NewStoreEmbeddedNames(store *datastore.Store, resolver MonsterSlugResolver) *StoreEmbeddedNames {
-	return &StoreEmbeddedNames{store: store, monsterResolver: resolver}
-}
-
-func (reader *StoreEmbeddedNames) ListDashboardNames(ctx context.Context, edition string) ([]DashboardNameItem, string, error) {
-	if reader == nil || reader.store == nil {
-		return nil, "", fmt.Errorf("embedded reference store unavailable")
-	}
-	// The browse index deliberately suppresses older versions. The dashboard
-	// has a specific edition, so read that edition's titles at the source.
-	var result []DashboardNameItem
-	for _, collection := range collections.GetAllCollections() {
-		items, _ := reader.store.Query(collection.String(), func(item map[string]any) bool {
-			return item["_source_short"] == edition
-		}, 0, 0)
-		for _, item := range items {
-			slug, _ := item["_id"].(string)
-			title, _ := item["title"].(string)
-			if strings.TrimSpace(title) == "" {
-				continue
-			}
-			href := embeddedHref(collection.String(), edition, slug)
-			if href == "" {
-				continue
-			}
-			if collection == collections.Mostri && reader.monsterResolver != nil {
-				canonical, found, err := reader.monsterResolver.CanonicalSlug(ctx, edition, slug)
-				if err != nil {
-					return nil, "", fmt.Errorf("resolve monster %s: %w", slug, err)
-				}
-				if found && canonical != "" {
-					href = catalogHref(edition, "monsters", canonical, "")
-				}
-			}
-			result = append(result, DashboardNameItem{Href: href, Name: title, Kind: embeddedKindLabels[collection.String()]})
-		}
-	}
-	return result, "embedded-" + edition, nil
 }
 
 func DashboardNamesHandler(index *DashboardNameIndex, defaultEdition string) http.Handler {

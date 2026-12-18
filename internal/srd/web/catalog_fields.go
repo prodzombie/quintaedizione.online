@@ -30,13 +30,6 @@ func catalogResourceLabel(kind, slug string) string {
 	return catalogResourceLabels[kind]
 }
 
-var embeddedKindLabels = map[string]string{
-	"glossario": "Glossario", "regole": "Regola", "incantesimi": "Incantesimo",
-	"classi": "Classe", "backgrounds": "Background", "talenti": "Talento",
-	"equipaggiamenti": "Equipaggiamento", "servizi": "Servizio", "oggetti_magici": "Oggetto magico",
-	"mostri": "Mostro", "specie": "Specie",
-}
-
 var catalogFieldLabels = map[string]string{
 	"level": "Livello", "school": "Scuola", "casting": "Lancio", "time": "Tempo di lancio",
 	"ritual": "Rituale", "components": "Componenti", "codes": "Sigle", "material": "Materiale",
@@ -199,13 +192,6 @@ func catalogHref(edition, kind, slug, classSlug string) string {
 		return (catalogPage{edition: edition, kind: "classes", slug: classSlug}).referenceURL(kind, slug)
 	}
 	return (catalogPage{edition: edition}).referenceURL(kind, slug)
-}
-
-func embeddedHref(collection, edition, slug string) string {
-	if embeddedKindLabels[collection] == "" || edition != "5e" && edition != "5.5e" || slug == "" {
-		return ""
-	}
-	return "/srd/" + collection + "/" + url.PathEscape(edition) + "/" + url.PathEscape(slug)
 }
 
 func (d catalogPage) referenceURL(kind, slug string) string {

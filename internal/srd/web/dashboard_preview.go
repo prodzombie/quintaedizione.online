@@ -76,7 +76,7 @@ func DashboardPreviewHandler(names *DashboardNameIndex, passages *DashboardPassa
 }
 
 func referenceEdition(ref string) (string, bool) {
-	if !strings.HasPrefix(ref, "/") || strings.Contains(ref, "\\") {
+	if !strings.HasPrefix(ref, "/catalog/") || strings.Contains(ref, "\\") {
 		return "", false
 	}
 	for _, edition := range []string{"5e", "5.5e"} {

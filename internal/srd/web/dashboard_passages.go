@@ -61,14 +61,12 @@ type passageEdition struct {
 
 type DashboardPassageIndex struct {
 	snapshots *catalog.SearchSnapshots
-	embedded  *StoreEmbeddedPassages
-	names     *DashboardNameIndex
 	mu        sync.Mutex
 	editions  map[string]*passageEdition
 }
 
-func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots, embedded *StoreEmbeddedPassages) *DashboardPassageIndex {
-	return &DashboardPassageIndex{snapshots: snapshots, embedded: embedded, editions: make(map[string]*passageEdition)}
+func NewDashboardPassageIndex(snapshots *catalog.SearchSnapshots) *DashboardPassageIndex {
+	return &DashboardPassageIndex{snapshots: snapshots, editions: make(map[string]*passageEdition)}
 }
 
 func filterPassageLinks(links []DashboardPreviewLink, known map[string]string) []DashboardPreviewLink {
@@ -200,78 +198,40 @@ func passageTimingHeading(id, heading string) string {
 }
 
 func (index *DashboardPassageIndex) Sections(ctx context.Context, edition string) (string, []passageSection, error) {
-	if index.snapshots == nil && index.embedded == nil {
+	if index.snapshots == nil {
 		return "", nil, fmt.Errorf("catalog passages unavailable")
 	}
 	entry := index.edition(edition)
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	if entry.revision == "" {
-		revision := ""
 		var sections []passageSection
-		if index.snapshots != nil {
-			snapshot, err := index.snapshots.Read(ctx, edition)
-			if err != nil {
-				return "", nil, err
-			}
-			revision = snapshot.Revision
-			known := make(map[string]string, len(snapshot.Items))
-			for _, document := range snapshot.Items {
-				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-				if href != "" {
-					known[href] = document.Name
-				}
-			}
-			for _, document := range snapshot.Items {
-				href := catalogHref(edition, document.ResourceType, document.Slug, document.ClassSlug)
-				if href == "" {
-					continue
-				}
-				for _, section := range document.Sections {
-					if section.ID == "" || section.Text == "" {
-						continue
-					}
-					text, links := dashboardProse(section.Text)
-					entry := newPassageSection(href, section.Heading, section.ID, text)
-					entry.links = filterPassageLinks(links, known)
-					sections = append(sections, entry)
-				}
+		snapshot, err := index.snapshots.Read(ctx, edition)
+		if err != nil {
+			return "", nil, err
+		}
+		revision := snapshot.Revision
+		known := make(map[string]string, len(snapshot.Items))
+		for _, document := range snapshot.Items {
+			href := dashboardHref(edition, document)
+			if href != "" {
+				known[href] = document.Name
 			}
 		}
-		if index.embedded != nil {
-			embeddedSections, embeddedRevision, err := index.embedded.ListDashboardPassages(ctx, edition)
-			if err != nil {
-				return "", nil, err
+		for _, document := range snapshot.Items {
+			href := dashboardHref(edition, document)
+			if href == "" {
+				continue
 			}
-			if revision == "" {
-				revision = embeddedRevision
-			} else {
-				revision += "|" + embeddedRevision
-			}
-			// Resolve the same destinations once for both the searchable sections
-			// and their outgoing links. A legacy redirect must never consume a hit.
-			var known map[string]string
-			if index.names != nil {
-				names, err := index.names.Read(ctx, edition)
-				if err != nil {
-					return "", nil, err
-				}
-				known = make(map[string]string, len(names.Items))
-				for _, item := range names.Items {
-					known[item.Href] = item.Name
-				}
-			}
-			for _, section := range embeddedSections {
-				if known != nil && known[section.Href] == "" {
+			for _, section := range document.Sections {
+				if section.ID == "" || section.Text == "" {
 					continue
 				}
-				entry := newPassageSection(section.Href, section.Heading, section.ID, section.Text)
-				entry.links = filterPassageLinks(section.Links, known)
+				text, links := dashboardProse(section.Text)
+				entry := newPassageSection(href, section.Heading, section.ID, text)
+				entry.links = filterPassageLinks(links, known)
 				sections = append(sections, entry)
 			}
-		}
-		if revision == "" {
-			return "", nil, fmt.Errorf("catalog passage revision is missing")
 		}
 		sort.Slice(sections, func(i, j int) bool {
 			if sections[i].href != sections[j].href {

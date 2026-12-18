@@ -10,16 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
-	htmlparser "golang.org/x/net/html"
 )
 
 func catalogPassagesHandler(reader catalog.SearchDocumentReader) http.Handler {
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	return DashboardPassagesHandler(NewDashboardPassageIndex(snapshots, nil), "5.5e")
+	return DashboardPassagesHandler(NewDashboardPassageIndex(snapshots), "5.5e")
 }
 
 func TestP01PassagesMatchWithinOneCatalogSection(t *testing.T) {
@@ -60,16 +56,23 @@ func TestP01PassagesMatchWithinOneCatalogSection(t *testing.T) {
 	}
 }
 
-func TestP02EmbeddedPassagesSearchTheFullConcentrazioneDefinition(t *testing.T) {
-	store := loadActualSRDStore(t)
-	embedded := NewStoreEmbeddedPassages(store)
-	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: nil}})
-	handler := DashboardPassagesHandler(NewDashboardPassageIndex(snapshots, embedded), "5.5e")
+func ruleFixtures() namesSnapshotReader {
+	return namesSnapshotReader{items: []catalog.SearchDocument{
+		{ResourceType: "rules", Slug: "glossary-concentration", Name: "Concentrazione", Sections: []catalog.SearchSection{{ID: "description", Heading: "Descrizione", Text: "La CD è pari alla metà dei danni subiti."}}},
+		{ResourceType: "rules", Slug: "combat", Name: "Combattimento", Sections: []catalog.SearchSection{
+			{ID: "description", Heading: "Descrizione", Text: "Prima regola."},
+			{ID: "description/2", Heading: "Copertura", Text: "I gradi non sono cumulativi."},
+		}},
+	}}
+}
+
+func TestP02PassagesSearchTheFullConcentrazioneDefinition(t *testing.T) {
+	handler := catalogPassagesHandler(ruleFixtures())
 	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("metà dei danni subiti"), nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
-		t.Fatalf("embedded passage status=%d body=%s", response.Code, response.Body)
+		t.Fatalf("catalog passage status=%d body=%s", response.Code, response.Body)
 	}
 	var payload struct {
 		Items []DashboardPassageItem `json:"items"`
@@ -77,14 +80,13 @@ func TestP02EmbeddedPassagesSearchTheFullConcentrazioneDefinition(t *testing.T) 
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload.Items) != 1 || payload.Items[0].Href != "/srd/glossario/5.5e/concentrazione" || !strings.EqualFold(payload.Items[0].Match, "metà dei danni subiti") {
-		t.Fatalf("full embedded passage = %#v", payload.Items)
+	if len(payload.Items) != 1 || payload.Items[0].Href != "/catalog/rules/5.5e/glossary-concentration" || !strings.EqualFold(payload.Items[0].Match, "metà dei danni subiti") {
+		t.Fatalf("full catalog passage = %#v", payload.Items)
 	}
 }
 
 func TestP03NestedCoperturaPassageKeepsItsOwningRulePage(t *testing.T) {
-	store := loadActualSRDStore(t)
-	handler := DashboardPassagesHandler(NewDashboardPassageIndex(nil, NewStoreEmbeddedPassages(store)), "5.5e")
+	handler := catalogPassagesHandler(ruleFixtures())
 	request := httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("i gradi non sono cumulativi"), nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -97,7 +99,7 @@ func TestP03NestedCoperturaPassageKeepsItsOwningRulePage(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload.Items) != 1 || payload.Items[0].Href != "/srd/regole/5.5e/combattimento" || payload.Items[0].Heading != "Copertura" {
+	if len(payload.Items) != 1 || payload.Items[0].Href != "/catalog/rules/5.5e/combat" || payload.Items[0].Heading != "Copertura" {
 		t.Fatalf("nested Copertura passage = %#v", payload.Items)
 	}
 }
@@ -223,8 +225,8 @@ func TestP09PreviewReturnsFactsAndOpeningDefinitionWithoutFullPayload(t *testing
 		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare oppure rialzarsi spendendo metà del movimento."}},
 	}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	names := NewDashboardNameIndex(snapshots, nil)
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	names := NewDashboardNameIndex(snapshots)
+	passages := NewDashboardPassageIndex(snapshots)
 	handler := DashboardPreviewHandler(names, passages)
 	request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape("/catalog/conditions/5.5e/prono"), nil)
 	response := httptest.NewRecorder()
@@ -267,7 +269,7 @@ func TestP10EditedPassageReturnsExplicitUnavailableResponse(t *testing.T) {
 		return namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: text}}}}}
 	}
 	oldSnapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": makeReader("Una creatura prona può strisciare oppure rialzarsi.")})
-	passageHandler := DashboardPassagesHandler(NewDashboardPassageIndex(oldSnapshots, nil), "5.5e")
+	passageHandler := DashboardPassagesHandler(NewDashboardPassageIndex(oldSnapshots), "5.5e")
 	search := httptest.NewRecorder()
 	passageHandler.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("creatura prona"), nil))
 	var found DashboardPassagesResponse
@@ -275,7 +277,7 @@ func TestP10EditedPassageReturnsExplicitUnavailableResponse(t *testing.T) {
 		t.Fatalf("initial passage=%s err=%v", search.Body, err)
 	}
 	newSnapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": makeReader("Una creatura prona ora può soltanto strisciare.")})
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(newSnapshots, nil), NewDashboardPassageIndex(newSnapshots, nil))
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(newSnapshots), NewDashboardPassageIndex(newSnapshots))
 	target := "/dashboard/preview?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -293,14 +295,14 @@ func TestP10PreviewRestoresASelectionFromAnySection(t *testing.T) {
 		{ID: "z-coverage", Heading: "Copertura", Text: "I gradi di copertura non sono cumulativi."},
 	}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	passages := DashboardPassagesHandler(NewDashboardPassageIndex(snapshots, nil), "5.5e")
+	passages := DashboardPassagesHandler(NewDashboardPassageIndex(snapshots), "5.5e")
 	search := httptest.NewRecorder()
 	passages.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q="+url.QueryEscape("gradi di copertura"), nil))
 	var found DashboardPassagesResponse
 	if err := json.Unmarshal(search.Body.Bytes(), &found); err != nil || len(found.Items) != 1 {
 		t.Fatalf("passage=%s err=%v", search.Body, err)
 	}
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots, nil))
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots), NewDashboardPassageIndex(snapshots))
 	target := "/dashboard/preview?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -310,24 +312,20 @@ func TestP10PreviewRestoresASelectionFromAnySection(t *testing.T) {
 	}
 }
 
-func TestP10NamedEmbeddedHeadingCanBeSearchedAsItsOriginalMatch(t *testing.T) {
-	reader := NewStoreEmbeddedPassages(datastore.NewStore(map[string][]map[string]any{
-		"regole": {{"_id": "combattimento", "_source_short": "5.5e", "title": "Combattimento",
-			"content": "<p>Prima regola.</p><h2>Copertura</h2><p>I gradi di copertura non sono cumulativi.</p>"}},
-	}))
-	handler := DashboardPassagesHandler(NewDashboardPassageIndex(nil, reader), "5.5e")
+func TestP10RuleHeadingCanBeSearchedAsItsOriginalMatch(t *testing.T) {
+	handler := catalogPassagesHandler(ruleFixtures())
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?edition=5.5e&q=Copertura", nil))
 	var payload DashboardPassagesResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || len(payload.Items) != 1 || payload.Items[0].Match != "Copertura" || payload.Items[0].After != "\nI gradi di copertura non sono cumulativi." {
-		t.Fatalf("embedded heading result=%s err=%v", response.Body, err)
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || len(payload.Items) != 1 || payload.Items[0].Match != "Copertura" || payload.Items[0].After != "\nI gradi non sono cumulativi." {
+		t.Fatalf("catalog heading result=%s err=%v", response.Body, err)
 	}
 }
 
 func TestP10KnownNameWithoutPassageStillReturnsFacts(t *testing.T) {
 	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "equipment-categories", Slug: "armor", Name: "Armature", QuickFacts: []catalog.SearchQuickFact{{Label: "Categoria", Value: "Armature"}}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots, nil))
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots), NewDashboardPassageIndex(snapshots))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape("/catalog/equipment-categories/5.5e/armor"), nil))
 	var preview DashboardPreview
@@ -339,7 +337,7 @@ func TestP10KnownNameWithoutPassageStillReturnsFacts(t *testing.T) {
 func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua l'azione di Disimpegno o Nascondersi."}}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	search, err := passages.Search(context.Background(), "5.5e", "Fuga agile", "")
 	if err != nil || len(search.Items) != 1 {
 		t.Fatalf("action search=%#v err=%v", search, err)
@@ -350,7 +348,7 @@ func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 		"notes":        "<script>alert(1)</script>",
 	}}
 	handler := http.NewServeMux()
-	RegisterDashboardRoutes(handler, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	RegisterDashboardRoutes(handler, snapshots, "5.5e", map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
 	target := "/dashboard/entry?ref=" + url.QueryEscape(search.Items[0].Href) + "&at=" + url.QueryEscape(search.Items[0].At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -360,39 +358,27 @@ func TestP11EntryReturnsFullSafeFragmentAtSelectedAction(t *testing.T) {
 	}
 }
 
-func TestP12EmbeddedRuleEntryKeepsFullCoperturaSection(t *testing.T) {
-	store := loadActualSRDStore(t)
-	embedded := NewStoreEmbeddedPassages(store)
-	sections, _, err := embedded.ListDashboardPassages(context.Background(), "5.5e")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var coverage EmbeddedPassageSection
-	for _, section := range sections {
-		if section.Href == "/srd/regole/5.5e/combattimento" && section.Heading == "Copertura" {
-			coverage = section
-			break
-		}
-	}
-	if coverage.Text == "" {
-		t.Fatal("actual Combattimento source has no Copertura section")
-	}
-	passageIndex := NewDashboardPassageIndex(nil, embedded)
+func TestP12RuleEntryKeepsFullCoperturaSection(t *testing.T) {
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": ruleFixtures()})
+	passageIndex := NewDashboardPassageIndex(snapshots)
 	found, err := passageIndex.Search(context.Background(), "5.5e", "i gradi non sono cumulativi", "")
 	if err != nil || len(found.Items) != 1 || found.Items[0].Heading != "Copertura" {
 		t.Fatalf("Copertura passage=%#v err=%v", found.Items, err)
 	}
-	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
-	handler := DashboardEntryHandler(names, nil, passageIndex)
-	target := "/dashboard/entry?ref=" + url.QueryEscape(coverage.Href) + "&at=" + url.QueryEscape(found.Items[0].At)
+	names := NewDashboardNameIndex(snapshots)
+	detail := catalog.Detail{ResourceType: "rules", Slug: "combat", Name: "Combattimento", Fields: map[string]any{
+		"description": "Prima regola.\n\n## Copertura\n\nI gradi non sono cumulativi. [Le sei caratteristiche](/api/2024/rules/the-six-abilities)",
+	}}
+	handler := DashboardEntryHandler(names, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}}, passageIndex)
+	target := "/dashboard/entry?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
 	body := response.Body.String()
-	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Copertura") || !strings.Contains(normalizePassageText(htmlText(body)), normalizePassageText(coverage.Text)) || !strings.Contains(body, `href="/srd/regole/5.5e/le-sei-caratteristiche"`) || strings.Contains(body, "<html") || strings.Contains(body, "<script>") {
-		t.Fatalf("embedded full rule status=%d length=%d body=%s", response.Code, len(body), body)
+	if response.Code != http.StatusOK || !strings.Contains(body, "data-passage") || !strings.Contains(body, "Copertura") || !strings.Contains(body, "Prima regola.") || !strings.Contains(body, "<mark>I gradi non sono cumulativi</mark>") || !strings.Contains(body, `href="/catalog/rules/5.5e/the-six-abilities"`) || strings.Contains(body, "<html") || strings.Contains(body, "<script>") {
+		t.Fatalf("catalog full rule status=%d length=%d body=%s", response.Code, len(body), body)
 	}
 	withoutSelection := httptest.NewRecorder()
-	handler.ServeHTTP(withoutSelection, httptest.NewRequest(http.MethodGet, "/dashboard/entry?ref="+url.QueryEscape(coverage.Href), nil))
+	handler.ServeHTTP(withoutSelection, httptest.NewRequest(http.MethodGet, "/dashboard/entry?ref="+url.QueryEscape(found.Items[0].Href), nil))
 	if withoutSelection.Code != http.StatusOK || strings.Contains(withoutSelection.Body.String(), "data-passage") {
 		t.Fatalf("entry without locator status=%d contains a passage marker: %s", withoutSelection.Code, withoutSelection.Body)
 	}
@@ -402,7 +388,7 @@ func TestP13EntryRejectsUnknownAndExternalReferencesWithoutFetching(t *testing.T
 	reader := &countedDetailReader{detail: catalog.Detail{ResourceType: "conditions", Slug: "prono", Name: "Prono", Fields: map[string]any{"description": "test"}, Complete: true}}
 	snapshot := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare."}}}}}})
 	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshot, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": reader})
+	RegisterDashboardRoutes(mux, snapshot, "5.5e", map[string]CatalogDetailReader{"5.5e": reader})
 	for _, ref := range []string{"https://example.com/5.5e/prono", "//example.com/catalog/conditions/5.5e/prono", "/catalog/conditions/5.5e/unknown"} {
 		request := httptest.NewRequest(http.MethodGet, "/dashboard/entry?ref="+url.QueryEscape(ref), nil)
 		response := httptest.NewRecorder()
@@ -419,14 +405,14 @@ func TestP13EntryRejectsUnknownAndExternalReferencesWithoutFetching(t *testing.T
 func TestP11EntryHighlightsOneMiddlePhraseInTheCompleteDescription(t *testing.T) {
 	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "conditions", Slug: "prono", Name: "Prono", Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: "Una creatura prona può strisciare oppure rialzarsi."}}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	found, err := passages.Search(context.Background(), "5.5e", "strisciare", "")
 	if err != nil || len(found.Items) != 1 {
 		t.Fatalf("passage search=%#v err=%v", found, err)
 	}
 	detail := catalog.Detail{ResourceType: "conditions", Slug: "prono", Name: "Prono", Complete: true, Fields: map[string]any{"description": "La condizione ha inizio. Una creatura prona può strisciare oppure rialzarsi. La condizione termina dopo l'azione."}}
 	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	RegisterDashboardRoutes(mux, snapshots, "5.5e", map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
 	target := "/dashboard/entry?ref=" + url.QueryEscape(found.Items[0].Href) + "&at=" + url.QueryEscape(found.Items[0].At)
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -439,7 +425,7 @@ func TestP11EntryHighlightsOneMiddlePhraseInTheCompleteDescription(t *testing.T)
 func TestP11NestedActionPhraseIsAnchoredInItsOwnField(t *testing.T) {
 	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua Disimpegno o Nascondersi."}}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	revision, sections, err := passages.Sections(context.Background(), "5.5e")
 	if err != nil || len(sections) != 1 {
 		t.Fatalf("sections=%#v err=%v", sections, err)
@@ -451,7 +437,7 @@ func TestP11NestedActionPhraseIsAnchoredInItsOwnField(t *testing.T) {
 		"bonusActions": []any{map[string]any{"name": "Fuga agile", "description": "Il goblin effettua Disimpegno o Nascondersi."}},
 	}}
 	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshots, nil, "5.5e", nil, map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
+	RegisterDashboardRoutes(mux, snapshots, "5.5e", map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}})
 	target := "/dashboard/entry?ref=" + url.QueryEscape("/catalog/monsters/5.5e/goblin-guerriero") + "&at=" + url.QueryEscape(at)
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -480,7 +466,7 @@ func TestPassageFoldWhitespaceAndApostrophesPreservesSourceSpan(t *testing.T) {
 func TestPassageHeadingMatchRestoresOnlyTheMatchedSubstring(t *testing.T) {
 	reader := namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "monsters", Slug: "goblin-guerriero", Name: "Goblin guerriero", Sections: []catalog.SearchSection{{ID: "bonus-actions/fuga-agile", Heading: "Fuga agile", Text: "Il goblin effettua l'azione di Disimpegno o Nascondersi."}}}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	found, err := passages.Search(context.Background(), "5.5e", "fuga agi", "")
 	if err != nil || len(found.Items) != 1 {
 		t.Fatalf("heading search=%#v err=%v", found, err)
@@ -489,7 +475,7 @@ func TestPassageHeadingMatchRestoresOnlyTheMatchedSubstring(t *testing.T) {
 	if item.Heading != "Azione bonus" || item.Before != "" || item.Match != "Fuga agi" || !strings.HasPrefix(item.After, "le") || !strings.Contains(item.After, "Il goblin effettua") {
 		t.Fatalf("partial heading match=%#v", item)
 	}
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), passages)
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots), passages)
 	target := "/dashboard/preview?ref=" + url.QueryEscape(item.Href) + "&at=" + url.QueryEscape(item.At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
@@ -519,8 +505,8 @@ func TestCatalogPassageAndPreviewExposeOnlyKnownInternalLinks(t *testing.T) {
 		{ResourceType: "rules", Slug: "glossary-concentration", Name: "Concentrazione", Sections: []catalog.SearchSection{{ID: "description", Text: text}}},
 		{ResourceType: "conditions", Slug: "incapacitated", Name: "Incapacitato"},
 	}}})
-	names := NewDashboardNameIndex(snapshots, nil)
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	names := NewDashboardNameIndex(snapshots)
+	passages := NewDashboardPassageIndex(snapshots)
 	if html := renderCatalogProse(text); !strings.Contains(html, `href="/catalog/conditions/5.5e/incapacitated"`) {
 		t.Errorf("missing condition link in article %s", html)
 	}
@@ -554,100 +540,17 @@ func (reader *countedDetailReader) GetDetail(context.Context, string, string, st
 	return reader.detail, nil
 }
 
-func htmlText(fragment string) string {
-	root, err := htmlparser.Parse(strings.NewReader(fragment))
-	if err != nil {
-		return ""
-	}
-	var text strings.Builder
-	var visit func(*htmlparser.Node)
-	visit = func(node *htmlparser.Node) {
-		if node.Type == htmlparser.TextNode {
-			text.WriteString(node.Data)
-		}
-		switch node.Data {
-		case "p", "li", "tr", "th", "td", "br", "blockquote":
-			text.WriteByte(' ')
-		}
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			visit(child)
-		}
-	}
-	visit(root)
-	return text.String()
-}
-
-func normalizePassageText(value string) string { return strings.Join(strings.Fields(value), " ") }
-
-func loadActualSRDStore(t *testing.T) *datastore.Store {
-	t.Helper()
-	linker, err := parsers.NewCrossLinker(jsondata.Files)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loader := datastore.NewLoader(jsondata.Files, parsers.NewMarkdownRenderer(linker))
-	data, _, err := loader.LoadAll()
-	if err != nil {
-		t.Fatal(err)
-	}
-	datastore.EnrichDescriptions(data)
-	return datastore.NewStore(data)
-}
-
 func TestPassagesUseOnlyDestinationsAvailableInTheNameIndex(t *testing.T) {
-	store := datastore.NewStore(map[string][]map[string]any{
-		"incantesimi": {
-			{"_id": "palla-di-fuoco", "_source_short": "5.5e", "title": "Palla di fuoco", "content": "<p>Una scia di luce.</p>"},
-			{"_id": "altra", "_source_short": "5.5e", "title": "Palla di fuoco", "content": "<p>Una scia di luce diversa.</p>"},
-		},
-	})
-	reader := namesSnapshotReader{items: []catalog.SearchDocument{{
-		ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco",
-		Sections: []catalog.SearchSection{{ID: "description", Text: "Una scia di luce brillante."}},
-	}}}
-	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	mux := http.NewServeMux()
-	RegisterDashboardRoutes(mux, snapshots, NewStoreEmbeddedNames(store, nil), "5.5e", NewStoreEmbeddedPassages(store), nil)
+	reader := namesSnapshotReader{items: []catalog.SearchDocument{
+		{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", Sections: []catalog.SearchSection{{ID: "description", Text: "Una scia di luce."}}},
+		{ResourceType: "unknown", Slug: "missing", Name: "Voce", Sections: []catalog.SearchSection{{ID: "description", Text: "Una scia."}}},
+		{ResourceType: "rules", Slug: "unnamed", Sections: []catalog.SearchSection{{ID: "description", Text: "Una scia."}}},
+	}}
 	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?q=scia", nil))
+	catalogPassagesHandler(reader).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/dashboard/passages?q=scia", nil))
 	var hits DashboardPassagesResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &hits); err != nil {
-		t.Fatal(err)
-	}
-	if len(hits.Items) != 2 || hits.Items[0].Href != "/catalog/spells/5.5e/fireball" || hits.Items[1].Href != "/srd/incantesimi/5.5e/altra" {
-		t.Fatalf("want the catalog hit and the unresolved same-name entry, got %s", response.Body)
-	}
-}
-
-func TestEmbeddedPassagePunctuationFollowsVisibleInlineText(t *testing.T) {
-	body := "<p>L’<strong>azione</strong> di <em>Disimpegno</em>.</p>\n<p>Una seconda <a href=\"/voce\">frase</a>!</p>"
-	sections := embeddedHTMLSections("/voce", "Regola", "regola", body)
-	if len(sections) != 1 || sections[0].Text != "L’azione di Disimpegno. Una seconda frase!" {
-		t.Fatalf("reading order and punctuation = %#v", sections)
-	}
-}
-
-func TestExpandedEmbeddedCardMarksTheSelectedWordsAcrossInlineElements(t *testing.T) {
-	store := datastore.NewStore(map[string][]map[string]any{
-		"glossario": {{
-			"_id": "testo", "_source_short": "5.5e", "title": "Testo",
-			"content": "<p>Una prima frase. A ogni turno si perde <strong>metà</strong> dei danni subiti.</p>",
-		}},
-	})
-	embedded := NewStoreEmbeddedPassages(store)
-	passages := NewDashboardPassageIndex(nil, embedded)
-	hits, err := passages.Search(t.Context(), "5.5e", "meta dei danni subiti", "")
-	if err != nil || len(hits.Items) != 1 {
-		t.Fatalf("embedded match = %v, %v", hits.Items, err)
-	}
-	names := NewDashboardNameIndex(nil, NewStoreEmbeddedNames(store, nil))
-	handler := DashboardEntryHandler(names, nil, passages)
-	request := "/dashboard/entry?ref=" + url.QueryEscape(hits.Items[0].Href) + "&at=" + url.QueryEscape(hits.Items[0].At)
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, request, nil))
-	body := response.Body.String()
-	if strings.Count(body, "data-passage") != 1 || !strings.Contains(body, "si perde <strong><mark data-passage>metà</mark></strong> <mark>dei danni subiti</mark>.") {
-		t.Fatalf("the selected words should be the only scroll target: %s", body)
+	if err := json.Unmarshal(response.Body.Bytes(), &hits); err != nil || len(hits.Items) != 1 || hits.Items[0].Href != "/catalog/spells/5.5e/fireball" {
+		t.Errorf("unexpected matches %v, error %v", hits, err)
 	}
 }
 
@@ -657,7 +560,7 @@ func TestPinnedDefinitionRestoresOnlyTheInspectedExcerpt(t *testing.T) {
 		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Prono", Text: strings.Repeat("Il movimento è limitato. ", 16)}},
 	}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), NewDashboardPassageIndex(snapshots, nil))
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots), NewDashboardPassageIndex(snapshots))
 	preview := func(at string) DashboardPreview {
 		request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref=/catalog/conditions/5.5e/prone&at="+url.QueryEscape(at), nil)
 		response := httptest.NewRecorder()
@@ -682,7 +585,7 @@ func TestDashboardReadsMarkdownAsVisibleText(t *testing.T) {
 		Sections: []catalog.SearchSection{{ID: "description", Heading: "Prono", Text: source}},
 	}}}
 	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{"5.5e": reader})
-	index := NewDashboardPassageIndex(snapshots, nil)
+	index := NewDashboardPassageIndex(snapshots)
 	_, sections, err := index.Sections(context.Background(), "5.5e")
 	if err != nil || len(sections) != 1 {
 		t.Fatalf("sections: %d, error = %v", len(sections), err)
@@ -696,7 +599,7 @@ func TestDashboardReadsMarkdownAsVisibleText(t *testing.T) {
 		t.Fatalf("definition search = %#v, %v", hits.Items, err)
 	}
 	detail := catalog.Detail{ResourceType: "conditions", Slug: "prone", Name: "Prono", Fields: map[string]any{"description": source}}
-	handler := DashboardEntryHandler(NewDashboardNameIndex(snapshots, nil), map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}}, index)
+	handler := DashboardEntryHandler(NewDashboardNameIndex(snapshots), map[string]CatalogDetailReader{"5.5e": catalogDetailStub{detail: detail}}, index)
 	request := "/dashboard/entry?ref=" + url.QueryEscape(hits.Items[0].Href) + "&at=" + url.QueryEscape(hits.Items[0].At)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, request, nil))
@@ -714,7 +617,7 @@ func TestP14PreviewCompletesTheSentenceAroundTheMatch(t *testing.T) {
 		ResourceType: "conditions", Slug: "prone", Name: "Prono",
 		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Descrizione", Text: body}},
 	}}}})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	results, err := passages.Search(context.Background(), "5.5e", "prono", "")
 	if err != nil || len(results.Items) != 1 {
 		t.Fatalf("Prono results %v, error %v", results, err)
@@ -723,7 +626,7 @@ func TestP14PreviewCompletesTheSentenceAroundTheMatch(t *testing.T) {
 	if got := hit.Before + hit.Match + hit.After; got != ruling || hit.Match != "prono" {
 		t.Errorf("passage cut off the ruling or changed its highlight: %q", got)
 	}
-	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots, nil), passages)
+	handler := DashboardPreviewHandler(NewDashboardNameIndex(snapshots), passages)
 	for _, at := range []string{"", hit.At} {
 		request := httptest.NewRequest(http.MethodGet, "/dashboard/preview?ref="+url.QueryEscape(hit.Href)+"&at="+url.QueryEscape(at), nil)
 		response := httptest.NewRecorder()
@@ -745,7 +648,7 @@ func TestP15LongUnpunctuatedPassageUsesWholeContextWords(t *testing.T) {
 		ResourceType: "conditions", Slug: "prova", Name: "Prova",
 		Sections: []catalog.SearchSection{{ID: "definition", Heading: "Descrizione", Text: body}},
 	}}}})
-	passages := NewDashboardPassageIndex(snapshots, nil)
+	passages := NewDashboardPassageIndex(snapshots)
 	results, err := passages.Search(context.Background(), "5.5e", "attacco", "")
 	if err != nil || len(results.Items) != 1 {
 		t.Fatalf("got %v, error %v", results, err)
