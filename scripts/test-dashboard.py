@@ -1923,6 +1923,24 @@ class Dashboard(unittest.TestCase):
         expect(card).not_to_contain_text("Una voce diversa")
         expect(card.locator("h2 a")).to_have_attribute("href", href)
 
+    def test_restored_definition_fits_above_the_card_actions(self):
+        # Pins saved from the old preview can have the entire opening as their match.
+        definition = "Quando il personaggio è prono, può strisciare o rialzarsi. " * 5
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
+            "kind": "Condizione", "heading": "Descrizione", "match": definition, "at": "opening",
+        }))
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body=self.entry_html(definition)))
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        self.restore_pins({"href": "/catalog/conditions/5.5e/prone", "title": "Prono",
+                           "edition": "5.5e", "at": "opening"})
+        card = self.page.locator(".desk-card")
+        expect(card.locator("mark")).to_have_text(definition)
+        expect(card.locator(".desk-excerpt")).to_be_in_viewport(ratio=0.99)
+        with self.page.expect_request("**/dashboard/entry?*at=opening"):
+            card.locator("h2 a").click()
+        expect(self.page.locator("#desk-reader [data-passage]")).to_have_text(definition)
+
     def test_expired_passage_still_opens_while_the_pin_is_loading(self):
         path = "/catalog/rules/5.5e/combat"
         requests, preview = [], []

@@ -336,7 +336,14 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 .desk-card-compact { min-height: 0; overflow: clip; line-height: 1.55; padding: 16px 18px; }
 .desk-card-facts { font-weight: 600; }
 .desk-card-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--color-border); }
-.desk-card .desk-excerpt { display: block; font-size: 1rem; margin-top: 12px; }
+.desk-card .desk-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: clip;
+  font-size: 1rem;
+  margin-top: 12px;
+}
 .desk-card .desk-excerpt b { font-size: .9rem; color: var(--desk-muted); margin-bottom: 4px; }
 .desk-hints { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem; }
 @media (hover: none) { .desk-hints { display: none; } }
