@@ -1317,6 +1317,18 @@ class Dashboard(unittest.TestCase):
         expect(grip).to_be_in_viewport()
         self.assertEqual(deck.evaluate("el => el.scrollLeft"), initial)
 
+    def test_D19_escape_cancels_even_before_the_drag_threshold(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        self.page.mouse.move(*self.point(grip))
+        self.page.mouse.down()
+        self.page.keyboard.press("Escape")
+        self.page.mouse.move(*self.point(self.page.locator(".desk-table")))
+        self.page.mouse.up()
+        self.assertEqual(self.page.locator(".desk-card").count(), 0)
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+        expect(self.query).to_have_value("drago")
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

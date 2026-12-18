@@ -361,6 +361,11 @@ function dashboardDrag(desk, cards, references, dismiss) {
 
     document.addEventListener('keydown', event => {
         if (event.isComposing) return;
+        if (event.key === 'Escape' && (move || pointer)) {
+            event.stopImmediatePropagation();
+            event.preventDefault();
+            return finish(false);
+        }
         if (!move) {
             if (pointer || event.key !== ' ' || !event.target.matches('.desk-grip')) return;
             event.preventDefault();
@@ -370,7 +375,6 @@ function dashboardDrag(desk, cards, references, dismiss) {
         event.stopImmediatePropagation();
         if (event.key === 'Tab') return finish(false);
         event.preventDefault();
-        if (event.key === 'Escape') return finish(false);
         if (pointer) return;
         if (event.key === 'Enter') return finish(true);
         const { zones, zone, stored } = move;
