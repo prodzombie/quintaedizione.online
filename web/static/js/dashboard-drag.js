@@ -14,7 +14,26 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const drawer = desk.querySelector('.desk-drawer');
     const sidebar = desk.querySelector('.desk-sidebar');
     const row = desk.querySelector('.desk-cards');
+    const empty = desk.querySelector('.desk-empty');
     let move, pointer;
+
+    function overlay(className) {
+        const node = document.createElement('div');
+        node.className = className;
+        node.setAttribute('aria-hidden', 'true');
+        desk.append(node);
+        return node;
+    }
+
+    function lift({ item, edition }) {
+        const floating = overlay('desk-float');
+        const title = document.createElement('strong');
+        title.textContent = item.name;
+        const meta = document.createElement('small');
+        meta.textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
+        floating.append(title, meta);
+        return floating;
+    }
 
     function start(grip) {
         dismiss();
@@ -32,9 +51,13 @@ function dashboardDrag(desk, cards, references, dismiss) {
         const zone = zones.find(z => z.items.includes(node)) || columns[0];
         const index = node ? zone.items.indexOf(node) : zone.items.length;
         if (node) zone.items.splice(index, 1);
-        move = { grip, hit, zones, columns, stored, zone, index };
+        const origin = grip.closest('.desk-hit, .desk-card, li');
+        origin.classList.add('desk-origin');
+        move = { grip, origin, hit, zones, columns, stored, zone, index, slot: overlay('desk-slot') };
         desk.classList.add('desk-moving');
-        if (!pointer) {
+        if (pointer) {
+            move.floating = lift(hit);
+        } else {
             status.classList.remove('sr-only');
             describe();
         }
@@ -50,8 +73,38 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function describe() {
         sidebar.classList.toggle('desk-removing', move.zone?.area === 'remove');
         drawer.classList.toggle('desk-receiving', move.zone === move.stored);
-        status.textContent = move.hit.item.name + (move.zone ? ' · ' + destination() : '') +
+        const description = move.hit.item.name + (move.zone ? ' · ' + destination() : '') +
             (pointer ? '' : ' · Invio per confermare, Esc per annullare');
+        if (status.textContent !== description) status.textContent = description;
+        showSlot();
+    }
+
+    function deckBounds() {
+        const style = getComputedStyle(row);
+        const box = (row.firstElementChild ? row : empty).getBoundingClientRect();
+        const gap = parseFloat(style.columnGap);
+        const padding = parseFloat(style.paddingLeft);
+        const step = (box.width - 2 * padding + gap) / Number(style.getPropertyValue('--columns'));
+        return { left: box.left + padding - row.scrollLeft, step, gap,
+            top: box.top + parseFloat(style.paddingTop), bottom: box.bottom - parseFloat(style.paddingBottom) };
+    }
+
+    function showSlot() {
+        const { slot, zone, index } = move;
+        slot.hidden = !zone || zone.area === 'remove' || (zone === move.stored && !drawer.open);
+        if (slot.hidden) return;
+        const deck = deckBounds();
+        const { left, width, top, bottom } = zone === move.stored ? drawer.querySelector('ul').getBoundingClientRect() :
+            { left: deck.left + zone.column * deck.step, width: deck.step - deck.gap, top: deck.top, bottom: deck.bottom };
+        const next = zone.items[index];
+        const last = zone.items[index - 1];
+        let y = top;
+        if (next) y = next.getBoundingClientRect().top;
+        else if (last) y = last.getBoundingClientRect().bottom + (zone === move.stored ? 0 : deck.gap);
+        slot.style.left = left + 'px';
+        slot.style.width = width + 'px';
+        slot.style.top = Math.min(bottom - 34, Math.max(top, y)) + 'px';
+        slot.textContent = destination();
     }
 
     function finish(confirm) {
@@ -62,6 +115,9 @@ function dashboardDrag(desk, cards, references, dismiss) {
         }
         if (!move) return;
         const { grip, hit, zone, index } = move;
+        move.floating?.remove();
+        move.slot.remove();
+        move.origin.classList.remove('desk-origin');
         desk.classList.remove('desk-moving');
         drawer.classList.remove('desk-receiving');
         sidebar.classList.remove('desk-removing');
@@ -80,6 +136,10 @@ function dashboardDrag(desk, cards, references, dismiss) {
     // Pointer capture keeps events on the handle. Hit-test the actual point
     // independently, using the same ordered destinations as the keyboard.
     function pointAt(x, y) {
+        const { floating } = move;
+        const left = Math.max(6, Math.min(x - 18, innerWidth - floating.offsetWidth - 6));
+        const top = Math.max(6, Math.min(y - 20, innerHeight - floating.offsetHeight - 6));
+        floating.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
         const under = document.elementFromPoint(x, y);
         let zone;
         if (drawer.contains(under)) {
@@ -87,12 +147,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
         } else if (sidebar.contains(under)) {
             zone = move.zones.find(z => z.area === 'remove');
         } else if (under?.closest('.desk-table')) {
-            const style = getComputedStyle(row);
-            const box = row.firstElementChild ? row.getBoundingClientRect() : desk.querySelector('.desk-empty').getBoundingClientRect();
-            const gap = parseFloat(style.columnGap);
-            const padding = parseFloat(style.paddingLeft);
-            const step = (box.width - 2 * padding + gap) / Number(style.getPropertyValue('--columns'));
-            const column = Math.floor((x - box.left + row.scrollLeft - padding + gap / 2) / step);
+            const { left, step, gap } = deckBounds();
+            const column = Math.floor((x - left + gap / 2) / step);
             zone = move.columns[Math.min(move.columns.length - 1, Math.max(0, column))];
         }
         let index = 0;

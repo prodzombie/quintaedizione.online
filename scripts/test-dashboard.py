@@ -1051,6 +1051,32 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_have_value("drago")
         expect(self.results.locator(".desk-location:visible")).to_have_count(0)
 
+    def test_D08_preview_the_drop_only_after_moving_six_pixels_and_cancel_without_writing(self):
+        self.dragons()
+        grip = self.results.get_by_role("button", name="Sposta Drago rosso")
+        x, y = self.point(grip)
+        mouse = self.page.mouse
+        mouse.move(x, y)
+        mouse.down()
+        mouse.move(x + 5, y)
+        floating = self.page.locator(".desk-float")
+        expect(floating).to_have_count(0)
+        mouse.move(x + 6, y)
+        expect(floating).to_contain_text("Drago rosso")
+        expect(floating).to_contain_text("Mostro")
+        expect(floating).to_have_attribute("aria-hidden", "true")
+        mouse.move(*self.point(self.page.locator(".desk-table"), x=0.75))
+        slot = self.page.locator(".desk-slot")
+        expect(slot).to_be_in_viewport()
+        self.assertGreater(slot.bounding_box()["x"], 800)
+        expect(self.page.get_by_role("article")).to_have_count(0)
+        self.page.keyboard.press("Escape")
+        mouse.up()
+        expect(floating).to_have_count(0)
+        expect(slot).to_have_count(0)
+        expect(grip).to_be_focused()
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('desk.workspace')"))
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()
