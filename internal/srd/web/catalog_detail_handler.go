@@ -328,7 +328,6 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 		}
 	}
 	levels := map[int]models.CatalogClassProgressionRow{}
-	classFeatureSlugs := map[string]bool{}
 	page := catalogPage{edition: edition, kind: "classes", slug: classSlug}
 	if events, ok := progression["events"].([]any); ok {
 		for _, raw := range events {
@@ -367,7 +366,6 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 					row.Subclasses = append(row.Subclasses, models.CatalogClassSubclassGrant{Href: href, Name: name, Feature: feature})
 					continue
 				}
-				classFeatureSlugs[slug] = true
 				row.Features = append(row.Features, feature)
 			}
 			levels[level] = row
@@ -379,19 +377,22 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 	}
 	sort.Ints(orderedLevels)
 	result := &models.CatalogClassProgression{}
+	seen := map[string]bool{}
 	for _, level := range orderedLevels {
 		row := levels[level]
-		row.Level = level
 		result.Rows = append(result.Rows, row)
-	}
-	features := make([]models.CatalogClassFeature, 0, len(featureBySlug))
-	for slug, feature := range featureBySlug {
-		if classFeatureSlugs[slug] {
-			features = append(features, feature)
+		for _, feature := range row.Features {
+			if feature.Slug != "" && !seen[feature.Slug] {
+				result.Features = append(result.Features, feature)
+				seen[feature.Slug] = true
+			}
 		}
 	}
-	sort.Slice(features, func(i, j int) bool { return features[i].Name < features[j].Name })
-	result.Features = features
+	// A heading repeated at multiple levels gets a numbered anchor. Preserve
+	// grant order for ties so a copied link always identifies the same benefit.
+	sort.SliceStable(result.Features, func(i, j int) bool {
+		return result.Features[i].Name < result.Features[j].Name
+	})
 	if len(result.Rows) == 0 && len(result.Features) == 0 {
 		return nil
 	}

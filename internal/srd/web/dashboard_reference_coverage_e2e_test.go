@@ -3,9 +3,11 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
+	"golang.org/x/net/html"
 )
 
 var (
@@ -129,34 +132,108 @@ func TestDashboardReferenceCoverage(t *testing.T) {
 		}
 	}
 	t.Logf("catalog identities=%d", totalCatalog)
-	observed := make([]routeObservation, 0, len(routes))
-	for _, href := range routes {
-		resp, _, err := get(href)
-		if err != nil {
-			t.Fatalf("GET %s: %v", href, err)
+	t.Run("redirects", func(t *testing.T) {
+		observed := make([]routeObservation, 0, len(routes))
+		for _, href := range routes {
+			resp, _, err := get(href)
+			if err != nil {
+				t.Fatalf("GET %s: %v", href, err)
+			}
+			destination := resp.Header.Get("Location")
+			if resp.StatusCode != http.StatusMovedPermanently || destination != legacy.Target(href) {
+				t.Errorf("%s returned %d %q, want 301 %q", href, resp.StatusCode, destination, legacy.Target(href))
+				continue
+			}
+			edition := strings.Split(href, "/")[3]
+			item, ok := names[edition][destination]
+			if !ok || item.Name == "" {
+				t.Errorf("%s redirects outside the search index to %s", href, destination)
+			}
+			observed = append(observed, routeObservation{Href: href, Title: item.Name, Status: resp.StatusCode, Destination: destination})
 		}
-		destination := resp.Header.Get("Location")
-		if resp.StatusCode != http.StatusMovedPermanently || destination != legacy.Target(href) {
-			t.Errorf("%s returned %d %q, want 301 %q", href, resp.StatusCode, destination, legacy.Target(href))
-			continue
+		if *coverageReport != "" {
+			encoded, err := json.MarshalIndent(observed, "", "  ")
+			if err != nil {
+				t.Fatalf("encode route observations: %v", err)
+			}
+			if err := os.WriteFile(*coverageReport, append(encoded, '\n'), 0o644); err != nil {
+				t.Fatalf("write route observations: %v", err)
+			}
 		}
-		edition := strings.Split(href, "/")[3]
-		item, ok := names[edition][destination]
-		if !ok || item.Name == "" {
-			t.Errorf("%s redirects outside the search index to %s", href, destination)
+		t.Logf("verified redirects=%d", len(observed))
+	})
+
+	for _, edition := range []string{"5e", "5.5e"} {
+		byResource := map[string][]string{}
+		for _, href := range slices.Sorted(maps.Keys(names[edition])) {
+			resource := strings.Split(href, "/")[2]
+			byResource[resource] = append(byResource[resource], href)
 		}
-		observed = append(observed, routeObservation{Href: href, Title: item.Name, Status: resp.StatusCode, Destination: destination})
+		for _, resource := range slices.Sorted(maps.Keys(byResource)) {
+			t.Run(edition+"/"+resource, func(t *testing.T) {
+				verified := 0
+				for _, href := range byResource[resource] {
+					pageResp, page, err := get(href)
+					if err != nil {
+						t.Fatalf("GET %s: %v", href, err)
+					}
+					entryResp, article, err := get("/dashboard/entry?ref=" + url.QueryEscape(href))
+					if err != nil {
+						t.Fatalf("GET entry %s: %v", href, err)
+					}
+					if pageResp.StatusCode != 200 || entryResp.StatusCode != 200 {
+						t.Errorf("%s returned page %d, entry %d", href, pageResp.StatusCode, entryResp.StatusCode)
+						continue
+					}
+					if !bytes.Contains(page, []byte(`id="desk-reader"`)) || !bytes.Contains(article, []byte(`data-copy-catalog="json"`)) ||
+						!bytes.Contains(page, article) {
+						t.Errorf("%s: direct page and reader must show the same complete article", href)
+						continue
+					}
+					checkArticleLinks(t, href, article, names[edition])
+					verified++
+				}
+				t.Logf("edition=%s complete articles=%d", edition, verified)
+			})
+		}
 	}
-	if *coverageReport != "" {
-		encoded, err := json.MarshalIndent(observed, "", "  ")
-		if err != nil {
-			t.Fatalf("encode route observations: %v", err)
-		}
-		if err := os.WriteFile(*coverageReport, append(encoded, '\n'), 0o644); err != nil {
-			t.Fatalf("write route observations: %v", err)
+}
+
+func checkArticleLinks(t *testing.T, source string, article []byte, names map[string]DashboardNameItem) {
+	t.Helper()
+	tokens := html.NewTokenizer(bytes.NewReader(article))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			if tokens.Err() != io.EOF {
+				t.Errorf("parse %s: %v", source, tokens.Err())
+			}
+			return
+		case html.StartTagToken:
+			tag, attrs := tokens.TagName()
+			if string(tag) != "a" {
+				continue
+			}
+			for attrs {
+				key, value, more := tokens.TagAttr()
+				attrs = more
+				if string(key) != "href" {
+					continue
+				}
+				dest, anchor, _ := strings.Cut(string(value), "#")
+				switch {
+				case dest == "":
+					if !bytes.Contains(article, []byte(`id="`+anchor+`"`)) {
+						t.Errorf("%s links to unknown anchor %s", source, anchor)
+					}
+				case strings.HasPrefix(dest, "/"):
+					if _, ok := names[dest]; !ok {
+						t.Errorf("%s links outside its catalog to %s", source, dest)
+					}
+				}
+			}
 		}
 	}
-	t.Logf("verified redirects=%d", len(observed))
 }
 
 func expectedCatalogNames(t *testing.T, root string) (map[string]map[string]catalogSourceRecord, map[string]map[string]string) {

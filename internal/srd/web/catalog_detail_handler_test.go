@@ -1216,3 +1216,27 @@ func TestDirectCatalogLinkRendersTheCompleteEntryInsideTheDashboard(t *testing.T
 		t.Error("expected a single article in the dashboard layout")
 	}
 }
+
+func TestClassFeatureAnchorsFollowLevelOrderWhenNamesRepeat(t *testing.T) {
+	fields := map[string]any{"progression": map[string]any{
+		"events": []any{
+			map[string]any{"level": 12, "grants": []any{"increase-12"}},
+			map[string]any{"level": 4, "grants": []any{"increase-4"}},
+			map[string]any{"level": 8, "grants": []any{"increase-8"}},
+		},
+		"features": []any{
+			map[string]any{"slug": "increase-12", "name": "Aumento"},
+			map[string]any{"slug": "increase-4", "name": "Aumento"},
+			map[string]any{"slug": "increase-8", "name": "Aumento"},
+		},
+	}}
+	progression := catalogClassProgression(fields, "5e", "wizard")
+	if len(progression.Features) != 3 {
+		t.Fatalf("features=%v", progression.Features)
+	}
+	for i, slug := range []string{"increase-4", "increase-8", "increase-12"} {
+		if progression.Features[i].Slug != slug {
+			t.Fatalf("anchor #%d linked to %q, want %q", i+1, progression.Features[i].Slug, slug)
+		}
+	}
+}
