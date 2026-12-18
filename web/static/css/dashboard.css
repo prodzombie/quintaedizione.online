@@ -476,6 +476,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 @media (min-width: 2100px) { .desk-cards { --columns: 4; } }
 @media (max-width: 640px) {
   .desk-column { display: contents; }
+  .desk-moving .desk-cards { scroll-snap-type: none; }
   .desk-cards { scroll-snap-type: x mandatory; padding: 0 12px 12px; scroll-padding-inline: 12px; gap: 24px; }
   .desk-card { scroll-snap-align: start; }
   .desk:has(.desk-card) { grid-template-rows: minmax(100px, 34%) minmax(0, 1fr); }

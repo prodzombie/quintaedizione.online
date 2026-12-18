@@ -1154,6 +1154,54 @@ class Dashboard(unittest.TestCase):
         mouse.up()
         self.assertEqual(self.page.evaluate("[scrollX, scrollY]"), [0, 0])
 
+    def test_D12_move_a_mobile_card_after_its_neighbor_in_another_desktop_column(self):
+        self.touch_page()
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        self.dragons()
+        self.move_by_key(self.results, "Drago rosso", "ArrowRight")
+        for color in ("verde", "bianco"):
+            self.results.get_by_role("button", name="Fissa Drago " + color).click()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        deck = self.page.locator(".desk-cards")
+        white = self.page.get_by_role("article", name="Drago bianco")
+        expect(white).to_be_in_viewport(ratio=0.99)
+        grip = white.locator(".desk-grip")
+        expect(grip).to_have_css("touch-action", "none")
+        start = self.point(grip)
+        edge = self.point(deck, x=0.98, y=0.2)
+        end = self.point(deck, x=0.8, y=0.15)
+        if self.browser.browser_type.name == "chromium":
+            # Playwright's touchscreen API has tap only. Exercise a real touch drag via CDP.
+            cdp = self.page.context.new_cdp_session(self.page)
+            self.addCleanup(cdp.detach)
+
+            def touch(kind, point=None):
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints":
+                         [{"x": point[0], "y": point[1]}] if point else []})
+
+            touch("touchStart", start)
+            touch("touchMove", edge)
+        else:
+            self.page.mouse.move(*start)
+            self.page.mouse.down()
+            self.page.mouse.move(*edge)
+
+        self.page.wait_for_function("() => document.querySelector('.desk-cards').scrollLeft > 740", timeout=5000)
+        if self.browser.browser_type.name == "chromium":
+            touch("touchMove", end)
+            touch("touchEnd")
+        else:
+            self.page.mouse.move(*end)
+            self.page.mouse.up()
+        expect(deck.locator("h2")).to_have_text(["Drago verde", "Drago rosso", "Drago bianco"])
+        expect(white).to_be_in_viewport(ratio=0.99)
+        expect(self.page.locator(".desk-switch")).to_contain_text("3 / 3")
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        red = self.page.get_by_role("article", name="Drago rosso")
+        green = self.page.get_by_role("article", name="Drago verde")
+        self.assertAlmostEqual(white.bounding_box()["x"], red.bounding_box()["x"], delta=1)
+        self.assertLess(green.bounding_box()["x"], red.bounding_box()["x"])
+
     def test_C10_close_moves_focus_to_closest_neighbor(self):
         first, middle, last = self.pin_names("Prono", "Attacco", "Vantaggio")
         middle.get_by_role("button", name="Chiudi", exact=True).click()

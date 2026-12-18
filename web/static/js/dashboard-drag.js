@@ -16,6 +16,7 @@ function dashboardDrag(desk, cards, references, dismiss) {
     const row = desk.querySelector('.desk-cards');
     const empty = desk.querySelector('.desk-empty');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const narrow = matchMedia('(max-width: 640px)');
     const shifting = new WeakMap();
     let move, pointer;
 
@@ -89,7 +90,8 @@ function dashboardDrag(desk, cards, references, dismiss) {
         if (node) zone.items.splice(index, 1);
         const origin = grip.closest('.desk-hit, .desk-card, li');
         origin.classList.add('desk-origin');
-        move = { grip, origin, hit, zones, columns, stored, zone, index, slot: overlay('desk-slot') };
+        move = { grip, origin, hit, zones, columns, stored, zone, index, slot: overlay('desk-slot'),
+            initial: zone === stored ? columns[0] : zone, initialIndex: zone === stored ? 0 : index };
         desk.classList.add('desk-moving');
         if (pointer) {
             move.floating = lift(hit);
@@ -161,8 +163,20 @@ function dashboardDrag(desk, cards, references, dismiss) {
     function showSlot() {
         const { slot, zone, index } = move;
         slot.hidden = !zone || zone.area === 'remove' || (zone === move.stored && !drawer.open);
-        makeRoom(slot.hidden ? [] : zone.items.slice(index));
+        const mobile = narrow.matches && zone?.area === 'table';
+        makeRoom(slot.hidden || mobile ? [] : zone.items.slice(index));
         if (slot.hidden) return;
+        if (mobile && row.firstElementChild) {
+            const box = (row.firstElementChild ? row : empty).getBoundingClientRect();
+            const before = zone.items[index];
+            const after = zone.items[index - 1];
+            const right = after && (!before || after.getBoundingClientRect().right > box.left);
+            slot.style.width = '125px';
+            slot.style.left = (right ? box.right - 137 : box.left + 12) + 'px';
+            slot.style.top = box.top + 'px';
+            slot.textContent = right ? 'Inserisci dopo' : 'Inserisci prima';
+            return;
+        }
         const deck = deckBounds();
         const { left, width, top, bottom } = zone === move.stored ? drawer.querySelector('ul').getBoundingClientRect() :
             { left: deck.left + zone.column * deck.step, width: deck.step - deck.gap, top: deck.top, bottom: deck.bottom };
@@ -221,6 +235,21 @@ function dashboardDrag(desk, cards, references, dismiss) {
         pointer.y = y;
         const under = document.elementFromPoint(x, y);
         let zone;
+        if (narrow.matches && under?.closest('.desk-table') && !drawer.contains(under)) {
+            const box = row.getBoundingClientRect();
+            const card = Array.from(row.querySelectorAll('.desk-card')).find(node =>
+                x < box.left + node.offsetLeft + node.offsetWidth + 12 - row.scrollLeft);
+            const group = move.columns.find(col => col.items.includes(card));
+            if (group) {
+                move.zone = group;
+                const center = box.left + card.offsetLeft + card.offsetWidth / 2 - row.scrollLeft;
+                move.index = group.items.indexOf(card) + Number(x >= center);
+            } else {
+                move.zone = move.initial;
+                move.index = move.initialIndex;
+            }
+            return describe();
+        }
         if (drawer.contains(under)) {
             zone = move.stored;
         } else if (sidebar.contains(under)) {
