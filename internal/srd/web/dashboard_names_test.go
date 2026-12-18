@@ -238,3 +238,28 @@ func TestCatalogNameKeepsOldTitleAndGlossaryLabel(t *testing.T) {
 		t.Errorf("missing alias or ambiguous type in %v", got.Items)
 	}
 }
+
+func TestNativeDashboardSearchUsesEditionNamesAndText(t *testing.T) {
+	mux := http.NewServeMux()
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
+		"5e": namesSnapshotReader{items: []catalog.SearchDocument{
+			{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", EnglishName: "Fireball", Sections: []catalog.SearchSection{{ID: "effect", Text: "Metà dei danni."}}},
+		}},
+	})
+	RegisterDashboardRoutes(mux, snapshots, "5.5e", nil)
+	for _, q := range []string{"palla+di+fuoco", "fireball", "meta+dei+danni"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest("GET", "/?edition=5e&q="+q, nil))
+		html := response.Body.String()
+		for _, want := range []string{`name="edition"`, `value="5e" selected`, `href="/catalog/spells/5e/fireball"`, "Palla di fuoco"} {
+			if response.Code != 200 || !strings.Contains(html, want) {
+				t.Errorf("q=%s returned %d, missing %q in server-rendered results", q, response.Code, want)
+			}
+		}
+	}
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest("GET", "/?q=fireball", nil))
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "Ricerca temporaneamente non disponibile") {
+		t.Error("an unavailable edition must still offer the dashboard and a retryable search form")
+	}
+}

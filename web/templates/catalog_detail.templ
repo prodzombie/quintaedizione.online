@@ -4,7 +4,7 @@ import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ CatalogDetailPage(data models.CatalogDetailData) {
-	@dashboardPage(data.PageData.Title, data.PageData.Description, CatalogArticle(data))
+	@dashboardPage(data.PageData.Title, data.PageData.Description, CatalogArticle(data), NativeSearch{Edition: data.Edition})
 }
 
 templ CatalogArticle(data models.CatalogDetailData) {

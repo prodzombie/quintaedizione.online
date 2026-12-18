@@ -168,13 +168,6 @@ func main() {
 		dashboardSnapshots = catalogPersistence.NewSearchSnapshots(searchDocumentReaders)
 	}
 
-	// Landing page
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := landingTemplates.LandingPage().Render(r.Context(), w); err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		}
-	})
 	catalogSearchers := make(map[string]web.CatalogSearcher, len(catalogClients))
 	catalogDetailReaders := make(map[string]web.CatalogDetailReader, 2)
 	for edition, client := range catalogClients {

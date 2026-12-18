@@ -8,7 +8,18 @@ templ dashboardAssets() {
 	<script src={ pkgweb.ScriptAssetPath("js/dashboard.js") } defer></script>
 }
 
-templ dashboardSearch() {
+type NativeSearch struct {
+    Edition string
+    Query string
+    Message string
+    Results []NativeResult
+}
+
+type NativeResult struct {
+    Href, Name, Kind, Facts string
+}
+
+templ dashboardSearch(search NativeSearch) {
 	<form id="catalog-search-form" class="desk-search" action="/cerca" method="get" role="search">
 		<label class="sr-only" for="landing-search-query">Cerca nel compendio</label>
 		<button type="submit" aria-label="Cerca">
@@ -16,20 +27,20 @@ templ dashboardSearch() {
 				<circle cx="10.5" cy="10.5" r="6.8"></circle><path d="m16 16 5 5"></path>
 			</svg>
 		</button>
-		<input id="landing-search-query" data-catalog-search name="q" type="search" placeholder="Cerca…" autocomplete="off" minlength="3" aria-controls="landing-search-results"/>
+		<input id="landing-search-query" data-catalog-search name="q" value={ search.Query } type="search" placeholder="Cerca…" autocomplete="off" minlength="3" aria-controls="landing-search-results"/>
 		<kbd aria-hidden="true">/</kbd>
-		<select id="landing-search-edition" data-catalog-edition aria-label="Edizione">
-			<option value="5.5e" selected>2024</option>
-			<option value="5e">2014</option>
+		<select id="landing-search-edition" data-catalog-edition name="edition" aria-label="Edizione">
+			<option value="5.5e" selected?={ search.Edition != "5e" }>2024</option>
+			<option value="5e" selected?={ search.Edition == "5e" }>2014</option>
 		</select>
 	</form>
 }
 
-templ LandingPage() {
-	@dashboardPage("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", nil)
+templ LandingPage(search NativeSearch) {
+	@dashboardPage("D&D 5e in italiano", "Regole, strumenti, mappe e generatori gratuiti per giocare e preparare sessioni di Dungeons & Dragons 5e.", nil, search)
 }
 
-templ dashboardPage(title, description string, entry templ.Component) {
+templ dashboardPage(title, description string, entry templ.Component, search NativeSearch) {
 	@SiteLayout(title, description, "dashboard", dashboardAssets()) {
 		<dialog id="desk-reader" data-home-title="D&amp;D 5e in italiano — quintaedizione.online" aria-label="Dettaglio" open?={ entry != nil }>
 			<div class="desk-reader-head">
@@ -43,13 +54,28 @@ templ dashboardPage(title, description string, entry templ.Component) {
 		</dialog>
 		<div class="desk">
 			<aside class="desk-sidebar" aria-label="Consultazione">
-				@dashboardSearch()
+				@dashboardSearch(search)
 				<div class="desk-rail">
 					<div id="desk-offline" role="status" hidden>
 						Indice non disponibile <button type="button">Riprova</button>
 					</div>
 					<div id="desk-partial" hidden>Risultati parziali</div>
 					<div id="landing-search-results"></div>
+                    <noscript>
+                        <style>.desk-page .desk{grid-template-columns:1fr;max-width:48rem;margin:auto}.desk-page .desk-table,.desk-page .theme-switcher,.desk-search kbd, #desk-reader[open] ~ .desk{display:none}</style>
+                        if search.Message != "" {
+                            <p class="desk-progress">{ search.Message }</p>
+                        }
+                        for _, result := range search.Results {
+                            <a class="desk-result" href={ result.Href }>
+                                <small>{ result.Kind } · { catalogEditionYear(search.Edition) }</small>
+                                <strong>{ result.Name }</strong>
+                                if result.Facts != "" {
+                                    <span class="desk-facts">{ result.Facts }</span>
+                                }
+                            </a>
+                        }
+                    </noscript>
 					<div class="desk-settings">
 						<a href="/" class="desk-brand">
 							<svg width="21" height="23" viewBox="0 0 28 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">

@@ -97,9 +97,17 @@ class Dashboard(unittest.TestCase):
         page.goto(self.base, wait_until="domcontentloaded")
         query = page.locator("#landing-search-query")
         query.fill("palla di fuoco")
-        with page.expect_request(self.base + "/cerca?q=palla+di+fuoco"):
+        page.locator("#landing-search-edition").select_option("5e")
+        with page.expect_request(self.base + "/cerca?q=palla+di+fuoco&edition=5e"):
             query.press("Enter")
-        expect(page).to_have_url(self.base + "/srd/search?q=palla+di+fuoco")
+        expect(page).to_have_url(self.base + "/?edition=5e&q=palla+di+fuoco")
+        expect(query).to_have_value("palla di fuoco")
+        expect(page.locator("#landing-search-edition")).to_have_value("5e")
+        if os.getenv("BASE_URL"):
+            page.locator('a[href="/catalog/spells/5e/fireball"]').click()
+            expect(page.locator("#desk-reader h1")).to_have_text("Palla di fuoco")
+            page.get_by_role("link", name="Chiudi dettaglio").click()
+            expect(page).to_have_url(self.base + "/")
 
     def test_H04_theme_and_focus(self):
         self.home()

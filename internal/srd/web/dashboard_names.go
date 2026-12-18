@@ -104,6 +104,7 @@ func dashboardHref(edition string, document catalog.SearchDocument) string {
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, defaultEdition string, readers map[string]CatalogDetailReader) {
 	names := NewDashboardNameIndex(snapshots)
 	passages := NewDashboardPassageIndex(snapshots)
+	mux.Handle("GET /{$}", dashboardHome(names, passages, defaultEdition))
 	// Only browsers with saved SRD references need the migration table.
 	mux.HandleFunc("GET /dashboard/redirects", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

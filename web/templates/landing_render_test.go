@@ -9,7 +9,7 @@ import (
 
 func TestLandingPageProvidesSearchWithoutIndex(t *testing.T) {
 	var rendered bytes.Buffer
-	if err := LandingPage().Render(context.Background(), &rendered); err != nil {
+	if err := LandingPage(NativeSearch{}).Render(context.Background(), &rendered); err != nil {
 		t.Fatalf("render landing page: %v", err)
 	}
 
