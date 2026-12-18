@@ -25,9 +25,6 @@ RUN templ generate
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o app ./cmd/app
 
-# Ensure required directories exist
-RUN mkdir -p configs
-
 # Final stage
 FROM alpine:latest
 
@@ -40,10 +37,7 @@ WORKDIR /root/
 COPY --from=builder /app/app .
 
 # Copy web assets
-COPY --from=builder /app/web ./web
-
-# Copy configs directory
-COPY --from=builder /app/configs ./configs
+COPY --from=builder /app/web/static ./web/static
 
 # Expose port
 EXPOSE 8000

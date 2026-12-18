@@ -7,5 +7,11 @@ services:
     environment:
       - PORT=${APP_PORT:-8000}
       - ENVIRONMENT=${ENVIRONMENT:-development}
+      - CATALOG_API_5E_ADDR=${CATALOG_API_5E_ADDR:-}
+      - CATALOG_API_5E_API_KEY=${CATALOG_API_5E_API_KEY:-}
+      - CATALOG_API_5E_TLS=${CATALOG_API_5E_TLS:-false}
+      - CATALOG_API_55E_ADDR=${CATALOG_API_55E_ADDR:-}
+      - CATALOG_API_55E_API_KEY=${CATALOG_API_55E_API_KEY:-}
+      - CATALOG_API_55E_TLS=${CATALOG_API_55E_TLS:-false}
     ports: ["${APP_PORT:-8000}:${APP_PORT:-8000}"]
     restart: unless-stopped

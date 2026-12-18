@@ -20,1036 +20,68 @@ function bindOnce(el, key) {
 	return true;
 }
 
-// Copy markdown functionality with fallback support
-function copyMarkdown(btn){
-	const section = btn.closest('[data-md-section]') || btn.closest('article') || document;
-	const contentEl = section.querySelector('[data-raw]');
-	const raw = (contentEl && contentEl.getAttribute('data-raw')) || '';
-
-	if(!raw) {
-		showCopyMessage(btn, 'Nessun contenuto da copiare', 'error');
-		return;
-	}
-
-	// Try modern clipboard API first
-	if (navigator.clipboard && navigator.clipboard.writeText) {
-		navigator.clipboard.writeText(raw).then(() => {
-			showCopyMessage(btn, 'Copiato', 'success');
-		}).catch(() => {
-			// Fallback to legacy method if modern API fails
-			copyToClipboardFallback(raw, btn);
-		});
-	} else {
-		// Use fallback method for browsers without clipboard API
-		copyToClipboardFallback(raw, btn);
-	}
-}
-
-// Fallback copy method using document.execCommand
-function copyToClipboardFallback(text, btn) {
-	try {
-		// Create temporary textarea element
-		const textarea = document.createElement('textarea');
-		textarea.value = text;
-		textarea.style.position = 'fixed';
-		textarea.style.left = '-9999px';
-		textarea.style.top = '-9999px';
-		textarea.style.opacity = '0';
-		textarea.setAttribute('readonly', '');
-		
-		document.body.appendChild(textarea);
-		
-		// Select and copy text
-		textarea.select();
-		textarea.setSelectionRange(0, textarea.value.length);
-		
-		const successful = document.execCommand('copy');
-		document.body.removeChild(textarea);
-		
-		if (successful) {
-			showCopyMessage(btn, 'Copiato', 'success');
-		} else {
-			// Final fallback: select text for manual copy
-			showSelectableText(text, btn);
-		}
-	} catch (err) {
-		// Final fallback: show selectable text
-		showSelectableText(text, btn);
-	}
-}
-
-// Show copy message with different types
-function showCopyMessage(btn, message, type = 'success') {
-	// Remove any existing messages
-	const existingMessage = btn.nextElementSibling;
-	if (existingMessage && existingMessage.className.includes('flash-message')) {
-		existingMessage.remove();
-	}
-	
+function showCopyMessage(button, message, type = 'success') {
+	const previous = button.nextElementSibling;
+	if (previous?.classList.contains('flash-message')) previous.remove();
 	const flash = document.createElement('span');
-	flash.className = `flash-message flash-${type}`;
+	flash.setAttribute('role', 'status');
+	flash.className = 'flash-message flash-' + type;
 	flash.textContent = message;
-	btn.insertAdjacentElement('afterend', flash);
+	button.after(flash);
 	setTimeout(() => flash.remove(), type === 'error' ? 3000 : 1200);
 }
 
-// Final fallback: show text in a modal for manual selection
-function showSelectableText(text, btn) {
-	const modal = document.createElement('div');
+// A textarea outside a modal reader is inert. Keep the dialog inside the
+// article so navigating away also removes any pending manual copy.
+function copyToClipboardFallback(text, button) {
+	if (!button.isConnected) return;
+	const modal = document.createElement('dialog');
 	modal.className = 'copy-text-modal';
-	const content = document.createElement('div');
-	content.className = 'copy-text-modal-content';
-	const header = document.createElement('div');
-	header.className = 'copy-text-header';
-	const title = document.createElement('h3');
-	title.textContent = 'Seleziona e copia il testo';
-	const closeBtn = document.createElement('button');
-	closeBtn.type = 'button';
-	closeBtn.className = 'copy-text-close';
-	closeBtn.textContent = '×';
-	header.appendChild(title);
-	header.appendChild(closeBtn);
-	const textarea = document.createElement('textarea');
-	textarea.readOnly = true;
-	textarea.className = 'copy-text-area';
-	textarea.value = text;
-	const footer = document.createElement('div');
-	footer.className = 'copy-text-footer';
-	const hint = document.createElement('small');
-	hint.textContent = 'Seleziona tutto il testo (Ctrl+A) e copialo (Ctrl+C)';
-	footer.appendChild(hint);
-	content.appendChild(header);
-	content.appendChild(textarea);
-	content.appendChild(footer);
-	modal.appendChild(content);
-	
-	document.body.appendChild(modal);
-	
-	// Close button handler
-	closeBtn.addEventListener('click', () => modal.remove());
-	
-	// Auto-select text and focus textarea
-	setTimeout(() => {
-		textarea.focus();
-		textarea.select();
-	}, 100);
-	
-	// Close modal on background click
-	modal.addEventListener('click', function(e) {
-		if (e.target === modal) {
-			modal.remove();
-		}
+	modal.setAttribute('aria-label', 'Copia il testo');
+	modal.innerHTML = `
+		<div class="copy-text-header">
+			<strong>Seleziona e copia il testo</strong>
+			<button type="button" class="copy-text-close" aria-label="Chiudi copia">×</button>
+		</div>
+		<textarea class="copy-text-area" aria-label="Testo da copiare" readonly autofocus></textarea>`;
+	button.closest('article').append(modal);
+	modal.addEventListener('close', () => {
+		modal.remove();
+		button.focus({ preventScroll: true });
+	}, { once: true });
+	modal.querySelector('button').addEventListener('click', () => modal.close());
+	modal.addEventListener('click', event => {
+		if (event.target === modal) modal.close();
 	});
-	
-	// Close modal on Escape key
-	document.addEventListener('keydown', function escapeHandler(e) {
-		if (e.key === 'Escape') {
-			modal.remove();
-			document.removeEventListener('keydown', escapeHandler);
+	const field = modal.querySelector('textarea');
+	field.value = text;
+	modal.showModal();
+	field.select();
+	try {
+		if (document.execCommand('copy')) {
+			modal.close();
+			showCopyMessage(button, 'Copiato');
 		}
-	});
-}
-
-
-// Breadcrumb search functionality
-function initBreadcrumbSearch() {
-	const searchInput = document.getElementById('bc-search');
-	const searchResults = document.getElementById('bc-results');
-	
-	if (!searchInput || !searchResults) return;
-	if (!bindOnce(searchInput, 'breadcrumb-search')) return;
-	
-	// Show results when typing
-	searchInput.addEventListener('input', function() {
-		if (this.value.trim().length > 0) {
-			searchResults.classList.remove('hidden');
-			searchResults.setAttribute('aria-expanded', 'true');
-		} else {
-			searchResults.classList.add('hidden');
-			searchResults.setAttribute('aria-expanded', 'false');
-		}
-	});
-	
-	// Hide results when clicking outside
-	if (!initBreadcrumbSearch._docClick) {
-		initBreadcrumbSearch._docClick = true;
-		document.addEventListener('click', function(e) {
-			var si = document.getElementById('bc-search');
-			var sr = document.getElementById('bc-results');
-			if (!si || !sr) return;
-			var searchContainer = si.closest('.search-container');
-			if (searchContainer && !searchContainer.contains(e.target)) {
-				sr.classList.add('hidden');
-				sr.setAttribute('aria-expanded', 'false');
-			}
-		});
-	}
-
-	// Handle keyboard navigation in search input
-	searchInput.addEventListener('keydown', function(e) {
-		const results = searchResults.querySelectorAll('.search-result');
-
-		if (e.key === 'Escape') {
-			searchResults.classList.add('hidden');
-			searchResults.setAttribute('aria-expanded', 'false');
-			this.blur();
-		} else if (e.key === 'ArrowDown' && results.length > 0) {
-			e.preventDefault();
-			results[0].focus();
-		} else if (e.key === 'Enter') {
-			e.preventDefault();
-			// If there are search results, click the first one
-			if (results.length > 0) {
-				const firstResult = results[0];
-				if (firstResult.href) {
-					window.location.href = firstResult.href;
-				} else {
-					firstResult.click();
-				}
-			}
-			// Hide search results after selection
-			searchResults.classList.add('hidden');
-			searchResults.setAttribute('aria-expanded', 'false');
-		}
-	});
-
-	// Handle navigation within search results using event delegation
-	if (!initBreadcrumbSearch._docKeydown) {
-		initBreadcrumbSearch._docKeydown = true;
-		document.addEventListener('keydown', function(e) {
-			// Only handle if we're focused on a search result
-			if (!document.activeElement.classList.contains('search-result')) return;
-
-			var sr = document.getElementById('bc-results');
-			var si = document.getElementById('bc-search');
-			if (!sr) return;
-			const results = Array.from(sr.querySelectorAll('.search-result[href]'));
-			let currentIndex = -1;
-
-			// Find current focused element index
-			for (let i = 0; i < results.length; i++) {
-				if (results[i] === document.activeElement) {
-					currentIndex = i;
-					break;
-				}
-			}
-
-			if (e.key === 'ArrowDown') {
-				e.preventDefault();
-				const nextIndex = currentIndex < results.length - 1 ? currentIndex + 1 : 0;
-				results[nextIndex].focus();
-			} else if (e.key === 'ArrowUp') {
-				e.preventDefault();
-				if (currentIndex > 0) {
-					results[currentIndex - 1].focus();
-				} else if (si) {
-					si.focus();
-				}
-			} else if (e.key === 'Enter') {
-				e.preventDefault();
-				const focusedResult = document.activeElement;
-				if (focusedResult.href) {
-					window.location.href = focusedResult.href;
-				} else {
-					focusedResult.click();
-				}
-				sr.classList.add('hidden');
-				sr.setAttribute('aria-expanded', 'false');
-			} else if (e.key === 'Escape') {
-				sr.classList.add('hidden');
-				sr.setAttribute('aria-expanded', 'false');
-				if (si) si.focus();
-			}
-		});
+	} catch {
+		// Leave the text selected for manual copy.
 	}
 }
 
-// Initialize breadcrumb search on page load and after HTMX swaps
-document.addEventListener('DOMContentLoaded', initBreadcrumbSearch);
-document.body.addEventListener('htmx:afterSwap', initBreadcrumbSearch);
-
-// Sticky search bar scroll shadow effect
-function initStickySearchShadow() {
-	// Remove previous scroll handler if any (prevents leak on re-init)
-	if (initStickySearchShadow._handler) {
-		window.removeEventListener('scroll', initStickySearchShadow._handler);
-		initStickySearchShadow._handler = null;
+async function copyCatalogEntry(event) {
+	const button = event.target.closest('[data-copy-catalog]');
+	if (!button) return;
+	event.preventDefault();
+	const format = button.dataset.copyCatalog;
+	const raw = button.closest('article').querySelector('#catalog-' + format)?.textContent;
+	if (!raw) {
+		showCopyMessage(button, 'Nessun contenuto da copiare', 'error');
+		return;
 	}
-
-	const searchBar = document.querySelector('.search-sticky');
-	if (!searchBar) return;
-
-	let ticking = false;
-	const handleScroll = () => {
-		if (!ticking) {
-			window.requestAnimationFrame(() => {
-				const scrolled = window.scrollY > 10;
-				searchBar.classList.toggle('scrolled', scrolled);
-				ticking = false;
-			});
-			ticking = true;
-		}
-	};
-
-	initStickySearchShadow._handler = handleScroll;
-	window.addEventListener('scroll', handleScroll, { passive: true });
-}
-
-document.addEventListener('DOMContentLoaded', initStickySearchShadow);
-document.body.addEventListener('htmx:afterSwap', initStickySearchShadow);
-
-// Move collection search into thumb reach after its original position scrolls away.
-function initFloatingCollectionSearch() {
-	if (initFloatingCollectionSearch._observer) {
-		initFloatingCollectionSearch._observer.disconnect();
-		initFloatingCollectionSearch._observer = null;
-	}
-	if (initFloatingCollectionSearch._mediaQuery && initFloatingCollectionSearch._mediaHandler) {
-		initFloatingCollectionSearch._mediaQuery.removeEventListener('change', initFloatingCollectionSearch._mediaHandler);
-	}
-
-	const searchBar = document.querySelector('.search-sticky');
-	const sentinel = document.querySelector('.collection-search-sentinel');
-	const pageRoot = document.getElementById('page-root');
-	if (!searchBar || !sentinel || !pageRoot || !('IntersectionObserver' in window)) return;
-
-	const mediaQuery = window.matchMedia('(max-width: 640px)');
-	const updateFloatingState = () => {
-		const shouldFloat = mediaQuery.matches && sentinel.getBoundingClientRect().top < 0;
-		if (shouldFloat) {
-			pageRoot.style.setProperty('--collection-search-height', searchBar.offsetHeight + 'px');
-		}
-		searchBar.classList.toggle('is-floating', shouldFloat);
-	};
-
-	const observer = new IntersectionObserver(updateFloatingState, { threshold: 0 });
-	observer.observe(sentinel);
-	mediaQuery.addEventListener('change', updateFloatingState);
-
-	initFloatingCollectionSearch._observer = observer;
-	initFloatingCollectionSearch._mediaQuery = mediaQuery;
-	initFloatingCollectionSearch._mediaHandler = updateFloatingState;
-}
-
-document.addEventListener('DOMContentLoaded', initFloatingCollectionSearch);
-document.body.addEventListener('htmx:afterSwap', initFloatingCollectionSearch);
-
-// Global search (desktop inline dropdown with browse-on-focus)
-function initGlobalSearch() {
-	var searchInput = document.getElementById('global-search');
-	var searchResults = document.getElementById('search-results');
-	var searchForm = document.getElementById('search-form');
-	var searchCloseBtn = document.getElementById('search-close-btn');
-
-	if (!searchInput) return;
-
-	// Dropdown stays hidden until the user has typed at least 2 chars; an
-	// empty input clears any previous results so refocusing doesn't reopen
-	// the panel.
-	if (searchForm && bindOnce(searchForm, 'global-search-form')) {
-		searchForm.addEventListener('htmx:beforeRequest', function(evt) {
-			if (searchInput.value.trim().length < 2) {
-				evt.detail.cancel = true;
-				if (searchResults) {
-					searchResults.innerHTML = '';
-				}
-			}
-		});
-	}
-
-	// Enter key navigates to full search page
-	if (bindOnce(searchInput, 'global-search-input')) {
-		searchInput.addEventListener('keydown', function(e) {
-			if (e.key === 'Enter') {
-				e.preventDefault();
-				var q = searchInput.value.trim();
-				if (q.length >= 2) {
-					window.location.href = '/srd/search?q=' + encodeURIComponent(q);
-				}
-			}
-			// ESC key closes dropdown and clears search
-			if (e.key === 'Escape') {
-				e.preventDefault();
-				if (searchResults) {
-					searchResults.innerHTML = '';
-				}
-				if (searchForm) {
-					searchForm.reset();
-				}
-				this.blur();
-			}
-		});
-	}
-
-	// Click outside closes dropdown (register once)
-	if (!initGlobalSearch._docClick) {
-		initGlobalSearch._docClick = true;
-		document.addEventListener('click', function(e) {
-			var si = document.getElementById('global-search');
-			var sr = document.getElementById('search-results');
-			if (si && sr) {
-				var wrapper = si.closest('.search-container-wrapper');
-				if (wrapper && !wrapper.contains(e.target)) {
-					sr.innerHTML = '';
-				}
-			}
-		});
-	}
-
-	// Sync sidebar tab clicks with hidden collection input (event delegation)
-	if (searchResults && bindOnce(searchResults, 'global-search-results')) {
-		searchResults.addEventListener('click', function(e) {
-			var tab = e.target.closest('.search-browse-tab');
-			if (tab) {
-				var col = tab.getAttribute('data-collection') || '';
-				var hidden = document.getElementById('desktop-collection');
-				if (hidden) hidden.value = col;
-			}
-		});
-	}
-
-	// Close button clears and closes
-	if (searchCloseBtn && bindOnce(searchCloseBtn, 'global-search-close')) {
-		searchCloseBtn.addEventListener('click', function() {
-			if (searchResults) {
-				searchResults.innerHTML = '';
-			}
-			var hidden = document.getElementById('desktop-collection');
-			if (hidden) hidden.value = '';
-			searchInput.focus();
-		});
-	}
-}
-
-// Mobile search overlay (full-screen)
-function initSearchOverlay() {
-	var overlay = document.getElementById('search-overlay');
-	var heroInput = document.getElementById('global-search');
-	if (!overlay || !heroInput) return;
-
-	var overlayInput = document.getElementById('overlay-search-input');
-	var overlayResults = document.getElementById('overlay-results');
-	var overlayCollection = document.getElementById('overlay-collection');
-	var overlayForm = document.getElementById('overlay-search-form');
-	var closeBtn = overlay.querySelector('.search-overlay-close');
-	var isMobile = window.matchMedia('(max-width: 640px)');
-
-	function openOverlay() {
-		if (!isMobile.matches) return;
-		overlay.classList.add('open');
-		document.body.style.overflow = 'hidden';
-		// Sync text from hero input
-		if (heroInput.value) {
-			overlayInput.value = heroInput.value;
-		}
-		setTimeout(function() {
-			overlayInput.focus();
-			// Trigger search only if text was synced; otherwise leave the
-			// panel empty until the user types.
-			if (overlayInput.value.trim().length >= 2) {
-				htmx.trigger(overlayInput, 'keyup');
-			} else {
-				overlayResults.innerHTML = '';
-			}
-		}, 50);
-	}
-
-	function closeOverlay() {
-		overlay.classList.remove('open');
-		document.body.style.overflow = '';
-		overlayResults.innerHTML = '';
-		overlayInput.value = '';
-		overlayCollection.value = '';
-	}
-
-	// Open overlay when hero input is focused on mobile
-	if (bindOnce(heroInput, 'search-overlay-open')) {
-		heroInput.addEventListener('focus', function() {
-			if (isMobile.matches) {
-				heroInput.blur();
-				openOverlay();
-			}
-		});
-	}
-
-	// Close button
-	if (closeBtn && bindOnce(closeBtn, 'search-overlay-close')) {
-		closeBtn.addEventListener('click', closeOverlay);
-	}
-
-	// ESC closes overlay (register once)
-	if (!initSearchOverlay._docKeydown) {
-		initSearchOverlay._docKeydown = true;
-		document.addEventListener('keydown', function(e) {
-			var ol = document.getElementById('search-overlay');
-			if (e.key === 'Escape' && ol && ol.classList.contains('open')) {
-				ol.classList.remove('open');
-				document.body.style.overflow = '';
-				var olResults = document.getElementById('overlay-results');
-				var olInput = document.getElementById('overlay-search-input');
-				var olCollection = document.getElementById('overlay-collection');
-				if (olResults) olResults.innerHTML = '';
-				if (olInput) olInput.value = '';
-				if (olCollection) olCollection.value = '';
-			}
-		});
-	}
-
-	// Block HTMX request and clear results until the user has typed at
-	// least 2 chars; matches the desktop dropdown behaviour.
-	if (overlayForm && bindOnce(overlayForm, 'search-overlay-form')) {
-		overlayForm.addEventListener('htmx:beforeRequest', function(evt) {
-			if (overlayInput.value.trim().length < 2) {
-				evt.detail.cancel = true;
-				if (overlayResults) {
-					overlayResults.innerHTML = '';
-				}
-			}
-		});
-	}
-
-	// Sync sidebar tab clicks with hidden collection input (event delegation)
-	if (overlayResults && bindOnce(overlayResults, 'search-overlay-results')) {
-		overlayResults.addEventListener('click', function(e) {
-			var tab = e.target.closest('.search-browse-tab');
-			if (tab) {
-				overlayCollection.value = tab.getAttribute('data-collection') || '';
-			}
-		});
-	}
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-	initGlobalSearch();
-	initSearchOverlay();
-});
-document.body.addEventListener('htmx:afterSwap', function() {
-	initGlobalSearch();
-	initSearchOverlay();
-});
-
-// Back button handler
-function initBackButton() {
-	const backBtn = document.getElementById('back-btn');
-	if (backBtn && bindOnce(backBtn, 'back-button')) {
-		backBtn.addEventListener('click', () => history.back());
-	}
-}
-
-// Copy markdown button handler
-function initCopyMarkdownButton() {
-	if (initCopyMarkdownButton._bound) return;
-	initCopyMarkdownButton._bound = true;
-	document.body.addEventListener('click', function(e) {
-		var copyBtn = e.target.closest('#copy-markdown-btn, .roll-result-copy-btn');
-		if (copyBtn) {
-			e.preventDefault();
-			copyMarkdown(copyBtn);
-			return;
-		}
-		var dismissBtn = e.target.closest('.error-message-dismiss');
-		if (dismissBtn) {
-			e.preventDefault();
-			var message = dismissBtn.closest('.error-message');
-			if (message) message.remove();
-		}
-	});
-}
-
-// Prevent form submission for search form
-function initSearchFormHandler() {
-	const searchForm = document.getElementById('search-form');
-	if (searchForm && !searchForm.hasAttribute('action') && bindOnce(searchForm, 'search-submit')) {
-		searchForm.addEventListener('submit', (e) => {
-			e.preventDefault();
-			return false;
-		});
-	}
-}
-
-// Glossary tooltip functionality
-function initGlossaryTooltips() {
-	if (initGlossaryTooltips._bound) return;
-	initGlossaryTooltips._bound = true;
-
-	let activeTooltip = null;
-	let activeTerm = null;
-	let hideTimeout = null;
-	let tooltipSequence = 0;
-
-	function removeTooltip() {
-		if (activeTerm && activeTooltip && activeTerm.getAttribute('aria-describedby') === activeTooltip.id) {
-			activeTerm.removeAttribute('aria-describedby');
-		}
-		if (activeTooltip) {
-			activeTooltip.remove();
-			activeTooltip = null;
-		}
-		activeTerm = null;
-	}
-
-	function showTooltip(term) {
-		if (activeTerm === term && activeTooltip) {
-			clearTimeout(hideTimeout);
-			return;
-		}
-		removeTooltip();
-		clearTimeout(hideTimeout);
-
-		const def = term.getAttribute('data-term-def');
-		const cat = term.getAttribute('data-term-cat');
-		const link = term.getAttribute('data-term-link');
-
-		const tooltip = document.createElement('div');
-		tooltip.className = 'glossary-tooltip';
-		tooltip.id = 'glossary-tooltip-' + (++tooltipSequence);
-		tooltip.setAttribute('role', 'tooltip');
-		if (cat) {
-			const category = document.createElement('div');
-			category.className = 'glossary-tooltip-cat';
-			category.textContent = cat;
-			tooltip.appendChild(category);
-		}
-		if (def) {
-			const definition = document.createElement('div');
-			definition.className = 'glossary-tooltip-def';
-			definition.textContent = def;
-			tooltip.appendChild(definition);
-		}
-		if (link) {
-			const destination = document.createElement('a');
-			destination.href = link;
-			destination.className = 'glossary-tooltip-link';
-			destination.textContent = 'Vai alla pagina →';
-			tooltip.appendChild(destination);
-		}
-
-		document.body.appendChild(tooltip);
-		activeTooltip = tooltip;
-		activeTerm = term;
-		term.setAttribute('aria-describedby', tooltip.id);
-
-		// Position tooltip
-		const rect = term.getBoundingClientRect();
-		const tooltipRect = tooltip.getBoundingClientRect();
-
-		let top = rect.bottom + window.scrollY + 8;
-		let left = rect.left + window.scrollX;
-
-		// Adjust if overflowing right edge
-		if (left + tooltipRect.width > window.innerWidth - 16) {
-			left = window.innerWidth - tooltipRect.width - 16;
-		}
-		// Adjust if overflowing left edge
-		if (left < 16) {
-			left = 16;
-		}
-		// Show above if overflowing bottom
-		if (rect.bottom + tooltipRect.height + 8 > window.innerHeight) {
-			top = rect.top + window.scrollY - tooltipRect.height - 8;
-		}
-
-		tooltip.style.top = top + 'px';
-		tooltip.style.left = left + 'px';
-
-		// Allow moving cursor to tooltip
-		tooltip.addEventListener('mouseenter', function() {
-			clearTimeout(hideTimeout);
-		});
-		tooltip.addEventListener('mouseleave', function() {
-			hideTimeout = setTimeout(removeTooltip, 150);
-		});
-	}
-
-	// Event delegation on document body
-	document.body.addEventListener('mouseenter', function(e) {
-		const term = e.target.closest && e.target.closest('.glossary-term');
-		if (term) showTooltip(term);
-	}, true);
-
-	document.body.addEventListener('mouseleave', function(e) {
-		const term = e.target.closest && e.target.closest('.glossary-term');
-		if (term && (!e.relatedTarget || !term.contains(e.relatedTarget))) {
-			hideTimeout = setTimeout(removeTooltip, 150);
-		}
-	}, true);
-
-	document.body.addEventListener('focusin', function(e) {
-		const term = e.target.closest && e.target.closest('.glossary-term');
-		if (term) showTooltip(term);
-	});
-
-	document.body.addEventListener('focusout', function(e) {
-		const term = e.target.closest && e.target.closest('.glossary-term');
-		if (term && (!e.relatedTarget || !term.contains(e.relatedTarget))) {
-			hideTimeout = setTimeout(removeTooltip, 150);
-		}
-	});
-
-	// Non-link terms use tap to toggle; anchors retain native navigation.
-	document.body.addEventListener('click', function(e) {
-		const term = e.target.closest && e.target.closest('.glossary-term');
-		if (term && term.tagName !== 'A') {
-			e.preventDefault();
-			if (activeTerm === term && activeTooltip) {
-				removeTooltip();
-			} else {
-				showTooltip(term);
-			}
-		} else if (activeTooltip && !activeTooltip.contains(e.target)) {
-			removeTooltip();
-		}
-	});
-
-	// Escape key dismisses tooltip
-	document.addEventListener('keydown', function(e) {
-		if (e.key === 'Escape' && activeTooltip) {
-			removeTooltip();
-		}
-	});
-}
-
-// Mobile filter overlay (full-screen, D&D Beyond style)
-function initFilterOverlay() {
-	var overlay = document.getElementById('filter-overlay');
-	var toggleBtn = document.getElementById('filter-toggle-btn');
-	if (!overlay || !toggleBtn) return;
-	if (!bindOnce(overlay, 'filter-overlay')) return;
-
-	var filtersChanged = false;
-
-	function openOverlay() {
-		filtersChanged = false;
-		overlay.classList.add('open');
-		overlay.classList.remove('detail');
-		overlay.querySelectorAll('.filter-overlay-detail').forEach(function(d) {
-			d.classList.remove('active');
-		});
-		document.body.style.overflow = 'hidden';
-	}
-
-	function closeOverlay() {
-		overlay.classList.remove('open', 'detail');
-		overlay.querySelectorAll('.filter-overlay-detail').forEach(function(d) {
-			d.classList.remove('active');
-		});
-		document.body.style.overflow = '';
-		if (filtersChanged) {
-			var firstInput = document.querySelector('#search-form .filter-multiselect input[type="hidden"]');
-			if (firstInput) {
-				firstInput.dispatchEvent(new Event('change', { bubbles: true }));
-			}
-		}
-	}
-
-	function showDetail(filterName) {
-		overlay.classList.add('detail');
-		overlay.querySelectorAll('.filter-overlay-detail').forEach(function(d) {
-			d.classList.toggle('active', d.getAttribute('data-filter-detail') === filterName);
-		});
-	}
-
-	function showCategories() {
-		overlay.classList.remove('detail');
-		overlay.querySelectorAll('.filter-overlay-detail').forEach(function(d) {
-			d.classList.remove('active');
-		});
-	}
-
-	function syncOverlayFromForm() {
-		document.querySelectorAll('#search-form .filter-multiselect').forEach(function(container) {
-			var filterName = container.getAttribute('data-filter-name');
-			var hiddenInput = container.querySelector('input[type="hidden"]');
-			if (!hiddenInput) return;
-			var currentValues = hiddenInput.value ? hiddenInput.value.split(',') : [];
-			// Sync overlay checkboxes
-			overlay.querySelectorAll('input[type="checkbox"][data-filter-name="' + filterName + '"]').forEach(function(cb) {
-				cb.checked = currentValues.indexOf(cb.value) !== -1;
-			});
-			// Update category count badge
-			var categoryEl = overlay.querySelector('.filter-overlay-category[data-filter-name="' + filterName + '"]');
-			if (categoryEl) {
-				var countEl = categoryEl.querySelector('.filter-overlay-category-count');
-				if (currentValues.length > 0 && currentValues[0] !== '') {
-					if (!countEl) {
-						countEl = document.createElement('span');
-						countEl.className = 'filter-overlay-category-count';
-						categoryEl.querySelector('.filter-overlay-category-name').insertAdjacentElement('afterend', countEl);
-					}
-					countEl.textContent = currentValues.length;
-				} else if (countEl) {
-					countEl.remove();
-				}
-			}
-		});
-	}
-
-	function syncFormFromOverlay(filterName) {
-		var container = document.querySelector('#search-form .filter-multiselect[data-filter-name="' + filterName + '"]');
-		if (!container) return;
-		var hiddenInput = container.querySelector('input[type="hidden"]');
-		if (!hiddenInput) return;
-		var checked = [];
-		overlay.querySelectorAll('input[type="checkbox"][data-filter-name="' + filterName + '"]:checked').forEach(function(cb) {
-			checked.push(cb.value);
-		});
-		hiddenInput.value = checked.join(',');
-		// Also sync the desktop dropdown checkboxes
-		var dropdown = container.querySelector('.filter-multiselect-dropdown');
-		if (dropdown) {
-			dropdown.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-				cb.checked = checked.indexOf(cb.value) !== -1;
-			});
-		}
-	}
-
-	// Open overlay on mobile, toggle filter panel on desktop
-	toggleBtn.addEventListener('click', function() {
-		if (window.innerWidth <= 640) {
-			syncOverlayFromForm();
-			openOverlay();
-		} else {
-			var panel = document.getElementById('filter-panel');
-			if (panel) {
-				panel.classList.toggle('open');
-			}
-		}
-	});
-
-	// Close button
-	overlay.querySelectorAll('.filter-overlay-close').forEach(function(btn) {
-		btn.addEventListener('click', closeOverlay);
-	});
-
-	// Clear all
-	overlay.querySelectorAll('.filter-overlay-clear').forEach(function(btn) {
-		btn.addEventListener('click', function() {
-			overlay.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-				cb.checked = false;
-			});
-			// Sync all filters to form
-			document.querySelectorAll('#search-form .filter-multiselect').forEach(function(container) {
-				var filterName = container.getAttribute('data-filter-name');
-				var hiddenInput = container.querySelector('input[type="hidden"]');
-				if (hiddenInput) hiddenInput.value = '';
-			});
-			filtersChanged = true;
-			closeOverlay();
-		});
-	});
-
-	// Category click → show detail
-	overlay.querySelectorAll('.filter-overlay-category').forEach(function(cat) {
-		cat.addEventListener('click', function() {
-			showDetail(this.getAttribute('data-filter-name'));
-		});
-	});
-
-	// Back button → show categories
-	overlay.querySelectorAll('.filter-overlay-back').forEach(function(btn) {
-		btn.addEventListener('click', showCategories);
-	});
-
-	// Checkbox changes in overlay → sync to form
-	overlay.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-		cb.addEventListener('change', function() {
-			var filterName = this.getAttribute('data-filter-name');
-			syncFormFromOverlay(filterName);
-			filtersChanged = true;
-			// Update category count badge
-			var categoryEl = overlay.querySelector('.filter-overlay-category[data-filter-name="' + filterName + '"]');
-			if (categoryEl) {
-				var checked = overlay.querySelectorAll('input[type="checkbox"][data-filter-name="' + filterName + '"]:checked');
-				var countEl = categoryEl.querySelector('.filter-overlay-category-count');
-				if (checked.length > 0) {
-					if (!countEl) {
-						countEl = document.createElement('span');
-						countEl.className = 'filter-overlay-category-count';
-						categoryEl.querySelector('.filter-overlay-category-name').insertAdjacentElement('afterend', countEl);
-					}
-					countEl.textContent = checked.length;
-				} else if (countEl) {
-					countEl.remove();
-				}
-			}
-		});
-	});
-
-	// Escape key closes overlay (register once)
-	if (!initFilterOverlay._docKeydown) {
-		initFilterOverlay._docKeydown = true;
-		document.addEventListener('keydown', function(e) {
-			var ol = document.getElementById('filter-overlay');
-			if (e.key === 'Escape' && ol && ol.classList.contains('open')) {
-				ol.classList.remove('open', 'detail');
-				ol.querySelectorAll('.filter-overlay-detail').forEach(function(d) { d.classList.remove('active'); });
-				document.body.style.overflow = '';
-			}
-		});
-	}
-}
-
-// Multi-select filter dropdowns
-function initFilterMultiselect() {
-	document.querySelectorAll('.filter-multiselect').forEach(function(container) {
-		if (!bindOnce(container, 'filter-multiselect')) return;
-
-		var btn = container.querySelector('.filter-multiselect-btn');
-		var dropdown = container.querySelector('.filter-multiselect-dropdown');
-		var hiddenInput = container.querySelector('input[type="hidden"]');
-		if (!btn || !dropdown || !hiddenInput) return;
-
-		btn.addEventListener('click', function(e) {
-			e.preventDefault();
-			e.stopPropagation();
-			// Close other open dropdowns
-			document.querySelectorAll('.filter-multiselect.open').forEach(function(other) {
-				if (other !== container) other.classList.remove('open');
-			});
-			container.classList.toggle('open');
-		});
-
-		dropdown.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-			cb.addEventListener('change', function() {
-				var checked = [];
-				dropdown.querySelectorAll('input[type="checkbox"]:checked').forEach(function(c) {
-					checked.push(c.value);
-				});
-				hiddenInput.value = checked.join(',');
-				hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
-			});
-		});
-	});
-
-	// Close dropdowns when clicking outside (register once)
-	if (!initFilterMultiselect._docClick) {
-		initFilterMultiselect._docClick = true;
-		document.addEventListener('click', function(e) {
-			if (!e.target.closest('.filter-multiselect')) {
-				document.querySelectorAll('.filter-multiselect.open').forEach(function(el) {
-					el.classList.remove('open');
-				});
-			}
-		});
-	}
-}
-
-// Quick filter chips: toggle chip → sync with dropdown filter → trigger HTMX
-function initQuickFilterChips() {
-	document.querySelectorAll('.quick-filter-bar[data-filter-name]').forEach(function(bar) {
-		var filterName = bar.getAttribute('data-filter-name');
-		bar.querySelectorAll('.quick-filter-chip[data-values]').forEach(function(chip) {
-			if (!bindOnce(chip, 'quick-filter-chip')) return;
-
-			chip.addEventListener('click', function() {
-				var wasActive = chip.classList.contains('active');
-				var chipValues = chip.getAttribute('data-values').split(',');
-
-				// Find the corresponding hidden input in the search form
-				var container = document.querySelector('.filter-multiselect[data-filter-name="' + filterName + '"]');
-				if (!container) return;
-				var hiddenInput = container.querySelector('input[type="hidden"]');
-				if (!hiddenInput) return;
-
-				var currentValues = hiddenInput.value ? hiddenInput.value.split(',').filter(function(v) { return v !== ''; }) : [];
-
-				if (wasActive) {
-					// Deactivate: remove chip values from filter
-					currentValues = currentValues.filter(function(v) {
-						return chipValues.indexOf(v) === -1;
-					});
-				} else {
-					// Activate: add chip values to filter (avoid duplicates)
-					chipValues.forEach(function(v) {
-						if (currentValues.indexOf(v) === -1) {
-							currentValues.push(v);
-						}
-					});
-				}
-
-				hiddenInput.value = currentValues.join(',');
-
-				// Sync desktop dropdown checkboxes
-				var dropdown = container.querySelector('.filter-multiselect-dropdown');
-				if (dropdown) {
-					dropdown.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-						cb.checked = currentValues.indexOf(cb.value) !== -1;
-					});
-				}
-
-				// Sync overlay checkboxes
-				var overlay = document.getElementById('filter-overlay');
-				if (overlay) {
-					overlay.querySelectorAll('input[type="checkbox"][data-filter-name="' + filterName + '"]').forEach(function(cb) {
-						cb.checked = currentValues.indexOf(cb.value) !== -1;
-					});
-				}
-
-				hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
-			});
-		});
-	});
-}
-
-// Filter chips: remove individual filter value or clear all
-function initFilterChips() {
-	document.querySelectorAll('.filter-chip').forEach(function(chip) {
-		if (!bindOnce(chip, 'filter-chip')) return;
-
-		chip.addEventListener('click', function() {
-			var filterName = this.getAttribute('data-filter-name');
-			var filterValue = this.getAttribute('data-filter-value');
-			var container = document.querySelector('.filter-multiselect[data-filter-name="' + filterName + '"]');
-			if (!container) return;
-
-			var hiddenInput = container.querySelector('input[type="hidden"]');
-			if (!hiddenInput) return;
-
-			// Remove this specific value from the hidden input
-			var currentValues = hiddenInput.value.split(',').filter(function(v) {
-				return v !== '' && v !== filterValue;
-			});
-			hiddenInput.value = currentValues.join(',');
-
-			// Uncheck the corresponding checkbox in desktop dropdown
-			var cb = container.querySelector('input[type="checkbox"][value="' + filterValue + '"]');
-			if (cb) cb.checked = false;
-
-			// Also uncheck in overlay
-			var overlayCb = document.querySelector('#filter-overlay input[type="checkbox"][data-filter-name="' + filterName + '"][value="' + filterValue + '"]');
-			if (overlayCb) overlayCb.checked = false;
-
-			hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
-		});
-	});
-
-	var clearAllBtn = document.getElementById('clear-all-filters');
-	if (clearAllBtn && bindOnce(clearAllBtn, 'clear-all-filters')) {
-		clearAllBtn.addEventListener('click', function() {
-			var form = document.getElementById('search-form');
-			if (!form) return;
-
-			form.querySelectorAll('.filter-multiselect input[type="hidden"]').forEach(function(input) {
-				input.value = '';
-			});
-			form.querySelectorAll('.filter-multiselect input[type="checkbox"]').forEach(function(cb) {
-				cb.checked = false;
-			});
-
-			// Also clear overlay checkboxes
-			var overlay = document.getElementById('filter-overlay');
-			if (overlay) {
-				overlay.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
-					cb.checked = false;
-				});
-			}
-
-			// Trigger a change to fire HTMX
-			var firstInput = form.querySelector('.filter-multiselect input[type="hidden"]');
-			if (firstInput) {
-				firstInput.dispatchEvent(new Event('change', { bubbles: true }));
-			}
-		});
+	try {
+		await navigator.clipboard.writeText(raw);
+		showCopyMessage(button, 'Copiato');
+	} catch {
+		copyToClipboardFallback(raw, button);
 	}
 }
 
@@ -1161,58 +193,6 @@ function initPatreonBanner() {
 	}
 }
 
-function initPageSpecificScripts() {
-	if (!document.getElementById('encounter-form')) return;
-	if (typeof window.initEncountersPage === 'function') {
-		window.initEncountersPage();
-		return;
-	}
-	if (document.querySelector('script[data-page-script="encounters"]')) return;
-
-	var script = document.createElement('script');
-	script.src = '/static/js/encounters.js';
-	script.defer = true;
-	script.dataset.pageScript = 'encounters';
-	script.addEventListener('load', function() {
-		if (typeof window.initEncountersPage === 'function') {
-			window.initEncountersPage();
-		}
-	});
-	document.head.appendChild(script);
-}
-
-// Keyboard navigation: arrow keys for prev/next item
-function initItemKeyboardNav() {
-	// Remove previous handler if any (prevents leak on re-init)
-	if (initItemKeyboardNav._handler) {
-		document.removeEventListener('keydown', initItemKeyboardNav._handler);
-		initItemKeyboardNav._handler = null;
-	}
-
-	var prevBtn = document.querySelector('.item-nav a[aria-label="Precedente"]');
-	var nextBtn = document.querySelector('.item-nav a[aria-label="Successivo"]');
-	if (!prevBtn && !nextBtn) return;
-
-	function handleItemNav(e) {
-		// Skip when user is typing
-		var tag = document.activeElement.tagName;
-		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement.isContentEditable) return;
-
-		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-
-		if (e.key === 'ArrowLeft' && prevBtn) {
-			e.preventDefault();
-			prevBtn.click();
-		} else if (e.key === 'ArrowRight' && nextBtn) {
-			e.preventDefault();
-			nextBtn.click();
-		}
-	}
-
-	initItemKeyboardNav._handler = handleItemNav;
-	document.addEventListener('keydown', handleItemNav);
-}
-
 // Auto-generate anchor links on headings inside .item-content
 function initHeadingAnchors() {
 	var container = document.querySelector('.item-content');
@@ -1229,6 +209,11 @@ function initHeadingAnchors() {
 			.replace(/-+/g, '-');
 		if (!id) return;
 
+		var baseId = id;
+		var suffix = 2;
+		while (document.getElementById(id)) {
+			id = baseId + '-' + suffix++;
+		}
 		heading.id = id;
 		heading.style.position = 'relative';
 
@@ -1241,21 +226,76 @@ function initHeadingAnchors() {
 	});
 }
 
+function selectedPlainText(selection) {
+	if (selection.rangeCount === 0) return '';
+	var wrapper = document.createElement('div');
+	wrapper.appendChild(selection.getRangeAt(0).cloneContents());
+	var output = [];
+	var blockTags = /^(ADDRESS|ARTICLE|BLOCKQUOTE|DD|DIV|DT|H[1-6]|LI|P|PRE|SECTION|TR)$/;
+	function walk(node) {
+		if (node.nodeType === Node.TEXT_NODE) {
+			output.push(node.nodeValue);
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		if (node.tagName === 'BR') {
+			output.push('\n');
+			return;
+		}
+		var block = blockTags.test(node.tagName);
+		if (block && output.length && output[output.length - 1] !== '\n') output.push('\n');
+		Array.from(node.childNodes).forEach(walk);
+		if (block && output.length && output[output.length - 1] !== '\n') output.push('\n');
+	}
+	Array.from(wrapper.childNodes).forEach(walk);
+	return output.join('').replace(/\n{3,}/g, '\n\n').replace(/\n$/, '');
+}
+
+function selectedEntry(selection) {
+	if (!selection || selection.isCollapsed || !selection.toString()) return null;
+	var start = selection.anchorNode && (selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode : selection.anchorNode.parentElement);
+	var end = selection.focusNode && (selection.focusNode.nodeType === Node.ELEMENT_NODE ? selection.focusNode : selection.focusNode.parentElement);
+	var startEntry = start && start.closest('.item-content');
+	var endEntry = end && end.closest('.item-content');
+	return startEntry && startEntry === endEntry ? startEntry : null;
+}
+
+function initEntrySelectionCopy() {
+	document.addEventListener('mouseup', function() {
+		if (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) return;
+		var selection = window.getSelection();
+		if (!selectedEntry(selection)) return;
+		var text = selectedPlainText(selection);
+		if (!text) return;
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).catch(function() {
+				document.execCommand('copy');
+			});
+		} else {
+			document.execCommand('copy');
+		}
+	});
+	document.addEventListener('copy', function(event) {
+		var selection = window.getSelection();
+		if (!selection || selection.isCollapsed || !selection.toString()) return;
+		var active = document.activeElement;
+		if (active && (/^(INPUT|TEXTAREA)$/.test(active.tagName) || active.isContentEditable)) return;
+		if (selectedEntry(selection)) {
+			if (event.clipboardData) {
+				event.clipboardData.setData('text/plain', selectedPlainText(selection));
+				event.preventDefault();
+			}
+			return;
+		}
+	});
+}
+
 document.addEventListener('DOMContentLoaded', () => {
 	initThemeToggle();
 	initHamburgerMenu();
 	initPatreonBanner();
-	initBackButton();
-	initCopyMarkdownButton();
-	initSearchFormHandler();
-	initGlossaryTooltips();
-	initFilterOverlay();
-	initFilterMultiselect();
-	initFilterChips();
-	initQuickFilterChips();
-	initItemKeyboardNav();
-	initHeadingAnchors();
-	initPageSpecificScripts();
+	document.addEventListener('click', copyCatalogEntry);
+	initEntrySelectionCopy();
 });
 
 // Re-apply theme after htmx history restore
@@ -1270,40 +310,5 @@ window.addEventListener('pageshow', function(e) {
 	if (e.persisted) {
 		applyTheme();
 		initThemeToggle();
-	}
-});
-
-document.addEventListener('htmx:afterSwap', function(evt) {
-	initPatreonBanner();
-	initBackButton();
-	initCopyMarkdownButton();
-	initSearchFormHandler();
-	initFilterOverlay();
-	initFilterMultiselect();
-	initFilterChips();
-	initQuickFilterChips();
-	initItemKeyboardNav();
-	initHeadingAnchors();
-	initPageSpecificScripts();
-
-	if (evt.detail && !evt.detail.isHistoryRestoreRequest) {
-		var swapTarget = evt.detail.target;
-		if (swapTarget && (swapTarget.id === 'page-root' || swapTarget === document.body)) {
-			var itemTitle = document.getElementById('item-title');
-			if (itemTitle) itemTitle.focus({ preventScroll: false });
-		}
-	}
-
-	// Scroll to top of results when rows are updated (filter/pagination change)
-	// Skip on history restore (browser back button) and on search input keyup
-	if (evt.detail && evt.detail.target && evt.detail.target.id === 'rows' && !evt.detail.isHistoryRestoreRequest) {
-		var trigger = evt.detail.requestConfig && evt.detail.requestConfig.triggeringEvent;
-		var isSearchKeyup = trigger && trigger.type === 'keyup' && trigger.target && trigger.target.id === 'q';
-		if (!isSearchKeyup) {
-			var rows = document.getElementById('rows');
-			if (rows) {
-				rows.scrollIntoView({ behavior: 'smooth', block: 'start' });
-			}
-		}
 	}
 });

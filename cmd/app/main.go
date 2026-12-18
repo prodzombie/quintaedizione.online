@@ -12,10 +12,9 @@ import (
 
 	generatoriData "github.com/emiliopalmerini/quintaedizione-data-ita/data/generatori"
 	mappeData "github.com/emiliopalmerini/quintaedizione-data-ita/data/mappe"
-	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
 	combatEncounter "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/application/encounter"
+	combatCatalog "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/catalog"
 	combatMemory "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/memory"
-	combatSrdPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/persistence/srd"
 	combatHandlers "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/web/handlers"
 	combatTemplates "github.com/emiliopalmerini/quintaedizione.online/internal/combattimenti/infrastructure/web/templates"
 	generatoriApp "github.com/emiliopalmerini/quintaedizione.online/internal/generatori/application"
@@ -23,14 +22,8 @@ import (
 	"github.com/emiliopalmerini/quintaedizione.online/internal/infrastructure"
 	mappePersistence "github.com/emiliopalmerini/quintaedizione.online/internal/mappe/infrastructure/persistence"
 	mappeHandlers "github.com/emiliopalmerini/quintaedizione.online/internal/mappe/web/handlers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/filters"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/search"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/services"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
-	srdPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
+	catalogPersistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	web "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web"
-	"github.com/emiliopalmerini/quintaedizione.online/pkg/templates"
 	pkgweb "github.com/emiliopalmerini/quintaedizione.online/pkg/web"
 	landingTemplates "github.com/emiliopalmerini/quintaedizione.online/web/templates"
 )
@@ -43,64 +36,22 @@ func main() {
 		logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	}
 
-	// ── SRD setup ──────────────────────────────────────────────
-
-	log.Println("Loading SRD JSON data...")
-	crossLinker, err := parsers.NewCrossLinker(jsondata.Files)
-	if err != nil {
-		log.Printf("Warning: Failed to initialize cross-linker: %v", err)
-	}
-	renderer := parsers.NewMarkdownRenderer(crossLinker)
-	loader := datastore.NewLoader(jsondata.Files, renderer)
-	data, sources, err := loader.LoadAll()
-	if err != nil {
-		log.Fatalf("Failed to load JSON data: %v", err)
-	}
-	datastore.EnrichDescriptions(data)
-	store := datastore.NewStore(data)
-	log.Printf("SRD data loaded from %d source(s)", len(sources))
-	for _, src := range sources {
-		log.Printf("  source: %s (%s)", src.Name, src.ID)
-	}
-
-	for _, name := range store.Collections() {
-		log.Printf("  %s: %d documents", name, store.Count(name))
-	}
-
-	repo := srdPersistence.NewDocumentRepository(store)
-
-	var templateEngine *templates.TemplEngine
-	if config.IsProduction() {
-		templateEngine = templates.NewTemplEngine()
-	} else {
-		templateEngine = templates.NewDevTemplEngine()
-	}
-
-	filterRegistry := filters.NewInMemoryFilterRegistry()
-	filters.RegisterDefaultFilters(filterRegistry)
-	filters.RegisterEditionFilter(filterRegistry, sources)
-	filters.DeriveEnumValues(filterRegistry, store)
-
-	filterService := services.NewFilterService(filterRegistry)
-
-	// Find the default source short name for legacy URL redirects and deduplication
-	defaultSourceShort := ""
-	for _, src := range sources {
-		if src.Default {
-			defaultSourceShort = src.ShortName
-			break
+	const defaultEdition = "5.5e"
+	catalogClients := make(map[string]*catalogPersistence.SearchClient, 2)
+	for edition, apiConfig := range infrastructure.LoadCatalogAPIConfigs() {
+		if apiConfig.Address == "" {
+			continue
 		}
+		client, err := catalogPersistence.NewSearchClient(context.Background(), apiConfig.Address, catalogPersistence.SearchClientOptions{
+			APIKey: apiConfig.APIKey,
+			TLS:    apiConfig.TLS,
+		})
+		if err != nil {
+			log.Fatalf("Failed to initialize %s catalog API client: %v", edition, err)
+		}
+		defer client.Close()
+		catalogClients[edition] = client
 	}
-	if defaultSourceShort == "" && len(sources) > 0 {
-		defaultSourceShort = sources[0].ShortName
-	}
-
-	searchRepo := srdPersistence.NewSearchRepository(store, defaultSourceShort)
-	searchService := search.NewFuzzySearchService(searchRepo)
-	contentService := services.NewContentService(repo, filterService, services.WithDefaultSource(defaultSourceShort))
-
-	multiSource := len(sources) > 1
-	srdHandlers := web.NewHandlers(contentService, searchService, templateEngine, defaultSourceShort, multiSource, store.AvailableSources)
 
 	// ── Combattimenti setup ────────────────────────────────────
 
@@ -109,7 +60,11 @@ func main() {
 
 	encounterService := combatEncounter.NewService(logger, encounterRepo)
 	queryHandler := combatEncounter.NewQueryHandler(logger, encounterRepo)
-	monsterReader := combatSrdPersistence.NewMonsterReader(repo)
+	monsterCatalogs := make(map[string]combatCatalog.MonsterCatalog, len(catalogClients))
+	for edition, client := range catalogClients {
+		monsterCatalogs[edition] = client
+	}
+	monsterReader := combatCatalog.NewMonsterReader(monsterCatalogs)
 	cartPricer := combatEncounter.NewCartPricer(logger, monsterReader, encounterRepo)
 
 	encounterHandler := combatHandlers.NewEncounterHandler(encounterService, queryHandler, cartPricer, monsterReader, logger)
@@ -139,14 +94,24 @@ func main() {
 	// ── Router setup ───────────────────────────────────────────
 
 	mux := http.NewServeMux()
+	searchDocumentReaders := make(map[string]catalogPersistence.SearchDocumentReader, len(catalogClients))
+	for edition, client := range catalogClients {
+		searchDocumentReaders[edition] = client
+	}
+	var dashboardSnapshots *catalogPersistence.SearchSnapshots
+	if len(searchDocumentReaders) > 0 {
+		dashboardSnapshots = catalogPersistence.NewSearchSnapshots(searchDocumentReaders)
+	}
 
-	// Landing page
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := landingTemplates.LandingPage().Render(r.Context(), w); err != nil {
-			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		}
-	})
+	catalogSearchers := make(map[string]web.CatalogSearcher, len(catalogClients))
+	catalogDetailReaders := make(map[string]web.CatalogDetailReader, 2)
+	for edition, client := range catalogClients {
+		catalogSearchers[edition] = client
+		catalogDetailReaders[edition] = client
+	}
+	web.RegisterDashboardRoutes(mux, dashboardSnapshots, defaultEdition, catalogDetailReaders)
+	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultEdition))
+	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", web.CatalogDetailByEditionHandler(catalogDetailReaders, defaultEdition))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)
 	mux.HandleFunc("GET /giocare", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -167,20 +132,19 @@ func main() {
 	criticalCSS := []string{"tokens.css", "base.css"}
 	bundleCSS := []string{
 		"components.css",
-		"search.css",
-		"collections.css",
 		"pages.css",
 		"mappe.css",
 		"generatori.css",
 		"a11y.css",
 		"utilities.css",
+		"dashboard.css",
 	}
 	if err := pkgweb.LoadCSSAssets(cssDir, criticalCSS, bundleCSS); err != nil {
 		log.Fatalf("Failed to load CSS assets: %v", err)
 	}
 	mux.Handle("GET "+pkgweb.CSSBundlePath(), pkgweb.CSSBundleHandler())
 	const staticDir = "./web/static"
-	scripts := []string{"main.js", "htmx.min.js", "js/encounters.js"}
+	scripts := []string{"main.js", "htmx.min.js", "js/encounters.js", "js/dashboard-cards.js", "js/dashboard-drag.js", "js/dashboard-reader.js", "js/dashboard.js"}
 	if err := pkgweb.LoadScriptAssets(staticDir, scripts); err != nil {
 		log.Fatalf("Failed to load script assets: %v", err)
 	}
@@ -198,9 +162,9 @@ func main() {
 	healthChecker := &pkgweb.HealthChecker{
 		Checks: []pkgweb.HealthCheck{
 			{
-				Name: "store",
+				Name: "catalog-config",
 				Check: func() bool {
-					return len(store.Collections()) > 0
+					return !config.IsProduction() || len(catalogClients) == 2
 				},
 			},
 		},
@@ -216,32 +180,14 @@ func main() {
 		w.Header().Set("Cache-Control", "max-age=86400, public")
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 		// TODO: generate comprehensive sitemap
-		w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://quintaedizione.online/</loc><priority>1.0</priority></url><url><loc>https://quintaedizione.online/giocare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/preparare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/srd</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/combattimenti</loc><priority>0.9</priority></url></urlset>`))
+		w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://quintaedizione.online/</loc><priority>1.0</priority></url><url><loc>https://quintaedizione.online/giocare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/preparare</loc><priority>0.9</priority></url><url><loc>https://quintaedizione.online/combattimenti</loc><priority>0.9</priority></url></urlset>`))
 	})
 
-	// Legacy redirects: old /:collection URLs → /srd/:collection
-	mux.HandleFunc("GET /search", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/srd/search?"+r.URL.RawQuery, http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("GET /search/dropdown", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/srd/search/dropdown?"+r.URL.RawQuery, http.StatusMovedPermanently)
-	})
+	web.RegisterLegacyRedirects(mux)
 
-	// SRD routes under /srd
-	srdMux := http.NewServeMux()
-	srdHandlers.RegisterRoutes(srdMux)
-	mux.Handle("/srd/", http.StripPrefix("/srd", srdMux))
-
-	// Build edition options for the encounter calculator
-	editions := make([]combatTemplates.EditionOption, 0, len(sources))
-	for _, src := range sources {
-		editions = append(editions, combatTemplates.EditionOption{
-			SourceID:  src.ID,
-			Name:      src.Name,
-			ShortName: src.ShortName,
-			Ruleset:   src.Ruleset,
-			IsDefault: src.Default,
-		})
+	editions := []combatTemplates.EditionOption{
+		{SourceID: "srd-5.5e", Name: "SRD 5.2.1 (2024)", ShortName: "5.5e", Ruleset: "2024", IsDefault: true},
+		{SourceID: "srd-5e", Name: "SRD 5.1 (2014)", ShortName: "5e", Ruleset: "2014"},
 	}
 
 	// Combattimenti canonical resource and supporting fragment endpoints.
@@ -280,8 +226,6 @@ func main() {
 
 	var handler http.Handler = mux
 	handler = pkgweb.CompressionMiddleware(handler)
-	handler = pkgweb.ThemeMiddleware(handler)
-	handler = pkgweb.PatreonBannerMiddleware(handler)
 	handler = pkgweb.CORSMiddleware(handler)
 	handler = pkgweb.RateLimitMiddleware(rateLimiter)(handler)
 	handler = pkgweb.SecurityMiddleware(handler)

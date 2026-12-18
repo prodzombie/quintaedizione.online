@@ -19,7 +19,7 @@ func TestMonsterPickerUsesNativeSearchLinksAndActions(t *testing.T) {
 		`action="/combattimenti"`,
 		`method="get"`,
 		`type="submit"`,
-		`href="/srd/mostri/5.5e/goblin"`,
+		`href="/catalog/monsters/5.5e/goblin"`,
 		`form="encounter-form"`,
 		`name="cart_action" value="add:goblin@5.5e"`,
 		`1 di 42 mostri`,
@@ -51,5 +51,14 @@ func TestMonsterPickerSwapsOnlyResultsToKeepSearchFocused(t *testing.T) {
 	}
 	if strings.Contains(body, `hx-target="#monster-picker"`) {
 		t.Error("picker controls must not be replaced during search")
+	}
+}
+
+func TestSavedMonsterLinksUseCanonicalIDs(t *testing.T) {
+	if got := monsterLink(monster.Monster{ID: "lupo-mannaro", Source: "5e"}); got != "/catalog/monsters/5e/werewolf-human" {
+		t.Errorf("saved link = %s", got)
+	}
+	if got := monsterLink(monster.Monster{ID: "octopus", Source: "5.5e"}); got != "/catalog/monsters/5.5e/octopus" {
+		t.Errorf("catalog link = %s", got)
 	}
 }

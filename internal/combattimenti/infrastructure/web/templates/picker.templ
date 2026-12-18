@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
 	"net/url"
 	"strconv"
 
@@ -77,10 +78,8 @@ func formatCR(v float64) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
-// srdLink builds the SRD viewer URL for a monster so the picker name links
-// out to the full stat block in a new tab.
-func srdLink(m monster.Monster) string {
-	return "/srd/mostri/" + m.Source + "/" + m.ID
+func monsterLink(m monster.Monster) string {
+	return "/catalog/monsters/" + url.PathEscape(m.Source) + "/" + url.PathEscape(legacy.MonsterSlug(m.Source, m.ID))
 }
 
 templ MonsterPicker(data PickerData) {
@@ -139,12 +138,12 @@ templ MonsterPicker(data PickerData) {
 			} else if len(data.Monsters) == 0 {
 				<p class="monster-picker-empty">Nessun mostro trovato per questa ricerca.</p>
 			} else {
-			<p class="monster-picker-count">{ strconv.Itoa(len(data.Monsters)) } di { strconv.Itoa(data.TotalMatched) } mostri</p>
-			<ul class="monster-picker-list">
-				for _, m := range data.Monsters {
-					<li class="monster-picker-row">
-						<div class="monster-picker-row-summary">
-								<a class="monster-picker-row-name" href={ srdLink(m) }>{ m.Name }</a>
+				<p class="monster-picker-count">{ strconv.Itoa(len(data.Monsters)) } di { strconv.Itoa(data.TotalMatched) } mostri</p>
+				<ul class="monster-picker-list">
+					for _, m := range data.Monsters {
+						<li class="monster-picker-row">
+							<div class="monster-picker-row-summary">
+								<a class="monster-picker-row-name" href={ monsterLink(m) }>{ m.Name }</a>
 								<span class="monster-picker-row-inline">
 									<span>GS { m.CR } <span class="monster-picker-row-xp">({ strconv.Itoa(m.XP) } PE)</span></span>
 									if m.Type != "" {
@@ -157,36 +156,36 @@ templ MonsterPicker(data PickerData) {
 										<span><strong>CA</strong> { m.AC }</span>
 									}
 								</span>
-						</div>
-						<button
-							type="submit"
-							form="encounter-form"
-							name="cart_action"
-							value={ "add:" + m.ID + "@" + m.Source }
-							class="btn btn-secondary monster-picker-row-add"
-							data-monster-id={ m.ID }
-							data-monster-source={ m.Source }
-							data-monster-name={ m.Name }
-							data-monster-xp={ strconv.Itoa(m.XP) }
-							data-monster-cr={ m.CR }
-							aria-label={ "Aggiungi " + m.Name + " al combattimento" }
-						>
-							+ Aggiungi
-						</button>
-					</li>
+							</div>
+							<button
+								type="submit"
+								form="encounter-form"
+								name="cart_action"
+								value={ "add:" + m.ID + "@" + m.Source }
+								class="btn btn-secondary monster-picker-row-add"
+								data-monster-id={ m.ID }
+								data-monster-source={ m.Source }
+								data-monster-name={ m.Name }
+								data-monster-xp={ strconv.Itoa(m.XP) }
+								data-monster-cr={ m.CR }
+								aria-label={ "Aggiungi " + m.Name + " al combattimento" }
+							>
+								+ Aggiungi
+							</button>
+						</li>
+					}
+				</ul>
+				if len(data.Monsters) < data.TotalMatched {
+					<a
+						href={ templ.SafeURL(data.loadMoreURL()) }
+						class="btn btn-secondary monster-picker-more"
+						hx-get={ data.loadMoreURL() }
+						hx-target="#monster-picker-results"
+						hx-select="#monster-picker-results"
+						hx-swap="outerHTML"
+					>Carica altri</a>
 				}
-			</ul>
-			if len(data.Monsters) < data.TotalMatched {
-				<a
-					href={ templ.SafeURL(data.loadMoreURL()) }
-					class="btn btn-secondary monster-picker-more"
-					hx-get={ data.loadMoreURL() }
-					hx-target="#monster-picker-results"
-					hx-select="#monster-picker-results"
-					hx-swap="outerHTML"
-				>Carica altri</a>
 			}
-		}
 		</div>
 	</div>
 }

@@ -31,7 +31,9 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 		<script>
 			(function(){var d=document.documentElement,c=document.cookie.match(/(?:^|;\s*)theme=(dark|light)/),t=c?c[1]:null;if(!t)try{t=localStorage.getItem('theme')}catch(e){}if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark')d.classList.add('dark');else d.classList.remove('dark')})()
 		</script>
-		<script src={ pkgweb.ScriptAssetPath("htmx.min.js") } defer></script>
+		if activeNav == "combattimenti" || activeNav == "generatori" || activeNav == "mappe" {
+			<script src={ pkgweb.ScriptAssetPath("htmx.min.js") } defer></script>
+		}
 		@templ.Raw("<style type=\"text/css\">" + pkgweb.CriticalCSS() + "</style>")
 		<link rel="preload" as="style" href={ pkgweb.CSSBundlePath() }/>
 		<link rel="stylesheet" href={ pkgweb.CSSBundlePath() }/>
@@ -53,63 +55,63 @@ templ SiteLayout(title, description, activeNav string, extraHeadHTML templ.Compo
 			@extraHeadHTML
 		}
 	</head>
-	<body class="flex flex-col min-h-screen">
+	<body class={ "flex flex-col min-h-screen", templ.KV("desk-page", activeNav == "dashboard") }>
 		<a href="#page-root" class="skip-to-content">Vai al contenuto principale</a>
 
-		<header class="site-nav">
-			<div class="site-nav-container">
-				<a href="/" class="site-nav-brand">quintaedizione.online</a>
-				<nav class="site-nav-links" id="nav-menu" aria-label="Navigazione principale">
-					if activeNav == "giocare" {
-						<a href="/giocare" class="site-nav-link active" aria-current="page">Giocare</a>
-					} else {
-						<a href="/giocare" class="site-nav-link">Giocare</a>
-					}
-					if activeNav == "preparare" {
-						<a href="/preparare" class="site-nav-link active" aria-current="page">Preparare</a>
-					} else {
-						<a href="/preparare" class={ "site-nav-link", templ.KV("active", activeNav == "combattimenti" || activeNav == "mappe" || activeNav == "generatori") }>Preparare</a>
-					}
-					if activeNav == "srd" {
-						<a href="/srd" class="site-nav-link active" aria-current="page">Compendio</a>
-					} else {
-						<a href="/srd" class="site-nav-link">Compendio</a>
-					}
-				</nav>
-				<div class="theme-switcher" id="theme-switcher" role="radiogroup" aria-label="Tema">
-					<label class="theme-switcher-option">
-					<input type="radio" name="theme" value="light" checked/>
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-					</label>
-					<label class="theme-switcher-option">
-					<input type="radio" name="theme" value="dark"/>
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-					</label>
+		if activeNav != "dashboard" {
+			<header class="site-nav">
+				<div class="site-nav-container">
+					<a href="/" class="site-nav-brand">
+						quintaedizione.online
+					</a>
+					<nav class="site-nav-links" id="nav-menu" aria-label="Navigazione principale">
+						if activeNav == "giocare" {
+							<a href="/giocare" class="site-nav-link active" aria-current="page">Giocare</a>
+						} else {
+							<a href="/giocare" class="site-nav-link">Giocare</a>
+						}
+						if activeNav == "preparare" {
+							<a href="/preparare" class="site-nav-link active" aria-current="page">Preparare</a>
+						} else {
+							<a href="/preparare" class={ "site-nav-link", templ.KV("active", activeNav == "combattimenti" || activeNav == "mappe" || activeNav == "generatori") }>Preparare</a>
+						}
+						<a href="/" class="site-nav-link">Compendio</a>
+					</nav>
+					@siteThemeSwitcher()
+					<button class="nav-hamburger" id="nav-hamburger" aria-label="Apri menu" aria-expanded="false" aria-controls="nav-menu">
+						<span class="nav-hamburger-line"></span>
+						<span class="nav-hamburger-line"></span>
+						<span class="nav-hamburger-line"></span>
+					</button>
 				</div>
-				<button class="nav-hamburger" id="nav-hamburger" aria-label="Apri menu" aria-expanded="false" aria-controls="nav-menu">
-					<span class="nav-hamburger-line"></span>
-					<span class="nav-hamburger-line"></span>
-					<span class="nav-hamburger-line"></span>
-				</button>
-			</div>
-		</header>
-
-		@sitePatreonBanner()
+			</header>
+			@sitePatreonBanner()
+		}
 
 		<main class="flex-1">
 			<div id="page-root" class="container mx-auto max-w-4xl py-8">
 				{ children... }
-				<div id="page-loading" class="page-overlay" aria-hidden="true">
-					<div class="page-overlay-inner">
-						<span class="spinner"></span>
-					</div>
-				</div>
 			</div>
 		</main>
 
-		@siteFooter()
+		if activeNav != "dashboard" {
+			@siteFooter()
+		}
 	</body>
 	</html>
+}
+
+templ siteThemeSwitcher() {
+	<div class="theme-switcher" id="theme-switcher" role="radiogroup" aria-label="Tema">
+		<label class="theme-switcher-option">
+		<input type="radio" name="theme" aria-label="Chiaro" value="light" checked/>
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+		</label>
+		<label class="theme-switcher-option">
+		<input type="radio" name="theme" aria-label="Scuro" value="dark"/>
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+		</label>
+	</div>
 }
 
 templ sitePatreonBanner() {

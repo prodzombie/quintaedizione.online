@@ -94,8 +94,8 @@ templ Generator(table domain.Table, prev *domain.Table, next *domain.Table, resu
 }
 
 templ itemContent(item domain.Item) {
-	if item.Link != "" {
-		<a href={ templ.SafeURL(item.Link) }>{ item.Text }</a>
+	if href := generatorLink(item.Link); href != "" {
+		<a href={ href }>{ item.Text }</a>
 	} else {
 		{ item.Text }
 	}

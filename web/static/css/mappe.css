@@ -79,7 +79,6 @@
   text-transform: capitalize;
 }
 
-.mappe-detail-sep { margin: 0 var(--space-2); }
 
 .mappe-detail-img {
   border: 1px solid var(--color-border);
@@ -201,4 +200,26 @@
   text-align: center;
   padding: var(--space-12) var(--space-4);
   color: var(--color-text-secondary);
+}
+
+.stats-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-6);
+}
+.stats-banner-item strong {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.result-badge {
+  display: inline-block; padding: 2px var(--space-2);
+  font-size: var(--text-xs); font-weight: var(--weight-medium);
+  color: var(--color-text-secondary); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); background: transparent;
 }

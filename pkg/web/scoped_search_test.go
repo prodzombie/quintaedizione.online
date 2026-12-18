@@ -12,10 +12,12 @@ func TestScopedSearchHandlerRedirectsToSelectedSearch(t *testing.T) {
 		url      string
 		location string
 	}{
-		{name: "compendio", url: "/cerca?q=palla+di+fuoco&scope=srd", location: "/srd/search?q=palla+di+fuoco"},
+		{name: "compendio", url: "/cerca?q=palla+di+fuoco&scope=srd", location: "/?q=palla+di+fuoco"},
+		{name: "edition", url: "/cerca?q=drago&edition=5e", location: "/?edition=5e&q=drago"},
+		{name: "unknown edition", url: "/cerca?q=drago&edition=bogus", location: "/?q=drago"},
 		{name: "mappe", url: "/cerca?q=castello&scope=mappe", location: "/mappe?q=castello"},
 		{name: "generatori", url: "/cerca?q=png&scope=generatori", location: "/generatori?q=png"},
-		{name: "unknown scope", url: "/cerca?q=drago&scope=unknown", location: "/srd/search?q=drago"},
+		{name: "unknown scope", url: "/cerca?q=drago&scope=unknown", location: "/?q=drago"},
 	}
 
 	for _, tt := range tests {
