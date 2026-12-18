@@ -1335,6 +1335,30 @@ class Dashboard(unittest.TestCase):
         expect(card).not_to_contain_text("Una voce diversa")
         expect(card.locator("h2 a")).to_have_attribute("href", href)
 
+    def test_expired_passage_still_opens_while_the_pin_is_loading(self):
+        path = "/catalog/rules/5.5e/combat"
+        requests, preview = [], []
+
+        def entry(route):
+            requests.append(route.request.url)
+            if "at=" in route.request.url:
+                return route.fulfill(status=410, json={"available": False})
+            route.fulfill(content_type="text/html", body="<article><h1>Combattimento</h1></article>")
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.page.route("**/dashboard/preview?*", lambda r: preview.append(r))
+        self.restore_pins({"href": path, "title": "Combattimento", "edition": "5.5e", "at": "expired"})
+        self.page.locator(".desk-card h2 a").click()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("h1")).to_have_text("Combattimento")
+        expect(reader.get_by_role("status")).to_contain_text("Passaggio non più disponibile")
+        self.assertEqual(len(requests), 2)
+        self.assertNotIn("at=", requests[-1])
+        self.assertFalse(self.page.evaluate("!!history.state.reader.at"))
+        self.page.keyboard.press("Escape")
+        preview[0].fulfill(status=410, json={"available": False})
+        expect(self.page.locator(".desk-card")).to_contain_text("Passaggio non più disponibile")
+
     def test_W08_one_failed_restore_retains_its_slot_and_can_retry(self):
         tries = []
 

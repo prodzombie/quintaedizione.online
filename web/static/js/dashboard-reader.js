@@ -80,13 +80,28 @@ function dashboardReader(dialog, handlers) {
         const params = new URLSearchParams({ ref: state.ref });
         if (state.at) params.set('at', state.at);
         try {
-            const response = await fetch('/dashboard/entry?' + params, { signal: controller.signal });
+            const fetchEntry = () => fetch('/dashboard/entry?' + params, { signal: controller.signal });
+            let response = await fetchEntry();
+            const expired = response.status === 410 && state.at;
+            if (expired && !controller.signal.aborted) {
+                // A saved excerpt can disappear while the article remains available.
+                params.delete('at');
+                response = await fetchEntry();
+            }
             if (!response.ok) throw new Error('entry');
             const html = await response.text();
             if (controller.signal.aborted) return;
             // Only the same-origin, server-rendered entry fragment is inserted here.
             body.removeAttribute('aria-busy');
             body.innerHTML = html;
+            if (expired) {
+                const notice = document.createElement('p');
+                notice.setAttribute('role', 'status');
+                notice.textContent = 'Passaggio non più disponibile. Ecco la voce completa.';
+                body.prepend(notice);
+                delete state.at;
+                history.replaceState({ reader: state }, '');
+            }
             display(state);
         } catch {
             if (controller.signal.aborted) return;

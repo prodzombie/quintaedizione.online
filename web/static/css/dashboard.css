@@ -407,3 +407,10 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   color: var(--desk-muted);
 }
 .desk-reader-body [role="alert"] button { border: none; background: none; text-decoration: underline; }
+.desk-reader-body > [role="status"] {
+  margin: 0 20px 16px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--color-bg-secondary);
+  color: var(--desk-muted);
+}
