@@ -75,13 +75,16 @@ templ CatalogArticle(data models.CatalogDetailData) {
 				<h2 id="monster-combat-title">Statistiche di combattimento</h2>
 				<dl>
 					if data.MonsterCombat.ArmorClass != "" {
-						<div><dt>CA</dt><dd>
-							if data.MonsterCombat.ArmorClassHTML != "" {
-								@templ.Raw(data.MonsterCombat.ArmorClassHTML)
-							} else {
-								{ data.MonsterCombat.ArmorClass }
-							}
-						</dd></div>
+						<div>
+							<dt>CA</dt>
+							<dd>
+								if data.MonsterCombat.ArmorClassHTML != "" {
+									@templ.Raw(data.MonsterCombat.ArmorClassHTML)
+								} else {
+									{ data.MonsterCombat.ArmorClass }
+								}
+							</dd>
+						</div>
 					}
 					if data.MonsterCombat.HitPoints != "" {
 						<div><dt>PF</dt><dd>{ data.MonsterCombat.HitPoints }</dd></div>
@@ -96,24 +99,31 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			</section>
 		}
 		if data.MonsterTurn != nil {
-			<section class="catalog-monster-turn" aria-labelledby="monster-turn-title">
-				<h2 id="monster-turn-title">Nel suo turno</h2>
-				<dl>
-					@turnOptions("Azione", "azione", data.MonsterTurn.Actions)
-					@turnOptions("Azione bonus", "bonus", data.MonsterTurn.BonusActions)
-					@turnOptions("Reazione", "reazione", data.MonsterTurn.Reactions)
-					if len(data.MonsterTurn.Skills) > 0 {
-						<div><dt>Competenze</dt><dd><ul>
-							for _, skill := range data.MonsterTurn.Skills {
-								<li>{ skill }</li>
-							}
-						</ul></dd></div>
-					}
-				</dl>
-				@turnDetails("Azioni", "azione", data.MonsterTurn.Actions)
-				@turnDetails("Azioni bonus", "bonus", data.MonsterTurn.BonusActions)
-				@turnDetails("Reazioni", "reazione", data.MonsterTurn.Reactions)
-			</section>
+			@catalogPanel("actions", "Azioni") {
+				<section class="catalog-monster-turn" aria-labelledby="monster-turn-title">
+					<h2 id="monster-turn-title">Nel suo turno</h2>
+					<dl>
+						@turnOptions("Azione", "azione", data.MonsterTurn.Actions)
+						@turnOptions("Azione bonus", "bonus", data.MonsterTurn.BonusActions)
+						@turnOptions("Reazione", "reazione", data.MonsterTurn.Reactions)
+						if len(data.MonsterTurn.Skills) > 0 {
+							<div>
+								<dt>Competenze</dt>
+								<dd>
+									<ul>
+										for _, skill := range data.MonsterTurn.Skills {
+											<li>{ skill }</li>
+										}
+									</ul>
+								</dd>
+							</div>
+						}
+					</dl>
+					@turnDetails("Azioni", "azione", data.MonsterTurn.Actions)
+					@turnDetails("Azioni bonus", "bonus", data.MonsterTurn.BonusActions)
+					@turnDetails("Reazioni", "reazione", data.MonsterTurn.Reactions)
+				</section>
+			}
 		}
 		if data.ClassProgression != nil {
 			<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
@@ -215,11 +225,14 @@ templ CatalogArticle(data models.CatalogDetailData) {
 					<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
 					<tbody>
 						for _, row := range data.SubclassProgression.Rows {
-							<tr><th scope="row">{ row.Level }</th><td>
-								for _, feature := range row.Features {
-									<a href={ "#" + feature.Slug }>{ feature.Name }</a>
-								}
-							</td></tr>
+							<tr>
+								<th scope="row">{ row.Level }</th>
+								<td>
+									for _, feature := range row.Features {
+										<a href={ "#" + feature.Slug }>{ feature.Name }</a>
+									}
+								</td>
+							</tr>
 						}
 					</tbody>
 				</table>
@@ -238,18 +251,25 @@ templ CatalogArticle(data models.CatalogDetailData) {
 					@templ.Raw(data.DescriptionHTML)
 				</div>
 			}
+		} else if data.ResourceType == "monsters" {
+			if len(data.Fields) > 0 {
+				@catalogPanel("stats", "Statistiche") {
+					@catalogFields(data.Fields)
+				}
+			}
+			if data.DescriptionHTML != "" {
+				@catalogPanel("description", "Descrizione") {
+					<div class="item-description">@templ.Raw(data.DescriptionHTML)
+</div>
+				}
+			}
 		} else {
-			if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" && data.ItemSummary == nil {
+			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)
 				</div>
 			}
 			@catalogFields(data.Fields)
-		}
-		if len(data.DescriptionParagraphs) > 0 && data.ResourceType == "monsters" {
-			<div class="item-description">
-				@templ.Raw(data.DescriptionHTML)
-			</div>
 		}
 		if data.Complete {
 			<div class="catalog-detail-copy-actions">
@@ -264,13 +284,20 @@ templ CatalogArticle(data models.CatalogDetailData) {
 	</article>
 }
 
+templ catalogPanel(id, label string) {
+	<div id={ "catalog-" + id } data-catalog-panel={ label }>
+		{ children... }
+	</div>
+}
+
 templ catalogFields(fields []models.CatalogDetailField) {
 	if len(fields) > 0 {
 		<dl class="catalog-detail-fields">
 			for _, field := range fields {
 				<div>
 					<dt>{ field.Label }</dt>
-					<dd>@catalogFieldValue(field)</dd>
+					<dd>@catalogFieldValue(field)
+</dd>
 				</div>
 			}
 		</dl>
@@ -287,7 +314,8 @@ templ catalogFieldValue(field models.CatalogDetailField) {
 	if len(field.Items) > 0 {
 		<ul>
 			for _, item := range field.Items {
-				<li>@catalogFieldValue(item)</li>
+				<li>@catalogFieldValue(item)
+</li>
 			}
 		</ul>
 	}

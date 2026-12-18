@@ -6,6 +6,59 @@ function catalogReference({ pathname, search }) {
     return parent ? pathname + '?' + new URLSearchParams({ class_slug: parent }) : pathname;
 }
 
+// Without enhancement each panel is an ordinary part of the article.
+function catalogTabs(body, target) {
+    const panels = Array.from(body.querySelectorAll('article > [data-catalog-panel]'));
+    if (panels.length < 2) return;
+
+    const list = document.createElement('div');
+    list.className = 'catalog-tabs';
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', 'Sezioni della voce');
+    panels[0].before(list);
+
+    function select(index, focus) {
+        panels.forEach((panel, i) => {
+            panel.hidden = i !== index;
+            tabs[i].setAttribute('aria-selected', String(i === index));
+            tabs[i].tabIndex = i === index ? 0 : -1;
+        });
+        if (focus) {
+            body.scrollTop = 0;
+            tabs[index].focus({ preventScroll: true });
+        }
+        tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
+
+    const tabs = panels.map((panel, index) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.textContent = panel.dataset.catalogPanel;
+        tab.id = panel.id + '-tab';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-controls', panel.id);
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.tabIndex = 0;
+        tab.addEventListener('click', () => select(index, true));
+        tab.addEventListener('keydown', event => {
+            if (event.altKey || event.metaKey || event.ctrlKey) return;
+            const count = panels.length;
+            const next = {
+                ArrowLeft: (index + count - 1) % count,
+                ArrowRight: (index + 1) % count,
+                Home: 0, End: count - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            select(next, true);
+        });
+        list.append(tab);
+        return tab;
+    });
+    select(Math.max(0, panels.findIndex(panel => panel.contains(target))), false);
+}
+
 // Each reader visit owns a history entry. The dashboard stays in the document,
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
@@ -61,6 +114,7 @@ function dashboardReader(dialog, handlers) {
         bindEntryLinks(body, state.ref.split('/')[3]);
         const target = document.getElementById(location.hash.slice(1)) ||
             body.querySelector('[data-passage]');
+        catalogTabs(body, target);
         body.focus({ preventScroll: true });
         displayedDepth = state.depth;
         const top = offsets[state.depth] ?? state.top;

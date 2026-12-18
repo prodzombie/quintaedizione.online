@@ -576,6 +576,45 @@ class Dashboard(unittest.TestCase):
                 self.assertGreater(heading[1], prose[1])
                 self.assertTrue(reader.evaluate("el => el.scrollWidth <= el.clientWidth"))
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_catalog_tabs_keep_combat_facts_in_reach(self):
+        path = self.base + "/catalog/monsters/5.5e/goblin-warrior"
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        actions = reader.get_by_role("tab", name="Azioni", exact=True)
+        stats = reader.get_by_role("tab", name="Statistiche", exact=True)
+        expect(actions).to_have_attribute("aria-selected", "true")
+        expect(stats).to_have_attribute("tabindex", "-1")
+        expect(reader.get_by_role("tabpanel")).to_have_count(1)
+        expect(reader.get_by_role("tabpanel")).to_contain_text("Fuga agile")
+        actions.press("ArrowRight")
+        expect(stats).to_be_focused()
+        expect(stats).to_have_attribute("aria-selected", "true")
+        expect(reader.get_by_role("tabpanel", name="Statistiche")).to_contain_text("Scurovisione")
+        expect(reader.get_by_text("Fuga agile", exact=True)).to_be_hidden()
+        expect(reader.get_by_text("CA", exact=True)).to_be_in_viewport()
+        stats.press("Home")
+        expect(actions).to_be_focused()
+        actions.press("End")
+        expect(stats).to_be_focused()
+        stats.press("ArrowRight")
+        expect(actions).to_be_focused()
+        actions.press("ArrowLeft")
+        expect(stats).to_be_focused()
+        actions.click()
+        expect(reader.get_by_role("tabpanel", name="Azioni")).to_be_visible()
+        self.page.goto(self.base + "/catalog/conditions/5.5e/prone", wait_until="domcontentloaded")
+        expect(reader.get_by_role("tablist")).to_have_count(0)
+
+        plain = self.browser.new_page(java_script_enabled=False)
+        self.addCleanup(plain.close)
+        plain.route("https://fonts.**", lambda route: route.abort())
+        plain.goto(path, wait_until="domcontentloaded")
+        expect(plain.get_by_role("tablist")).to_have_count(0)
+        for text in ("Fuga agile", "Scurovisione"):
+            expect(plain.locator("article").get_by_text(text, exact=True)).to_be_visible()
+
     def test_reader_restores_result_and_keeps_background_inert(self):
         path = "/catalog/conditions/5e/prone"
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
