@@ -2,14 +2,16 @@ package web
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
+	"golang.org/x/text/unicode/norm"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
@@ -104,7 +106,7 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 		for _, item := range embeddedItems {
 			// A title or a shared slug cannot prove that a legacy detail redirects.
 			// Require an observed route and the same destination in this snapshot.
-			target := dashboardRedirects[item.Href]
+			target := legacy.Target(item.Href)
 			if name, ok := catalogNames[target]; ok && normalizeCatalogName(name) == normalizeCatalogName(item.Name) {
 				continue
 			}
@@ -130,22 +132,22 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 	return response, nil
 }
 
-// Generated from actual Location headers by TestDashboardReferenceCoverage.
-// Monsters use the application's live alias resolver instead. Keeping the
-// verified route pairs here avoids an extra API round trip per old URL.
-//
-//go:embed dashboard_redirects.tsv
-var dashboardRedirectData string
-
-var dashboardRedirects = func() map[string]string {
-	redirects := make(map[string]string)
-	for line := range strings.SplitSeq(dashboardRedirectData, "\n") {
-		if from, to, ok := strings.Cut(line, "\t"); ok {
-			redirects[from] = to
+func normalizeCatalogName(value string) string {
+	var normalized strings.Builder
+	for _, char := range norm.NFD.String(strings.ToLower(value)) {
+		if unicode.Is(unicode.Mn, char) {
+			continue
+		}
+		if unicode.IsLetter(char) || unicode.IsNumber(char) {
+			normalized.WriteRune(char)
 		}
 	}
-	return redirects
-}()
+	return normalized.String()
+}
+
+type MonsterSlugResolver interface {
+	CanonicalSlug(context.Context, string, string) (string, bool, error)
+}
 
 func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapshots, embedded EmbeddedNameReader, defaultEdition string, passageReader *StoreEmbeddedPassages, readers map[string]CatalogDetailReader) {
 	names := NewDashboardNameIndex(snapshots, embedded)

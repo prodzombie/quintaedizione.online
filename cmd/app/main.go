@@ -270,15 +270,7 @@ func main() {
 	srdMux := http.NewServeMux()
 	srdHandlers.RegisterRoutes(srdMux)
 	legacySRDHandler := http.StripPrefix("/srd", srdMux)
-	legacyTitleLookup := func(ctx context.Context, collection, source, slug string) (string, error) {
-		document, err := contentService.GetItem(ctx, collection, source+"/"+slug)
-		if err != nil {
-			return "", err
-		}
-		return document.Title, nil
-	}
-	mux.Handle("GET /srd/{collection}/{source}/{slug}", web.LegacyCatalogDetailHandler(catalogSearchers, catalogDetailReaders, legacyTitleLookup, legacySRDHandler))
-	mux.Handle("GET /srd/mostri/{source}/{slug}", web.LegacyMonsterDetailHandler(monsterReader, legacySRDHandler))
+	mux.HandleFunc("GET /srd/{collection}/{source}/{slug}", web.LegacyDetailHandler)
 	mux.Handle("/srd/", legacySRDHandler)
 
 	// Build edition options for the encounter calculator

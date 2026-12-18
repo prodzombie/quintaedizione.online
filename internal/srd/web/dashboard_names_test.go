@@ -235,7 +235,7 @@ func TestOlderEmbeddedTitleSurvivesItsNamesakeInTheNewEdition(t *testing.T) {
 }
 
 func TestS08DashboardCollapsesOnlyTheObservedLegacyRedirect(t *testing.T) {
-	// Only the spell redirects. All three Scudo destinations must remain reachable.
+	// Both historical URLs redirect. Distinct catalog identities remain reachable.
 	snapshot := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
 		"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{
 			{ResourceType: "spells", Slug: "fireball", Name: "Palla di fuoco", EnglishName: "Fireball"},
@@ -256,7 +256,6 @@ func TestS08DashboardCollapsesOnlyTheObservedLegacyRedirect(t *testing.T) {
 		"/catalog/equipment/5.5e/scudo",
 		"/catalog/equipment/5.5e/shield",
 		"/catalog/spells/5.5e/fireball",
-		"/srd/equipaggiamenti/5.5e/scudo",
 	}
 	if len(got.Items) != len(want) {
 		t.Fatalf("projected identities = %#v", got.Items)

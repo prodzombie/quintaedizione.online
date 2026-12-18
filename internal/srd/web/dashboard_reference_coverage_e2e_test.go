@@ -5,30 +5,23 @@ package web
 import (
 	"encoding/json"
 	"flag"
-	"html"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	jsondata "github.com/emiliopalmerini/quintaedizione-data-ita/data/srd"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/application/parsers"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/domain/collections"
-	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/datastore"
-	persistence "github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence"
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/legacy"
 )
 
 var (
 	dashboardURL   = flag.String("dashboard-url", "", "live dashboard base URL; test skips when empty")
 	apiModuleDir   = flag.String("api-module-dir", "", "API module directory; resolved with go list when empty")
-	writeRedirects = flag.Bool("write-dashboard-redirects", false, "refresh dashboard_redirects.tsv from checked Location headers")
 	coverageReport = flag.String("coverage-report", "", "optional JSON output path for legacy route observations")
 )
 
@@ -51,13 +44,11 @@ type catalogSourceRecord struct {
 	} `json:"class"`
 }
 
-var pageTitle = regexp.MustCompile(`(?is)<title[^>]*>\s*(.*?)\s*</title>`)
-
 func TestDashboardReferenceCoverage(t *testing.T) {
-	routes := oldEmbeddedDetailRoutes(t)
-	t.Logf("raw embedded detail URLs=%d", len(routes))
+	routes := slices.Sorted(legacy.Paths())
+	t.Logf("historical detail URLs=%d", len(routes))
 	if len(routes) != 2099 {
-		t.Fatalf("raw embedded sources produce %d old detail URLs, want 2,099", len(routes))
+		t.Fatalf("inventory has %d old detail URLs, want 2,099", len(routes))
 	}
 	if *dashboardURL == "" {
 		t.Skip("pass -dashboard-url to check the live dashboard")
@@ -132,76 +123,29 @@ func TestDashboardReferenceCoverage(t *testing.T) {
 			}
 		}
 	}
-	if totalCatalog != 3049 {
-		t.Errorf("independent catalog projection has %d identities, want 3,049", totalCatalog)
+	for edition, source := range expected {
+		if len(source) == 0 || len(names[edition]) != len(source) {
+			t.Errorf("%s dashboard has %d names, want all %d catalog entries", edition, len(names[edition]), len(source))
+		}
 	}
-
+	t.Logf("catalog identities=%d", totalCatalog)
 	observed := make([]routeObservation, 0, len(routes))
-	direct, redirected, missing, other, badDestination, missingDirectName, directTitleMismatch := 0, 0, 0, 0, 0, 0, 0
 	for _, href := range routes {
-		resp, body, err := get(href)
+		resp, _, err := get(href)
 		if err != nil {
-			t.Errorf("GET %s: %v", href, err)
-			observed = append(observed, routeObservation{Href: href})
-			missing++
+			t.Fatalf("GET %s: %v", href, err)
+		}
+		destination := resp.Header.Get("Location")
+		if resp.StatusCode != http.StatusMovedPermanently || destination != legacy.Target(href) {
+			t.Errorf("%s returned %d %q, want 301 %q", href, resp.StatusCode, destination, legacy.Target(href))
 			continue
 		}
-		destination := href
-		if location := resp.Header.Get("Location"); location != "" {
-			base, _ := url.Parse(strings.TrimRight(*dashboardURL, "/") + href)
-			ref, parseErr := url.Parse(location)
-			if parseErr == nil && base != nil {
-				destination = base.ResolveReference(ref).RequestURI()
-			} else {
-				destination = location
-			}
+		edition := strings.Split(href, "/")[3]
+		item, ok := names[edition][destination]
+		if !ok || item.Name == "" {
+			t.Errorf("%s redirects outside the search index to %s", href, destination)
 		}
-		edition := editionFromLegacyHref(href)
-		if edition == "" {
-			edition = editionFromLegacyHref(destination)
-		}
-		htmlTitle := ""
-		if match := pageTitle.FindSubmatch(body); len(match) > 1 {
-			htmlTitle = strings.TrimSuffix(html.UnescapeString(strings.TrimSpace(string(match[1]))), " — quintaedizione.online")
-		}
-		title := names[edition][destination].Name
-		if title == "" {
-			title = htmlTitle
-		}
-		observed = append(observed, routeObservation{Href: href, Title: title, Status: resp.StatusCode, Destination: destination})
-		switch resp.StatusCode {
-		case http.StatusOK:
-			direct++
-			if title == "" || names[edition][href].Name == "" {
-				missingDirectName++
-			} else if htmlTitle != "" && title != htmlTitle {
-				directTitleMismatch++
-			}
-		case http.StatusMovedPermanently, http.StatusFound, http.StatusPermanentRedirect, http.StatusTemporaryRedirect:
-			redirected++
-			if !strings.HasPrefix(destination, "/catalog/") || names[edition][destination].Name == "" {
-				badDestination++
-			}
-		case http.StatusNotFound, http.StatusGone:
-			missing++
-		default:
-			other++
-		}
-	}
-	if missing == 0 && other == 0 && badDestination == 0 && direct == 380 && redirected == 1719 {
-		var table strings.Builder
-		for _, route := range observed {
-			if route.Status == http.StatusMovedPermanently && !strings.HasPrefix(route.Href, "/srd/mostri/") {
-				table.WriteString(route.Href + "\t" + route.Destination + "\n")
-			}
-		}
-		if *writeRedirects {
-			if err := os.WriteFile("dashboard_redirects.tsv", []byte(table.String()), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		} else if table.String() != dashboardRedirectData {
-			t.Error("dashboard redirects differ from the live routes; verify changes before refreshing with -write-dashboard-redirects")
-		}
+		observed = append(observed, routeObservation{Href: href, Title: item.Name, Status: resp.StatusCode, Destination: destination})
 	}
 	if *coverageReport != "" {
 		encoded, err := json.MarshalIndent(observed, "", "  ")
@@ -212,64 +156,7 @@ func TestDashboardReferenceCoverage(t *testing.T) {
 			t.Fatalf("write route observations: %v", err)
 		}
 	}
-	t.Logf("legacy URLs=%d direct=%d redirects=%d missing=%d other=%d bad_redirect_targets=%d direct_without_name=%d direct_title_mismatch=%d", len(routes), direct, redirected, missing, other, badDestination, missingDirectName, directTitleMismatch)
-
-	nameTotal := 0
-	for edition, editionNames := range names {
-		nameTotal += len(editionNames)
-		want := len(expected[edition]) + directCountForEdition(routes, observed, edition)
-		if len(editionNames) != want {
-			t.Errorf("dashboard names for %s=%d, want catalog+direct=%d", edition, len(editionNames), want)
-		}
-	}
-	if nameTotal != 3429 {
-		t.Errorf("dashboard names total=%d, want 3,429", nameTotal)
-	}
-	if direct != 380 || redirected != 1719 || missing != 0 || other != 0 || badDestination != 0 || missingDirectName != 0 || directTitleMismatch != 0 {
-		t.Errorf("legacy route coverage differs: direct=%d redirects=%d missing=%d other=%d bad_redirect_targets=%d direct_without_name=%d direct_title_mismatch=%d", direct, redirected, missing, other, badDestination, missingDirectName, directTitleMismatch)
-	}
-}
-
-func oldEmbeddedDetailRoutes(t *testing.T) []string {
-	t.Helper()
-	crossLinker, err := parsers.NewCrossLinker(jsondata.Files)
-	if err != nil {
-		t.Fatalf("initialize embedded crosslinker: %v", err)
-	}
-	loader := datastore.NewLoader(jsondata.Files, parsers.NewMarkdownRenderer(crossLinker))
-	data, _, err := loader.LoadAll()
-	if err != nil {
-		t.Fatalf("load embedded SRD sources: %v", err)
-	}
-	datastore.EnrichDescriptions(data)
-	store := datastore.NewStore(data)
-	index := persistence.NewSearchRepository(store, "")
-	seen := make(map[string]bool)
-	var routes []string
-	for _, collection := range collections.GetAllCollections() {
-		items, err := index.GetSearchableItems(t.Context(), collection.String())
-		if err != nil {
-			t.Fatalf("list %s source items: %v", collection, err)
-		}
-		for _, item := range items {
-			source, slug, ok := strings.Cut(item.ID, "/")
-			if !ok || (source != "5e" && source != "5.5e") {
-				continue
-			}
-			href := embeddedHref(collection.String(), source, slug)
-			if href == "" {
-				continue
-			}
-			if seen[href] {
-				t.Errorf("duplicate embedded URL %s", href)
-				continue
-			}
-			seen[href] = true
-			routes = append(routes, href)
-		}
-	}
-	sort.Strings(routes)
-	return routes
+	t.Logf("verified redirects=%d", len(observed))
 }
 
 func expectedCatalogNames(t *testing.T, root string) (map[string]map[string]catalogSourceRecord, map[string]map[string]string) {
@@ -331,23 +218,4 @@ func readCatalogRecords(t *testing.T, file string) []catalogSourceRecord {
 		t.Fatalf("decode independent source %s: %v", file, err)
 	}
 	return records
-}
-
-func directCountForEdition(routes []string, observed []routeObservation, edition string) int {
-	count := 0
-	for i, href := range routes {
-		if editionFromLegacyHref(href) == edition && observed[i].Status == http.StatusOK {
-			count++
-		}
-	}
-	return count
-}
-
-func editionFromLegacyHref(href string) string {
-	for _, edition := range []string{"5.5e", "5e"} {
-		if strings.Contains(href, "/"+edition+"/") {
-			return edition
-		}
-	}
-	return ""
 }
