@@ -548,6 +548,34 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         expect(self.query).to_have_value("fireball")
 
+    def test_catalog_headings_stand_out_from_the_ruling(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body="""
+            <article class="item-content" data-catalog-resource="rules">
+                <p class="catalog-edition">Regola · 2024</p>
+                <h1 class="item-title">Movimento e posizione</h1>
+                <div class="item-description"><h2>Terreno difficile</h2><p>Muoversi costa di più.</p></div>
+            </article>"""))
+        self.lookup({"name": "Movimento e posizione", "kind": "Regola", "href": "/catalog/rules/5.5e/movement"})
+        self.query.fill("movimento")
+        self.query.press("Enter")
+        reader = self.page.locator(".desk-reader-body")
+        expect(reader.locator("h2")).to_be_visible()
+        for width in (390, 768, 1440):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 844})
+                title, heading, prose = reader.locator("h1, h2, .item-description p").evaluate_all("""els =>
+                    els.map(el => {
+                        const style = getComputedStyle(el);
+                        return [style.fontFamily, parseFloat(style.fontSize), style.color];
+                    })""")
+                self.assertEqual(title[0], heading[0])
+                self.assertNotEqual(prose[0], heading[0])
+                self.assertNotEqual(prose[2], heading[2])
+                self.assertGreater(title[1], heading[1])
+                self.assertGreater(heading[1], prose[1])
+                self.assertTrue(reader.evaluate("el => el.scrollWidth <= el.clientWidth"))
+
     def test_reader_restores_result_and_keeps_background_inert(self):
         path = "/catalog/conditions/5e/prone"
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
