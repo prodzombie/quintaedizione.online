@@ -63,9 +63,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		name = detail.Slug
 	}
 	data := models.CatalogDetailData{
-		PageData:      models.PageData{Title: name, Description: name + " — " + catalogResourceLabels[detail.ResourceType]},
+		PageData:      models.PageData{Title: name, Description: name + " — " + catalogResourceLabel(detail.ResourceType, detail.Slug)},
 		ResourceType:  detail.ResourceType,
-		ResourceLabel: catalogResourceLabels[detail.ResourceType],
+		ResourceLabel: catalogResourceLabel(detail.ResourceType, detail.Slug),
 		Edition:       edition,
 		Slug:          detail.Slug,
 		Name:          name,

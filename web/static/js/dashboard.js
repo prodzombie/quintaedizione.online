@@ -376,7 +376,8 @@
         const words = Array.from(term).length >= 3 ? term.split(' ') : null;
         const matches = [];
         for (const item of names.values()) {
-            const it = rank(item.nameKey, term, words);
+            const current = rank(item.nameKey, term, words);
+            const it = item.legacyKey ? Math.min(current, rank(item.legacyKey, term, words)) : current;
             const en = item.aliasKey ? rank(item.aliasKey, term, words) : Infinity;
             const score = Math.min(it, en);
             if (score !== Infinity) matches.push({ item, score, english: en < it });
@@ -550,6 +551,7 @@
             for (const item of data.items) {
                 item.nameKey = fold(item.name);
                 item.aliasKey = item.alias ? fold(item.alias) : '';
+                if (item.legacyTitle) item.legacyKey = fold(item.legacyTitle);
                 const label = [item.nameKey, item.kind, item.facts].join('\0');
                 const first = firstByLabel.get(label);
                 if (first) first.ambiguous = item.ambiguous = true;

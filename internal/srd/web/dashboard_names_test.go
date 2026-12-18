@@ -294,3 +294,21 @@ func TestS07InterruptedAliasLookupCannotCacheDuplicateNames(t *testing.T) {
 		t.Fatalf("retry after canceled lookup: %v, %v, calls=%d", retried, err, resolver.calls)
 	}
 }
+
+func TestCatalogNameKeepsOldTitleAndGlossaryLabel(t *testing.T) {
+	snapshot := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
+		"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{
+			{ResourceType: "rules", Slug: "glossary-proficiency", Name: "Competenza", EnglishName: "Proficiency"},
+			{ResourceType: "rules", Slug: "proficiency", Name: "Competenza", EnglishName: "Proficiency"},
+			{ResourceType: "magic-items", Slug: "armor", Name: "Armatura", EnglishName: "Armor"},
+		}},
+	})
+	got, err := NewDashboardNameIndex(snapshot, nil).Read(t.Context(), "5.5e")
+	if err != nil || len(got.Items) != 3 {
+		t.Fatalf("names %v, error %v", got, err)
+	}
+	armor := got.Items[0]
+	if armor.LegacyTitle != "Armatura +1, +2 o +3" || armor.Alias != "Armor" || got.Items[1].Kind != "Glossario" || got.Items[2].Kind != "Regola" {
+		t.Errorf("missing alias or ambiguous type in %v", got.Items)
+	}
+}

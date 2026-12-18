@@ -19,11 +19,12 @@ import (
 )
 
 type DashboardNameItem struct {
-	Href  string `json:"href"`
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	Alias string `json:"alias,omitempty"`
-	Facts string `json:"facts"`
+	LegacyTitle string `json:"legacyTitle,omitempty"`
+	Href        string `json:"href"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Alias       string `json:"alias,omitempty"`
+	Facts       string `json:"facts"`
 }
 
 type DashboardNamesResponse struct {
@@ -94,7 +95,8 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 			}
 			catalogNames[href] = document.Name
 			response.Items = append(response.Items, DashboardNameItem{
-				Href: href, Name: document.Name, Kind: catalogResourceLabels[document.ResourceType], Alias: document.EnglishName, Facts: dashboardFacts(document),
+				Href: href, Name: document.Name, Kind: catalogResourceLabel(document.ResourceType, document.Slug),
+				Alias: document.EnglishName, LegacyTitle: legacy.Title(href), Facts: dashboardFacts(document),
 			})
 		}
 	}

@@ -183,6 +183,14 @@ class Dashboard(unittest.TestCase):
         self.ready()
         self.results = self.page.locator("#landing-search-results")
 
+    def test_find_historical_title(self):
+        path = "/catalog/magic-items/5.5e/armor"
+        self.lookup({"name": "Armatura", "alias": "Armor", "legacyTitle": "Armatura +1, +2 o +3",
+                     "kind": "Oggetto magico", "href": path})
+        self.query.fill("Armatura +1, +2 o +3")
+        expect(self.results.locator("a")).to_have_attribute("href", path)
+        expect(self.results).not_to_contain_text("Nome inglese")
+
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_every_title_and_alias_reaches_its_own_result(self):
         for edition in ("5e", "5.5e"):
@@ -198,8 +206,8 @@ class Dashboard(unittest.TestCase):
                 const missing = [];
                 window.fetch = () => Promise.resolve(Response.json({items: []}));
                 history.replaceState = () => {};
-                for (const {name, alias, href} of items) {
-                    for (const title of new Set([name, alias].filter(Boolean))) {
+                for (const {name, alias, legacyTitle, href} of items) {
+                    for (const title of new Set([name, alias, legacyTitle].filter(Boolean))) {
                         query.value = title;
                         query.dispatchEvent(new Event('input'));
                         const found = () => Array.from(results.querySelectorAll('a'))

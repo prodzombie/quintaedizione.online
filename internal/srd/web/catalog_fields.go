@@ -23,6 +23,13 @@ var catalogResourceLabels = map[string]string{
 	"spells": "Incantesimo",
 }
 
+func catalogResourceLabel(kind, slug string) string {
+	if kind == "rules" && strings.HasPrefix(slug, "glossary-") {
+		return "Glossario"
+	}
+	return catalogResourceLabels[kind]
+}
+
 var embeddedKindLabels = map[string]string{
 	"glossario": "Glossario", "regole": "Regola", "incantesimi": "Incantesimo",
 	"classi": "Classe", "backgrounds": "Background", "talenti": "Talento",
