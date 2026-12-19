@@ -39,7 +39,7 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			@subclassArticle(data)
 		} else if data.ResourceType == "spells" {
 			@spellArticle(data)
-		} else if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
+		} else if data.ResourceType == "feats" {
 			@catalogFields(data.Fields)
 			@catalogProse(data.DescriptionHTML)
 		} else if data.Monster != nil {

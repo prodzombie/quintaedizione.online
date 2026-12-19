@@ -301,6 +301,14 @@ article[data-catalog-resource] {
 .catalog-facts dd dl dt { font-weight: 400; margin: 0; }
 .catalog-facts dd dl > div + div { margin-top: .25rem; }
 [data-catalog-resource="feats"] .catalog-facts > dl > div:has(dl) { grid-column: span 2; }
+[data-catalog-resource="ability-scores"] .catalog-facts > dl {
+  grid-template-columns: minmax(7rem, 1fr) 2fr;
+}
+@media (max-width: 540px) {
+  [data-catalog-resource="ability-scores"] .catalog-facts > dl { grid-template-columns: 1fr; }
+}
+[data-catalog-resource="languages"] .catalog-facts li:not(:last-child)::after { content: ','; }
+[data-catalog-resource="languages"] .catalog-facts ul { column-gap: .35rem; }
 .catalog-facts ul, .catalog-spell-casting ul {
   display: flex;
   list-style: none;

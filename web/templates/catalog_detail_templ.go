@@ -283,7 +283,7 @@ func CatalogArticle(data models.CatalogDetailData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-		} else if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
+		} else if data.ResourceType == "feats" {
 			templ_7745c5c3_Err = catalogFields(data.Fields).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

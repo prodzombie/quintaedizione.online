@@ -89,6 +89,19 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	switch detail.ResourceType {
 	case "rules":
 		page.rule(&data, displayFields)
+	case "ability-scores":
+		data.Facts = page.take(displayFields, "fullName", "skills")
+	case "skills":
+		data.Facts = page.take(displayFields, "abilityScore")
+	case "languages":
+		data.Facts = page.take(displayFields, "type", "isRare", "script", "typicalSpeakers")
+	case "proficiencies":
+		data.Facts = page.take(displayFields, "subject", "type")
+		by := copyGroup(displayFields, "grantedBy")
+		grants := page.take(by, "classes", "backgrounds", "races")
+		if len(grants) > 0 {
+			data.AddPanel(models.CatalogPanel{ID: "grants", Label: "Concessa da", Heading: "Concessa da", Fields: grants, DescriptionHTML: data.DescriptionHTML})
+		}
 	case "magic-items":
 		page.magicItem(&data, displayFields)
 	case "feats":

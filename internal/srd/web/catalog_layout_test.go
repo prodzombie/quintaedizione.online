@@ -330,3 +330,25 @@ func TestRuleNavigationOnlyTabsWhenBothPartsAreUseful(t *testing.T) {
 		t.Error("a single parent link should stay with the rule")
 	}
 }
+
+func TestBriefReferencesKeepRelationshipsInView(t *testing.T) {
+	ability := map[string]any{"slug": "dex", "name": "DES"}
+	skill := map[string]any{"slug": "acrobatics", "name": "Acrobazia"}
+	for _, tc := range []struct {
+		kind   string
+		fields map[string]any
+		order  []string
+	}{
+		{"skills", map[string]any{"abilityScore": ability, "description": "Rimani in piedi."}, []string{"catalog-facts", "Caratteristica", `href="/catalog/ability-scores/5.5e/dex"`, "Rimani in piedi."}},
+		{"ability-scores", map[string]any{"fullName": "Destrezza", "skills": []any{skill}, "description": "Agilità."}, []string{"catalog-facts", "Destrezza", `href="/catalog/skills/5.5e/acrobatics"`, "Agilità."}},
+		{"languages", map[string]any{"isRare": false, "note": "Comprende diversi dialetti."}, []string{"catalog-facts", "Raro", ">No<", "Comprende diversi dialetti."}},
+		{"languages", map[string]any{"type": "Exotic", "script": "Elfico", "typicalSpeakers": []any{"Mercanti"}, "description": "Dalle profondità."}, []string{"catalog-facts", "Esotico", "Elfico", "Mercanti", "Dalle profondità."}},
+		{"proficiencies", map[string]any{"subject": map[string]any{"kind": "skills", "reference": skill}, "type": "Skills", "grantedBy": map[string]any{"classes": []any{map[string]any{"slug": "fighter", "name": "Guerriero"}}}}, []string{"catalog-facts", "Ambito", "Acrobazia", "Tipo", "Abilità", "Classi", `href="/catalog/classes/5.5e/fighter"`}},
+	} {
+		article := visibleArticle(t, tc.kind, tc.fields)
+		assertReadingOrder(t, article, tc.order)
+		if strings.Count(article, "data-catalog-panel") > 1 {
+			t.Errorf("%s split over tabs", tc.kind)
+		}
+	}
+}
