@@ -302,3 +302,13 @@ func TestEquipmentUsesPreserveQuantitiesUnitsAndCheckDifficulty(t *testing.T) {
 	pack := visibleArticle(t, "equipment", map[string]any{"container": map[string]any{"contents": []any{map[string]any{"item": acid, "quantity": 2}}}})
 	assertReadingOrder(t, pack, []string{"Contenuto", `href="/catalog/equipment/5.5e/acid">2 × Acido`})
 }
+
+func TestMagicItemVariantsLinkFromTheEffectWithoutEmptyPanels(t *testing.T) {
+	fields := map[string]any{"description": []any{"Oggetto meraviglioso", "Dimezza i danni."}, "attunement": map[string]any{"required": true, "restriction": "per un mago"}, "rarity": map[string]any{"name": "Raro"}, "variants": map[string]any{"entries": []any{map[string]any{"name": "Tipo I", "slug": "one"}}}}
+	article := visibleArticle(t, "magic-items", fields)
+	assertReadingOrder(t, article, []string{`class="catalog-subtitle"`, "Oggetto meraviglioso", `data-catalog-panel="Effetto"`, "Dimezza i danni.", "catalog-facts", "Richiede sintonia: per un mago", "Rarità", "Raro", `data-catalog-panel="Varianti"`, `href="/catalog/magic-items/5.5e/one">Tipo I`})
+	fields["variants"] = map[string]any{}
+	if strings.Contains(visibleArticle(t, "magic-items", fields), "Varianti") {
+		t.Error("empty variants were shown")
+	}
+}

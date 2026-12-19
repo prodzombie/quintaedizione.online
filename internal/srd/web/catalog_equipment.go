@@ -2,9 +2,29 @@ package web
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
+
+func (d catalogPage) magicItem(data *models.CatalogDetailData, remaining map[string]any) {
+	effect := models.CatalogPanel{ID: "effect", Label: "Effetto", DescriptionHTML: data.DescriptionHTML}
+	// Most records open with the kind of item, including any restrictions in 2014.
+	if lines := data.DescriptionParagraphs; len(lines) > 1 && !strings.ContainsAny(lines[0], ".!?*|[]\n#") {
+		data.Subtitle = lines[0]
+		effect.DescriptionHTML = renderCatalogProse(strings.Join(lines[1:], "\n\n"))
+	}
+	effect.Facts = d.take(remaining, "attunement", "rarity", "equipmentCategory")
+	variants := copyGroup(remaining, "variants")
+	effect.Fields = d.take(variants, "isVariant")
+	data.AddPanel(effect)
+	if entries, ok := variants["entries"].([]any); ok && len(entries) > 0 {
+		field := d.value("magic-items", entries)
+		field.Label = "Varianti"
+		data.AddPanel(models.CatalogPanel{ID: "variants", Label: "Varianti", Fields: []models.CatalogDetailField{field}})
+		delete(variants, "entries")
+	}
+}
 
 func (d catalogPage) equipment(data *models.CatalogDetailData, remaining map[string]any) {
 	panel := models.CatalogPanel{ID: "use", Label: "Utilizzo", DescriptionHTML: data.DescriptionHTML}

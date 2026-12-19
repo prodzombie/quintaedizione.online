@@ -12,6 +12,7 @@ type CatalogDetailData struct {
 	Edition               string
 	Slug                  string
 	Name                  string
+	Subtitle              string
 	Description           string
 	DescriptionHTML       string
 	SpellResolution       *CatalogSpellResolution

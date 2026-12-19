@@ -10,6 +10,9 @@ templ CatalogArticle(data models.CatalogDetailData) {
 	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
 		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 		<h1 id="item-title" class="item-title">{ data.Name }</h1>
+		if data.Subtitle != "" {
+			<p class="catalog-subtitle">{ data.Subtitle }</p>
+		}
 		@catalogFacts(data.Facts)
 		if len(data.Panels) > 0 {
 			for _, panel := range data.Panels {
