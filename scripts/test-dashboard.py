@@ -838,20 +838,35 @@ class Dashboard(unittest.TestCase):
         expect(title).to_be_focused()
         self.assertEqual(requests, [])
 
-    def test_I07_open_the_matched_line_directly(self):
-        ref = "/catalog/rules/5.5e/glossary-concentration"
+    def test_I07_text_match_opens_at_the_start_of_the_first_tab(self):
+        ref = "/catalog/monsters/5.5e/goblin-warrior"
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [
-            {"href": ref, "before": "almeno ", "match": "metà dei danni subiti", "after": " in un colpo", "at": "p2"},
+            {"href": ref, "match": "Scurovisione", "at": "p2"},
         ]}))
-        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
-            content_type="text/html", body=self.entry_html("metà dei danni subiti")))
-        self.lookup({"name": "Concentrazione", "kind": "Glossario", "href": ref})
-        self.query.fill("meta dei danni subiti")
-        expect(self.results.locator("mark")).to_have_text("metà dei danni subiti")
+
+        def entry(route):
+            marker = " data-passage" if "at=" in route.request.url else ""
+            route.fulfill(content_type="text/html", body=f"""
+                <article><h1>Goblin guerriero</h1>
+                    <div id="actions" data-catalog-panel="Azioni">Fuga agile</div>
+                    <div id="stats" data-catalog-panel="Statistiche">
+                        <p style="height:1500px">Caratteristiche</p>
+                        <p{marker}>Scurovisione</p>
+                    </div>
+                </article>""")
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.lookup({"name": "Goblin guerriero", "kind": "Mostro", "href": ref})
+        self.query.fill("scurovisione")
+        expect(self.results.locator("mark")).to_have_text("Scurovisione")
         self.query.press("ArrowDown")
-        with self.page.expect_request("**/dashboard/entry?*at=p2"):
+        with self.page.expect_request("**/dashboard/entry?*") as request:
             self.page.keyboard.press("Enter")
-        expect(self.page.locator("#desk-reader [data-passage]")).to_be_in_viewport()
+        reader = self.page.locator(".desk-reader-body")
+        expect(reader.locator("h1")).to_have_text("Goblin guerriero")
+        self.assertEqual(reader.evaluate("el => el.scrollTop"), 0)
+        expect(reader.get_by_role("tabpanel", name="Azioni")).to_be_in_viewport()
+        self.assertNotIn("at=", request.value.url)
 
     def test_I12_back_restores_second_page_and_edition(self):
         path = "/catalog/spells/5e/29"
@@ -932,19 +947,21 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Shift+Enter")
         return self.page.get_by_role("article", name="Goblin guerriero")
 
-    def test_pin_current_passage_from_reader(self):
+    def test_pin_search_excerpt_from_reader(self):
         ref = "/catalog/monsters/5e/goblin"
         hit = {"href": ref, "match": "Fuga agile", "at": "bonus/1"}
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [hit]}))
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
-            content_type="text/html", body='<article><h1>Goblin</h1><p data-passage>Fuga agile</p></article>'))
+            content_type="text/html", body='<article><h1>Goblin</h1><p>Fuga agile</p></article>'))
         self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={
             **hit, "kind": "Mostro", "available": True, "name": "Goblin", "facts": "CA 15"}))
         self.catalog({"name": "Goblin", "kind": "Mostro", "href": ref, "facts": "CA 15"})
         self.home("?edition=5e")
         self.ready()
         self.query.fill("fuga")
-        self.page.locator(".desk-result mark").click()
+        with self.page.expect_request("**/dashboard/entry?*") as request:
+            self.page.locator(".desk-result mark").click()
+        self.assertNotIn("at=", request.value.url)
         dialog = self.page.get_by_role("dialog")
         dialog.get_by_role("button", name="Fissa", exact=True).click()
         expect(dialog.get_by_role("button", name="Fissata", exact=True)).to_be_disabled()
@@ -1048,7 +1065,7 @@ class Dashboard(unittest.TestCase):
         expect(selected).to_be_in_viewport()
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
-    def test_reload_returns_to_the_highlighted_passage(self):
+    def test_reload_keeps_search_at_the_start_and_pins_at_the_passage(self):
         phrase = "i gradi non sono cumulativi"
         path = "/catalog/rules/5.5e/combat"
         self.home("?edition=5.5e")
@@ -1056,6 +1073,14 @@ class Dashboard(unittest.TestCase):
         self.query.fill(phrase)
         self.page.locator(f'.desk-result[href="{path}"] mark').click()
         reader = self.page.locator("#desk-reader")
+        title = reader.get_by_role("heading", name="Combattimento", level=1)
+        expect(title).to_be_in_viewport()
+        self.page.reload(wait_until="domcontentloaded")
+        expect(title).to_be_in_viewport()
+        expect(reader.locator("[data-passage]")).to_have_count(0)
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        self.page.keyboard.press("Escape")
+        self.page.locator(f'.desk-card a[href="{path}"]').click()
         selected = reader.locator("[data-passage] mark").first
         expect(selected).to_be_in_viewport()
         expect(selected).to_have_text(phrase)

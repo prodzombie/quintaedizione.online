@@ -433,15 +433,16 @@
         bindEntryLinks,
         pinTemplate,
         isPinned,
-        pinEntry({ ref, at }, name) {
+        pinEntry({ ref, at, resultAt }, name) {
             const item = names.get(ref) || { href: ref, name };
-            pin(item, ref.split('/')[3], at ? { at } : undefined);
+            const pinAt = resultAt || at;
+            pin(item, ref.split('/')[3], pinAt ? { at: pinAt } : undefined);
         },
         sourceFor(link) {
             const trigger = document.activeElement === query ? query : link;
-            const at = references.get(link)?.passage?.at || link.dataset.at;
+            const resultAt = references.get(link)?.passage?.at;
             const card = link.closest('.desk-card');
-            return { trigger, at, card: card && cards.record(card.dataset.ref) };
+            return { trigger, resultAt, card: card && cards.record(card.dataset.ref) };
         },
         afterClose(trigger) {
             (trigger?.isConnected ? trigger : query).focus({ preventScroll: true });
