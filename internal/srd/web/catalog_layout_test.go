@@ -352,3 +352,13 @@ func TestBriefReferencesKeepRelationshipsInView(t *testing.T) {
 		}
 	}
 }
+
+func TestEquipmentIndexGroupsMembersByTheirDestination(t *testing.T) {
+	ordinary := map[string]any{"kind": "equipment", "reference": map[string]any{"slug": "shield", "name": "Scudo"}}
+	magic := map[string]any{"kind": "magic-items", "reference": map[string]any{"slug": "shield-1", "name": "Scudo +1"}}
+	article := visibleArticle(t, "equipment-categories", map[string]any{"equipment": []any{ordinary, magic}})
+	assertReadingOrder(t, article, []string{`data-catalog-panel="Equipaggiamento"`, `href="/catalog/equipment/5.5e/shield"`, `data-catalog-panel="Oggetti magici"`, `href="/catalog/magic-items/5.5e/shield-1"`})
+	if one := visibleArticle(t, "equipment-categories", map[string]any{"equipment": []any{ordinary}}); strings.Contains(one, "Oggetti magici") {
+		t.Error("empty magic item tab")
+	}
+}

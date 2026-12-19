@@ -110,6 +110,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		page.background(&data, displayFields)
 	case "equipment", "poisons":
 		page.equipment(&data, displayFields)
+	case "equipment-categories":
+		page.equipmentIndex(&data, displayFields)
 	case "monsters":
 		data.Monster = page.monster(displayFields)
 	case "classes":

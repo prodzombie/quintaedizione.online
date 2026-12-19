@@ -395,11 +395,18 @@ article[data-catalog-resource] {
 .catalog-feature:target { border-color: var(--catalog-accent); }
 .catalog-feature:focus-visible { outline-offset: .25rem; }
 #catalog-rule > .item-description + dl { margin-top: var(--catalog-gap); }
-#catalog-sections a {
+#catalog-sections a,
+[data-catalog-resource="equipment-categories"] .catalog-detail-fields li > a,
+#catalog-variants li > a {
   display: block;
   padding-block: .625rem;
   min-height: 44px;
   border-bottom: 1px solid var(--catalog-rule);
+  text-decoration: none;
+}
+:is(#catalog-sections, [data-catalog-resource="equipment-categories"], #catalog-variants) li > a:is(:hover, :focus-visible) {
+  background: var(--catalog-tint);
+  text-decoration: underline;
 }
 .catalog-feature > .catalog-detail-fields > div {
   display: grid;
