@@ -886,6 +886,45 @@ class Dashboard(unittest.TestCase):
         expect(reader.locator("h1")).to_have_text(name)
         expect(close).to_be_visible()
 
+    def test_pin_returns_one_detail_at_a_time_and_keeps_the_first_open(self):
+        reader = self.open_mage_bookmark()
+        pin = reader.get_by_role("button", name="Fissa", exact=True)
+        pinned = reader.get_by_role("button", name="Fissata", exact=True)
+        reader.get_by_role("link", name="Palla di fuoco").click()
+        reader.get_by_role("link", name="Effetto").click()
+        reader.get_by_role("link", name="Incendiato").click()
+        pin.click()
+        expect(reader.get_by_role("link", name="Incendiato")).to_be_in_viewport()
+        self.page.go_forward()
+        expect(reader.locator("h1")).to_have_text("Incendiato")
+        expect(pinned).to_be_disabled()
+        self.page.go_back()
+        pin.click()
+        expect(reader.locator("h1")).to_have_text("Mago")
+        pin.click()
+        expect(pinned).to_be_disabled()
+        expect(reader.locator("h1")).to_have_text("Mago")
+        reader.get_by_label("Chiudi dettaglio").click()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Incendiato", "Palla di fuoco", "Mago"])
+
+    def test_pinning_a_linked_detail_keeps_the_source_card_in_view(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        prone = '<article><h1>Prono</h1><a href="/catalog/rules/5.5e/attack">Attacco</a></article>'
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body=prone if "prono" in r.request.url else '<article><h1>Attacco</h1></article>'))
+        self.page.route("**/dashboard/preview?*", lambda r: r.fulfill(json={"kind": "Glossario"}))
+        card, = self.pin_names("Prono")
+        title = card.locator("h2 a")
+        title.click()
+        reader = self.page.get_by_role("dialog")
+        reader.get_by_role("link", name="Attacco").click()
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        expect(reader.locator("h1")).to_have_text("Prono")
+        self.page.keyboard.press("Escape")
+        expect(title).to_be_focused()
+        expect(title).to_be_in_viewport()
+        expect(self.page.locator(".desk-switch")).to_contain_text("1 / 2")
+
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
         self.query.fill("pa")

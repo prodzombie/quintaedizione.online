@@ -246,9 +246,9 @@ function dashboardCards(desk, showPassage, onChange) {
     }
 
     function focusPin(card) {
-        select(card);
+        // The modal reader keeps the table inert. Leave its carousel in place.
         card.focus({ preventScroll: true });
-        reveal(card);
+        if (document.activeElement === card) reveal(card);
     }
 
     function manual() {

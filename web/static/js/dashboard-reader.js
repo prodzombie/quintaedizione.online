@@ -113,8 +113,10 @@ function dashboardReader(dialog, handlers) {
     }
 
     save.addEventListener('click', () => {
+        if (closing) return;
         const state = history.state.reader;
         pinEntry(state, dialog.getAttribute('aria-label'));
+        if (state.parentTitle) return leave();
         showPin(state);
         body.focus({ preventScroll: true });
     });
