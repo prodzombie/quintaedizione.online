@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -49,6 +50,51 @@ func (terms monsterTerms) ability(page catalogPage, raw any) models.CatalogDetai
 	return field
 }
 
+func (terms monsterTerms) save(page catalogPage, dc map[string]any) models.CatalogDetailField {
+	save := terms.ability(page, dc["dcType"])
+	if value := dc["dcValue"]; value != nil {
+		save.Prefix = fmt.Sprint("CD ", value)
+		terms.rolls[rollKey(save.Prefix)] = false
+	}
+	return save
+}
+
+func (terms monsterTerms) damage(field models.CatalogDetailField) {
+	terms.rolls[rollKey(field.Prefix)] = false
+	name := strings.ToLower(field.Value)
+	terms.links["danni "+name] = field.Href
+	if plural := damagePlurals[name]; plural != "" {
+		terms.links["danni "+plural] = field.Href
+	}
+}
+
+// Older stat blocks put saves on individual damage rolls or on alternative
+// attacks. Keep their conditions in the sentence instead of summing the dice.
+func (terms monsterTerms) effects(page catalogPage, raw any) []string {
+	var keys []string
+	switch value := raw.(type) {
+	case []any:
+		for _, item := range value {
+			keys = append(keys, terms.effects(page, item)...)
+		}
+	case map[string]any:
+		if dc, ok := value["dc"].(map[string]any); ok {
+			save := terms.save(page, dc)
+			keys = append(keys, rollKey(save.Prefix))
+		}
+		if dice, _ := value["damageDice"].(string); dice != "" {
+			field := page.value("damage-types", value["damageType"])
+			field.Prefix = dice
+			terms.damage(field)
+			keys = append(keys, rollKey(dice))
+		}
+		for _, key := range []string{"damage", "from", "options"} {
+			keys = append(keys, terms.effects(page, value[key])...)
+		}
+	}
+	return keys
+}
+
 // Multiattacks refer to the regular actions. Their order is also the order of
 // the jump targets in turnDetails. Never guess which of two names is meant.
 func (terms monsterTerms) linkActions(items []any, current string) {
@@ -83,28 +129,38 @@ func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, sour
 		delete(detail, "attackBonus")
 	}
 	dc, _ := detail["dc"].(map[string]any)
-	var save models.CatalogDetailField
-	if dc != nil {
-		save = terms.ability(page, dc["dcType"])
-		if value := dc["dcValue"]; value != nil {
-			save.Prefix = fmt.Sprint("CD ", value)
-			terms.rolls[rollKey(save.Prefix)] = false
+	damage, _ := detail["damage"].([]any)
+	if len(damage) == 1 && dc == nil {
+		if single, ok := damage[0].(map[string]any); ok {
+			if condition, ok := single["dc"].(map[string]any); ok {
+				dc = condition
+				damage = []any{withoutFields(single, "dc")}
+			}
 		}
 	}
-	damage, _ := detail["damage"].([]any)
+	var save models.CatalogDetailField
+	if dc != nil {
+		save = terms.save(page, dc)
+	}
 	var dice []models.CatalogDetailField
 	for _, raw := range damage {
 		if field, ok := page.damageRoll(raw); ok {
 			dice = append(dice, field)
-			terms.rolls[rollKey(field.Prefix)] = false
-			name := strings.ToLower(field.Value)
-			terms.links["danni "+name] = field.Href
-			if plural := damagePlurals[name]; plural != "" {
-				terms.links["danni "+plural] = field.Href
-			}
+			terms.damage(field)
+		}
+	}
+	alternatives := make(map[string][]string)
+	for _, key := range []string{"options", "attacks", "damage"} {
+		if detail[key] != nil && (key != "damage" || len(dice) != len(damage)) {
+			alternatives[key] = terms.effects(page, detail[key])
 		}
 	}
 	entry.DescriptionHTML = renderCatalogProseWith(source, terms.decorate)
+	for key, rolls := range alternatives {
+		if len(rolls) > 0 && !slices.ContainsFunc(rolls, func(roll string) bool { return !terms.rolls[roll] }) {
+			delete(detail, key)
+		}
+	}
 
 	// Some entries give a rule without its rolls, or only structured data.
 	var missing []models.CatalogDetailField
@@ -192,7 +248,8 @@ func (terms monsterTerms) decorate(parent ast.Node) {
 				terms.rolls[key] = true
 			}
 			name := strings.ToLower(word)
-			if strings.HasSuffix(source[:start], "danni da ") || strings.HasSuffix(source[:start], "danni ") || strings.HasSuffix(source[:start], "danno ") {
+			if strings.HasSuffix(source[:start], "danni da ") || strings.HasSuffix(source[:start], "danni ") ||
+				strings.HasSuffix(source[:start], "danno ") || strings.HasSuffix(source[:start], "o da ") {
 				name = "danni " + name
 			}
 			var wrapper ast.Node

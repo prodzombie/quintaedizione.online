@@ -260,3 +260,62 @@ func TestMultiattackLinksTheChoicesInTheRule(t *testing.T) {
 		t.Fatal("the count and alternatives were repeated after the rule")
 	}
 }
+
+func TestAlternateBreathsAndConditionalDamageStayInTheNarrative(t *testing.T) {
+	save := map[string]any{"dcType": map[string]any{"slug": "con", "name": "COS"}, "dcValue": 15, "successType": "half"}
+	poison := map[string]any{"damageDice": "7d6", "damageType": map[string]any{"slug": "poison", "name": "Veleno"}}
+	choice := func(options ...any) map[string]any {
+		return map[string]any{"choose": 1, "from": map[string]any{"options": options}}
+	}
+	for _, tt := range []struct {
+		name, text string
+		fields     map[string]any
+		want       []string
+	}{
+		{
+			"Soffi", "Usa uno di questi soffi. Soffio velenoso. Tiro salvezza su Costituzione con CD 15, subendo 24 (7d6) danni da veleno. Soffio di sonno. Il bersaglio si addormenta.",
+			map[string]any{"options": choice(
+				map[string]any{"name": "Soffio velenoso", "dc": save, "damage": []any{poison}},
+				map[string]any{"name": "Soffio di sonno"},
+			)},
+			[]string{`/con">Costituzione</a>`, "<strong>CD 15</strong>", "<strong>24 (7d6)</strong>", `/poison">veleno</a>`, "Il bersaglio si addormenta."},
+		},
+		{
+			"Spada corta", "Se colpito, il bersaglio effettua un tiro salvezza su Costituzione con CD 15, subendo 24 (7d6) danni da veleno in caso di fallimento.",
+			map[string]any{"damage": []any{map[string]any{"dc": save, "damageType": poison["damageType"], "damageDice": "7d6"}}},
+			[]string{`/con">Costituzione</a>`, "<strong>CD 15</strong>", "<strong>24 (7d6)</strong>", `/poison">veleno</a> in caso di fallimento.`},
+		},
+		{
+			"Scimitarra", "Colpito: 3 (1d6) danni da fulmine o da tuono (a scelta del djinni).",
+			map[string]any{"damage": []any{choice(
+				map[string]any{"optionType": "damage", "damageDice": "1d6", "damageType": map[string]any{"slug": "lightning", "name": "Fulmine"}},
+				map[string]any{"optionType": "damage", "damageDice": "1d6", "damageType": map[string]any{"slug": "thunder", "name": "Tuono"}},
+			)}},
+			[]string{"<strong>3 (1d6)</strong>", `/lightning">fulmine</a> o da`, `/thunder">tuono</a> (a scelta del djinni).`},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.fields["name"], tt.fields["description"] = tt.name, tt.text
+			action := monsterActions([]any{tt.fields}, catalogPage{kind: "monsters", edition: "5e"})[0]
+			assertReadingOrder(t, action.DescriptionHTML, tt.want)
+			if len(action.Rolls)+len(action.Fields) != 0 {
+				t.Fatal("duplicate branches below the rule")
+			}
+		})
+	}
+}
+
+func TestMissingConditionalRollRetainsItsSavingThrow(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{map[string]any{
+		"name": "Pungiglione", "description": "Un colpo può avvelenare il bersaglio.",
+		"damage": []any{map[string]any{
+			"damageDice": "2d6", "damageType": map[string]any{"slug": "poison", "name": "Veleno"},
+			"dc": map[string]any{"dcValue": 15, "dcType": map[string]any{"slug": "con", "name": "COS"}, "successType": "half"},
+		}},
+	}}})
+	for _, want := range []string{"2d6", "/poison", "15", "/con", "dimezzati"} {
+		if !strings.Contains(article, want) {
+			t.Errorf("missing condition %s", want)
+		}
+	}
+}
