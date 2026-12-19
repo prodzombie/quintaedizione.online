@@ -348,3 +348,19 @@ func TestConflictingCatalogRollsNeverAppendASecondRule(t *testing.T) {
 		t.Fatal("a conflicting roll or unused zero appeared under the rule")
 	}
 }
+
+func TestSavingThrowPrecedesAnOutcomeOnlyRule(t *testing.T) {
+	const description = "Fallimento: il bersaglio è avvelenato fino al termine del proprio turno successivo."
+	entry := map[string]any{
+		"name": "Nube fetida", "description": description,
+		"dc": map[string]any{"dcValue": 11, "dcType": map[string]any{"slug": "con", "name": "COS"}, "successType": "none"},
+	}
+	action := monsterActions([]any{entry}, catalogPage{kind: "monsters", edition: "5.5e"})[0]
+	assertReadingOrder(t, action.DescriptionHTML, []string{
+		"Tiro salvezza su", `href="/catalog/ability-scores/5.5e/con">Costituzione</a>`, "<strong>CD 11</strong>",
+		"<br>", "<strong>Fallimento:</strong> il bersaglio è avvelenato",
+	})
+	if len(action.Rolls)+len(action.Fields) != 0 || entry["description"] != description {
+		t.Fatal("the missing save should be supplied only to the reading text")
+	}
+}

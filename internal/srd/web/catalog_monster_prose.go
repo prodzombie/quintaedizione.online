@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -150,6 +151,16 @@ func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, sour
 	var save models.CatalogDetailField
 	if dc != nil {
 		save = terms.save(page, dc)
+		// Some rules start with the failure effect. Only synthesize a lead-in
+		// from a known ability and a numeric DC, never from free-form Markdown.
+		if strings.HasPrefix(source, "Fallimento:") {
+			ref, _ := dc["dcType"].(map[string]any)
+			slug, _ := ref["slug"].(string)
+			value, _ := strconv.Atoi(fmt.Sprint(dc["dcValue"]))
+			if ability := catalogAbilityNames[slug]; ability != "" && value > 0 {
+				source = fmt.Sprintf("Tiro salvezza su %s: CD %d. %s", ability, value, source)
+			}
+		}
 	}
 	var dice []models.CatalogDetailField
 	for _, raw := range damage {
@@ -278,6 +289,9 @@ func (terms *monsterTerms) decorate(parent ast.Node) {
 			}
 			if start > last {
 				children = append(children, &ast.Text{Leaf: ast.Leaf{Parent: parent, Literal: text.Literal[last:start]}})
+			}
+			if start > 0 && source[start-1] == ' ' && (word == "Fallimento:" || word == "Colpito:") {
+				children = append(children, &ast.Hardbreak{Leaf: ast.Leaf{Parent: parent}})
 			}
 			wrapper.SetParent(parent)
 			ast.AppendChild(wrapper, &ast.Text{Leaf: ast.Leaf{Literal: text.Literal[start:end]}})
