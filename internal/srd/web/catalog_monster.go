@@ -163,6 +163,51 @@ func signedBonus(value any) string {
 	return "+" + text
 }
 
+func monsterUsage(raw any) string {
+	usage, _ := raw.(map[string]any)
+	switch usage["type"] {
+	case "at will":
+		return "A volontà"
+	case "per day":
+		if usage["times"] != nil {
+			label := fmt.Sprint(usage["times"]) + "/giorno"
+			if lair := usage["timesInLair"]; lair != nil {
+				label += fmt.Sprintf(" (%v nella tana)", lair)
+			}
+			return label
+		}
+	case "recharge on roll":
+		die, _ := usage["dice"].(string)
+		maximum, err := strconv.Atoi(strings.TrimPrefix(die, "1d"))
+		minimum, _ := strconv.Atoi(fmt.Sprint(usage["minValue"]))
+		if err != nil || !strings.HasPrefix(die, "1d") || minimum < 1 || minimum > maximum {
+			return ""
+		}
+		roll := strconv.Itoa(minimum)
+		if minimum < maximum {
+			roll += "–" + strconv.Itoa(maximum)
+		}
+		return "Ricarica " + roll + " su " + die
+	case "recharge after rest":
+		types, _ := usage["restTypes"].([]any)
+		var rests []string
+		for _, kind := range types {
+			switch kind {
+			case "short":
+				rests = append(rests, "breve")
+			case "long":
+				rests = append(rests, "lungo")
+			default:
+				return ""
+			}
+		}
+		if len(rests) > 0 {
+			return "Ricarica dopo un riposo " + strings.Join(rests, " o ")
+		}
+	}
+	return ""
+}
+
 func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnAction {
 	items, _ := value.([]any)
 	var actions []models.CatalogMonsterTurnAction
@@ -171,6 +216,13 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 			name, _ := action["name"].(string)
 			description := readableDescriptionParagraphs(action["description"])
 			detail := withoutFields(action, "name", "description")
+			usage := monsterUsage(detail["usage"])
+			if usage != "" {
+				delete(detail, "usage")
+				if strings.Contains(name, usage) {
+					usage = ""
+				}
+			}
 			var rolls []models.CatalogDetailField
 			if bonus := detail["attackBonus"]; bonus != nil {
 				rolls = append(rolls, models.CatalogDetailField{Label: "Per colpire", Value: signedBonus(bonus)})
@@ -190,10 +242,10 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 				}
 			}
 			projectedFields := page.fields(detail, false)
-			if name != "" || len(description) > 0 || len(projectedFields)+len(rolls) > 0 {
+			if name != "" || usage != "" || len(description) > 0 || len(projectedFields)+len(rolls) > 0 {
 				source := strings.Join(description, "\n\n")
 				actions = append(actions, models.CatalogMonsterTurnAction{
-					Name: name, DescriptionHTML: renderCatalogProse(source), Rolls: rolls, Fields: projectedFields,
+					Name: name, Usage: usage, DescriptionHTML: renderCatalogProse(source), Rolls: rolls, Fields: projectedFields,
 				})
 			}
 		}

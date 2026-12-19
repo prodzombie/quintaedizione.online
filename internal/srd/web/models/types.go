@@ -93,6 +93,7 @@ type CatalogAbility struct {
 
 type CatalogMonsterTurnAction struct {
 	Name            string
+	Usage           string
 	DescriptionHTML string
 	Rolls           []CatalogDetailField
 	Fields          []CatalogDetailField

@@ -85,7 +85,7 @@ templ monsterCombat(combat *models.CatalogMonster) {
 // A single short bonus action can be read in full beside its timing.
 // Leave longer rules intact below the list of options.
 func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
-	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields)+len(actions[0].Rolls) == 0 && len(actions[0].DescriptionHTML) <= 160
+	return group == "bonus" && len(actions) == 1 && actions[0].Usage == "" && len(actions[0].Fields)+len(actions[0].Rolls) == 0 && len(actions[0].DescriptionHTML) <= 160
 }
 
 templ turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) {
@@ -124,6 +124,9 @@ templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnActi
 				for i, action := range actions {
 					<li id={ group + "-" + strconv.Itoa(i) }>
 						<strong>{ action.Name }</strong>
+						if action.Usage != "" {
+							<span class="catalog-action-usage">{ action.Usage }</span>
+						}
 						@templ.Raw(action.DescriptionHTML)
 						if len(action.Rolls) > 0 {
 							<div class="catalog-notes">
