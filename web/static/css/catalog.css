@@ -318,7 +318,8 @@ article[data-catalog-resource] {
 .catalog-facts dd dl > div { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
 .catalog-facts dd dl dt { font-weight: 400; margin: 0; }
 .catalog-facts dd dl > div + div { margin-top: .25rem; }
-[data-catalog-resource="feats"] .catalog-facts > dl > div:has(dl) { grid-column: span 2; }
+[data-catalog-resource="feats"] .catalog-facts > dl { grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
+[data-catalog-resource="feats"] .catalog-facts dd ul { margin-top: .25rem; font-weight: 400; }
 [data-catalog-resource="ability-scores"] .catalog-facts > dl {
   grid-template-columns: minmax(7rem, 1fr) 2fr;
 }

@@ -11,8 +11,9 @@ import (
 func (d catalogPage) feat(data *models.CatalogDetailData, remaining map[string]any) {
 	data.Facts = d.take(remaining, "type")
 	requirements := copyGroup(remaining, "prerequisites")
-	if required, ok := requirements["required"].([]any); ok {
+	if requirements != nil {
 		field := models.CatalogDetailField{Label: "Prerequisiti"}
+		required, recognized := requirements["required"].([]any)
 		for _, raw := range required {
 			rule, ok := raw.(map[string]any)
 			if !ok {
@@ -23,7 +24,11 @@ func (d catalogPage) feat(data *models.CatalogDetailData, remaining map[string]a
 			field.Fields = append(field.Fields, d.take(rest, "minimumLevel")...)
 			field.Fields = append(field.Fields, d.fields(rest, false)...)
 		}
-		delete(requirements, "required")
+		if recognized {
+			delete(requirements, "required")
+		}
+		field.Fields = append(field.Fields, d.fields(requirements, false)...)
+		delete(remaining, "prerequisites")
 		if len(field.Items)+len(field.Fields) > 0 {
 			data.Facts = append(data.Facts, field)
 		}

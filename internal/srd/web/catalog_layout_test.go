@@ -377,3 +377,16 @@ func TestLegacyDurationPreservesAClauseMissingBeforeTheTable(t *testing.T) {
 		t.Error("original fields changed")
 	}
 }
+
+func TestFeatAlternativeScoresStayWithTheLevelRequirement(t *testing.T) {
+	article := visibleArticle(t, "feats", map[string]any{
+		"prerequisites": map[string]any{
+			"required": []any{map[string]any{"minimumLevel": 4}},
+			"options":  map[string]any{"choose": 1, "description": "Forza o Destrezza 13+", "from": []any{"Forza 13+", "Destrezza 13+"}},
+		}, "description": "Afferra un avversario.",
+	})
+	if strings.Count(article, ">Prerequisiti<") != 1 {
+		t.Error("the heading for prerequisites is repeated")
+	}
+	assertReadingOrder(t, article, []string{"catalog-facts", "Livello minimo", ">4<", "Scegli 1: Forza o Destrezza 13+", "Destrezza 13+</span></li>", "Afferra un avversario."})
+}
