@@ -685,7 +685,7 @@ func TestR21AncestryPagesLeadWithSizeSpeedAndTraits(t *testing.T) {
 		order, unique       []string
 	}{
 		{"races", "5e", "dwarf", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Caratteristiche</dt>", "<dt>Età</dt>"}, []string{"Resilienza nanica"}},
-		{"species", "5.5e", "dragonborn", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Sottospecie</dt>"}, []string{"Discendenza draconica"}},
+		{"species", "5.5e", "dragonborn", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<h2>Sottospecie</h2>"}, []string{"Discendenza draconica"}},
 	} {
 		t.Run(tc.edition, func(t *testing.T) {
 			response := httptest.NewRecorder()

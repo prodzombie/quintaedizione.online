@@ -49,7 +49,7 @@ func (page catalogPage) monster(fields map[string]any) *models.CatalogMonster {
 				continue
 			}
 			if value := item["value"]; value != nil {
-				name += " " + signedMonsterBonus(value)
+				name += " " + signedBonus(value)
 			}
 			if save, ok := strings.CutPrefix(name, "Tiro salvezza: "); ok {
 				combat.Saves = append(combat.Saves, save)
@@ -155,7 +155,7 @@ func (page catalogPage) combatStats(fields map[string]any, combat *models.Catalo
 	}
 }
 
-func signedMonsterBonus(value any) string {
+func signedBonus(value any) string {
 	text := fmt.Sprint(value)
 	if strings.HasPrefix(text, "-") || text == "0" {
 		return text
@@ -173,7 +173,7 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 			detail := withoutFields(action, "name", "description")
 			var rolls []models.CatalogDetailField
 			if bonus := detail["attackBonus"]; bonus != nil {
-				rolls = append(rolls, models.CatalogDetailField{Label: "Per colpire", Value: signedMonsterBonus(bonus)})
+				rolls = append(rolls, models.CatalogDetailField{Label: "Per colpire", Value: signedBonus(bonus)})
 				delete(detail, "attackBonus")
 			}
 			if damage, ok := detail["damage"].([]any); ok && len(damage) > 0 {

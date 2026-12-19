@@ -103,7 +103,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	if detail.ResourceType == "races" || detail.ResourceType == "species" {
-		data.AncestrySummary, displayFields = catalogAncestrySummary(detail.ResourceType, displayFields, edition)
+		displayFields = maps.Clone(detail.Fields)
+		page.ancestry(&data, displayFields)
 	}
 	if detail.ResourceType == "subclasses" {
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
@@ -128,49 +129,6 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
-}
-
-func catalogAncestrySummary(kind string, fields map[string]any, edition string) ([]models.CatalogDetailField, map[string]any) {
-	remaining := withoutFields(fields, "speed", "traits")
-	var size, sizeDescription any
-	if kind == "races" {
-		characteristics, _ := fields["characteristics"].(map[string]any)
-		size = characteristics["size"]
-		sizeDescription = characteristics["sizeDescription"]
-		if characteristics != nil {
-			remaining["characteristics"] = withoutFields(characteristics, "size", "sizeDescription")
-		}
-	} else {
-		size = remaining["size"]
-		delete(remaining, "size")
-	}
-	page := catalogPage{edition: edition, kind: kind}
-	var summary []models.CatalogDetailField
-	if size != nil {
-		field := page.value("", size)
-		if text, ok := size.(string); ok && (text == "Medium" || text == "Small" || text == "Large") {
-			field.Value = map[string]string{"Medium": "Media", "Small": "Piccola", "Large": "Grande"}[text]
-		}
-		if description, ok := sizeDescription.(string); ok && description != "" {
-			if field.Value != "" {
-				field.Value += ". "
-			}
-			field.Value += description
-		}
-		field.Label = "Taglia"
-		summary = append(summary, field)
-	}
-	if speed := fields["speed"]; speed != nil {
-		field := page.value("", speed)
-		field.Label = "Velocità"
-		summary = append(summary, field)
-	}
-	if traits := fields["traits"]; traits != nil {
-		field := page.value("", traits)
-		field.Label = "Tratti"
-		summary = append(summary, field)
-	}
-	return summary, remaining
 }
 
 func catalogItemSummary(fields map[string]any, resourceType string) *models.CatalogItemSummary {

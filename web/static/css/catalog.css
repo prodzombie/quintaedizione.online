@@ -343,6 +343,38 @@ article[data-catalog-resource] {
 .catalog-feature h3 { font-size: 1.375rem; }
 .catalog-feature:target { border-color: var(--catalog-accent); }
 .catalog-feature:focus-visible { outline-offset: .25rem; }
+.catalog-feature > .catalog-detail-fields > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 26%) 1fr;
+  padding-block: .4rem;
+  gap: .75rem;
+}
+.catalog-feature > .catalog-detail-fields dt { color: var(--color-text-secondary); font-size: .875rem; }
+.catalog-feature > .catalog-detail-fields ul { list-style: none; padding: 0; }
+.catalog-feature > .catalog-detail-fields li + li { margin-top: .25rem; }
+.catalog-feature > .item-description + dl { margin-top: .5rem; }
+[data-catalog-panel] > .catalog-notes { margin-bottom: 1rem; }
+[data-catalog-panel] > .catalog-detail-fields:first-child > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+[data-catalog-panel] > .catalog-detail-fields > div > dt {
+  color: var(--catalog-accent);
+  font: bold 1.175rem/1.3 var(--catalog-serif);
+  margin-bottom: .5rem;
+}
+[data-catalog-panel] > .catalog-detail-fields > div > dd > ul {
+  list-style: none;
+  padding: 0;
+}
+[data-catalog-panel] > .catalog-detail-fields > div > dd > ul:not(:has(dl,ul)) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: .5rem 1rem;
+}
+[data-catalog-panel] > .catalog-detail-fields > div > dd > ul:not(:has(dl,ul)) > li {
+  margin: 0;
+}
 .catalog-class-progressions th[scope="row"], .catalog-subclass-progression th[scope="row"] {
   font-variant-numeric: tabular-nums;
   color: var(--catalog-accent);

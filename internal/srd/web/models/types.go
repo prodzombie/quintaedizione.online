@@ -25,12 +25,32 @@ type CatalogDetailData struct {
 	ClassProgression      *CatalogClassProgression
 	SubclassProgression   *CatalogSubclassProgression
 	ItemSummary           *CatalogItemSummary
-	AncestrySummary       []CatalogDetailField
+	Facts                 []CatalogDetailField
+	Panels                []CatalogPanel
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
 	Markdown              string
 	JSON                  string
+}
+
+// A panel is a readable part of the server-rendered article, even without JS.
+type CatalogPanel struct {
+	ID, Label, Heading string
+	DescriptionHTML    string
+	Fields             []CatalogDetailField
+	Entries            []CatalogPanelEntry
+}
+
+type CatalogPanelEntry struct {
+	Name, DescriptionHTML string
+	Fields                []CatalogDetailField
+}
+
+func (d *CatalogDetailData) AddPanel(panel CatalogPanel) {
+	if panel.DescriptionHTML != "" || len(panel.Fields) != 0 || len(panel.Entries) != 0 {
+		d.Panels = append(d.Panels, panel)
+	}
 }
 
 type CatalogSpellResolution struct {

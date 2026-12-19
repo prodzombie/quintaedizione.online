@@ -194,7 +194,7 @@ func TestClassStartingAndMulticlassGrantsStayDistinct(t *testing.T) {
 			"spells": "/api/2024/classes/wizard/spells"},
 		"progression": map[string]any{"events": []any{
 			map[string]any{"type": "starting_class", "grants": map[string]any{
-				"savingThrows": []any{ability},
+				"savingThrows":  []any{ability},
 				"proficiencies": []any{map[string]any{"name": "Armi semplici", "slug": "simple-weapons"}, map[string]any{"name": "Tiro salvezza: INT", "slug": "saving-throw-int"}},
 			}, "choices": []any{map[string]any{"source": map[string]any{"desc": "Scegli due abilità."}}}},
 			map[string]any{"type": "multiclass_entry", "eligibility": map[string]any{
@@ -211,6 +211,26 @@ func TestClassStartingAndMulticlassGrantsStayDistinct(t *testing.T) {
 	for _, raw := range []string{"Tiro salvezza: INT", "/api/2024/", "starting_class", "multiclass_entry"} {
 		if strings.Contains(article, raw) {
 			t.Errorf("unexpected repeated or internal value %q", raw)
+		}
+	}
+}
+
+func TestLineagesExposeEachGrantOnceInLevelOrder(t *testing.T) {
+	article := visibleArticle(t, "species", map[string]any{
+		"size": map[string]any{"fixed": "Media"}, "speed": 30, "type": "Humanoid",
+		"traits": []any{map[string]any{"name": "Retaggio"}},
+		"subspecies": []any{map[string]any{"name": "Drow", "detail": map[string]any{
+			"name": "Drow", "species": map[string]any{"name": "Prova", "slug": "prova"},
+			"traits": []any{
+				map[string]any{"level": 5, "trait": map[string]any{"name": "Oscurità"}},
+				map[string]any{"level": 1, "trait": map[string]any{"name": "Luci danzanti"}},
+			},
+		}}},
+	})
+	assertReadingOrder(t, article, []string{"catalog-facts", "Media", "Velocità", ">30<", "Umanoide", `data-catalog-panel="Tratti"`, "Retaggio", `data-catalog-panel="Sottospecie"`, "<h3>Drow</h3>", "Livello 1", "Luci danzanti", "Livello 5", "Oscurità"})
+	for _, dup := range []string{"Prova", "Drow"} {
+		if strings.Count(article, dup) != 1 {
+			t.Errorf("%s appears more than once", dup)
 		}
 	}
 }

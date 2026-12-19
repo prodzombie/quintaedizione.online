@@ -10,14 +10,32 @@ templ CatalogArticle(data models.CatalogDetailData) {
 	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
 		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 		<h1 id="item-title" class="item-title">{ data.Name }</h1>
-		@catalogFields(data.AncestrySummary)
+		@catalogFacts(data.Facts)
 		if data.ItemSummary != nil {
 			<section class="catalog-item-summary" aria-label="Descrizione e costo">
 				@templ.Raw(data.ItemSummary.DescriptionHTML)
 				<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
 			</section>
 		}
-		if data.ClassProgression != nil {
+		if len(data.Panels) > 0 {
+			for _, panel := range data.Panels {
+				@catalogPanel(panel.ID, panel.Label) {
+					if panel.Heading != "" {
+						<h2>{ panel.Heading }</h2>
+					}
+					@catalogProse(panel.DescriptionHTML)
+					@catalogFields(panel.Fields)
+					for _, entry := range panel.Entries {
+						<section class="catalog-feature">
+							<h3>{ entry.Name }</h3>
+							@catalogProse(entry.DescriptionHTML)
+							@catalogFields(entry.Fields)
+						</section>
+					}
+				}
+			}
+			@catalogFields(data.Fields)
+		} else if data.ClassProgression != nil {
 			@classArticle(data)
 		} else if data.SubclassProgression != nil {
 			@subclassArticle(data)
