@@ -268,3 +268,20 @@ func TestFeatRequirementsAreVisibleBesideTheRuling(t *testing.T) {
 		t.Error("a short feat needs no panels")
 	}
 }
+
+func TestEquipmentRulingKeepsBothDamageRollsAndArmorLimits(t *testing.T) {
+	damage := func(dice string) map[string]any {
+		return map[string]any{"damageDice": dice, "damageType": map[string]any{"name": "Tagliente", "slug": "slashing"}}
+	}
+	category := map[string]any{"name": "Armi da guerra", "slug": "martial-weapons"}
+	weapon := visibleArticle(t, "equipment", map[string]any{"cost": map[string]any{"quantity": "15", "unit": "mo"}, "weight": 3, "equipmentCategory": category, "equipmentCategories": []any{category},
+		"weapon": map[string]any{"damage": damage("1d8"), "twoHandedDamage": damage("1d10"), "mastery": map[string]any{"name": "Fiaccare"}, "properties": []any{map[string]any{"name": "Versatile"}}, "range": map[string]any{"normal": 5}}})
+	assertReadingOrder(t, weapon, []string{"catalog-facts", "Danni", ">1d8<", `href="/catalog/damage-types/5.5e/slashing"`, "Danni a due mani", ">1d10<", "15 mo", "Peso", "Proprietà", "Versatile", "Maestria", "Fiaccare", "Gittata", "Armi da guerra"})
+	if strings.Count(weapon, "Armi da guerra") != 1 {
+		t.Error("duplicate category")
+	}
+	armor := visibleArticle(t, "equipment", map[string]any{"armor": map[string]any{
+		"armorClass": map[string]any{"base": 14, "dexBonus": true, "maxBonus": 2}, "strMinimum": 0, "stealthDisadvantage": false, "donTime": "5 minuti", "doffTime": "1 minuto",
+	}})
+	assertReadingOrder(t, armor, []string{"catalog-facts", "Classe armatura", "14", "Destrezza", "massimo 2", "Forza minima", ">0<", "Svantaggio a Furtività", ">No<", "5 minuti", "1 minuto"})
+}

@@ -77,6 +77,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	} else if description, ok := detail.Fields["descriptionParagraphs"]; ok {
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
+	} else if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
+		data.DescriptionParagraphs = readableDescriptionParagraphs(detail.Fields["desc"])
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
@@ -91,13 +93,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		page.background(&data, displayFields)
 	}
 	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
-		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
-		if data.ItemSummary != nil {
-			displayFields = withoutFields(detail.Fields, "cost")
-			if detail.ResourceType == "poisons" {
-				delete(displayFields, "costUnit")
-			}
-		}
+		displayFields = maps.Clone(detail.Fields)
+		page.equipment(&data, displayFields)
 	}
 	if detail.ResourceType == "monsters" {
 		displayFields = maps.Clone(detail.Fields)
@@ -137,37 +134,6 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	return data
-}
-
-func catalogItemSummary(fields map[string]any, resourceType string) *models.CatalogItemSummary {
-	description := fields["description"]
-	if description == nil {
-		description = fields["desc"]
-	}
-	paragraphs := readableDescriptionParagraphs(description)
-	cost := fields["cost"]
-	costText := ""
-	if values, ok := cost.(map[string]any); ok {
-		amount := values["quantity"]
-		if amount == nil {
-			amount = values["amount"]
-		}
-		unit := values["unit"]
-		if amount != nil && unit != nil {
-			costText = fmt.Sprint(amount) + " " + fmt.Sprint(unit)
-		}
-	} else if cost != nil {
-		costText = fmt.Sprint(cost)
-		if resourceType == "poisons" {
-			if unit, ok := fields["costUnit"].(string); ok && unit != "" {
-				costText += " " + unit
-			}
-		}
-	}
-	if len(paragraphs) == 0 || costText == "" {
-		return nil
-	}
-	return &models.CatalogItemSummary{DescriptionHTML: renderCatalogProse(strings.Join(paragraphs, "\n\n")), Cost: costText}
 }
 
 func withoutFields(fields map[string]any, keys ...string) map[string]any {

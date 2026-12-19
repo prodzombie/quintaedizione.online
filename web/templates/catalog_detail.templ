@@ -11,12 +11,6 @@ templ CatalogArticle(data models.CatalogDetailData) {
 		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 		<h1 id="item-title" class="item-title">{ data.Name }</h1>
 		@catalogFacts(data.Facts)
-		if data.ItemSummary != nil {
-			<section class="catalog-item-summary" aria-label="Descrizione e costo">
-				@templ.Raw(data.ItemSummary.DescriptionHTML)
-				<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
-			</section>
-		}
 		if len(data.Panels) > 0 {
 			for _, panel := range data.Panels {
 				@catalogPanel(panel.ID, panel.Label) {
@@ -24,6 +18,7 @@ templ CatalogArticle(data models.CatalogDetailData) {
 						<h2>{ panel.Heading }</h2>
 					}
 					@catalogProse(panel.DescriptionHTML)
+					@catalogFacts(panel.Facts)
 					@catalogFields(panel.Fields)
 					for _, entry := range panel.Entries {
 						<section class="catalog-feature">
@@ -43,19 +38,11 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			@spellArticle(data)
 		} else if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 			@catalogFields(data.Fields)
-			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
-				<div class="item-description">
-					@templ.Raw(data.DescriptionHTML)
-				</div>
-			}
+			@catalogProse(data.DescriptionHTML)
 		} else if data.Monster != nil {
 			@monsterArticle(data.Monster, data.Fields, data.DescriptionHTML)
 		} else {
-			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
-				<div class="item-description">
-					@templ.Raw(data.DescriptionHTML)
-				</div>
-			}
+			@catalogProse(data.DescriptionHTML)
 			@catalogFields(data.Fields)
 		}
 		if data.Complete {

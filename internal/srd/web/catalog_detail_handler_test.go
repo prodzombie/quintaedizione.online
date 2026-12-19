@@ -751,7 +751,7 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, "<strong>Costo:</strong> "+tc.cost+"</p>")
+			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, "<dt>Costo</dt><dd><span>"+tc.cost+"</span>")
 			if purpose < 0 || cost < 0 || purpose >= cost {
 				t.Fatalf("purpose and price are not shown together before secondary fields: %s", article)
 			}
@@ -825,7 +825,7 @@ func TestR28NestedEquipmentDetailsUseReadableItalianLabels(t *testing.T) {
 		t.Fatalf("equipment details missing: %s", body[articleStart:])
 	}
 	article, _, _ := strings.Cut(body[articleStart+fieldsStart:], `<div class="catalog-detail-copy-actions">`)
-	for _, expected := range []string{"Arma", "Danni", "Dadi di danno", "1d8", "Tipo di danno", "Perforante", "Gittata", "Normale", "6", "Lunga", "18", "Proprietà", "Da lancio"} {
+	for _, expected := range []string{"Danni", "<strong>1d8</strong>", `href="/catalog/damage-types/5e/piercing">Perforante`, "Gittata", "Normale", "6", "Lunga", "18", "Proprietà", "Da lancio"} {
 		if !strings.Contains(article, expected) {
 			t.Errorf("equipment detail missing translated label or value %q: %s", expected, article)
 		}

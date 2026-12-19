@@ -24,7 +24,6 @@ type CatalogDetailData struct {
 	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
 	SubclassProgression   *CatalogSubclassProgression
-	ItemSummary           *CatalogItemSummary
 	Facts                 []CatalogDetailField
 	Panels                []CatalogPanel
 	DescriptionParagraphs []string
@@ -38,6 +37,7 @@ type CatalogDetailData struct {
 type CatalogPanel struct {
 	ID, Label, Heading string
 	DescriptionHTML    string
+	Facts              []CatalogDetailField
 	Fields             []CatalogDetailField
 	Entries            []CatalogPanelEntry
 }
@@ -48,7 +48,7 @@ type CatalogPanelEntry struct {
 }
 
 func (d *CatalogDetailData) AddPanel(panel CatalogPanel) {
-	if panel.DescriptionHTML != "" || len(panel.Fields) != 0 || len(panel.Entries) != 0 {
+	if panel.DescriptionHTML != "" || len(panel.Facts) != 0 || len(panel.Fields) != 0 || len(panel.Entries) != 0 {
 		d.Panels = append(d.Panels, panel)
 	}
 }
@@ -139,11 +139,6 @@ type CatalogSubclassProgression struct {
 	ParentHref string
 	Rows       []CatalogClassProgressionRow
 	Features   []CatalogClassFeature
-}
-
-type CatalogItemSummary struct {
-	DescriptionHTML string
-	Cost            string
 }
 
 type CatalogDetailField struct {
