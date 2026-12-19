@@ -504,7 +504,7 @@ func TestR17ClassGainsUseAnAscendingLevelTable(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5.5e/barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	for _, expected := range []string{"Dado vita: d12", `<table`, `<th scope="col">Livello</th>`, `href="#class-feature-rage"`, "Ira", `href="#class-feature-reckless-attack"`, "Attacco irruento", "Entri in ira e ottieni benefici."} {
+	for _, expected := range []string{"<dt>Dado vita</dt><dd><span>d12</span>", `<table`, `<th scope="col">Livello</th>`, `href="#class-feature-rage"`, "Ira", `href="#class-feature-reckless-attack"`, "Attacco irruento", "Entri in ira e ottieni benefici."} {
 		if !strings.Contains(article, expected) {
 			t.Errorf("class progression missing %q: %s", expected, article)
 		}

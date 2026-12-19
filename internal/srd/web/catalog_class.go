@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -245,6 +246,105 @@ func classSlotCount(count any) string {
 	return fmt.Sprint(count)
 }
 
+func (d catalogPage) classDetails(class *models.CatalogClassProgression, remaining map[string]any) {
+	if die := remaining["hitDie"]; die != nil {
+		remaining["hitDie"] = "d" + fmt.Sprint(die)
+	}
+	if primary, ok := remaining["primaryAbility"].(map[string]any); ok {
+		if name, _ := primary["desc"].(string); name != "" {
+			remaining["primaryAbility"] = name
+		}
+	}
+	class.Facts = d.take(remaining, "hitDie", "primaryAbility")
+	progression := copyGroup(remaining, "progression")
+	events, _ := progression["events"].([]any)
+	// Starting and multiclass grants are independent of the level table.
+	for _, raw := range events {
+		event, _ := raw.(map[string]any)
+		grants, _ := event["grants"].(map[string]any)
+		switch event["type"] {
+		case "starting_class":
+			grants = maps.Clone(grants)
+			separateClassSaves(grants)
+			class.Facts = append(class.Facts, d.take(grants, "savingThrows")...)
+			class.Starting = d.classTraining(event, grants)
+		case "multiclass_entry":
+			class.Multiclass = d.classTraining(event, maps.Clone(grants))
+		}
+	}
+	delete(progression, "events")
+	delete(progression, "features")
+	if refs, _ := progression["subclassReferences"].([]any); len(refs) > 0 {
+		// The expanded records repeat the linked subclass article.
+		delete(progression, "subclasses")
+	}
+	class.Facts = append(class.Facts, d.take(progression, "subclassReferences")...)
+
+	casting := copyGroup(remaining, "spellcasting")
+	class.Casting = d.take(casting, "spellcastingAbility", "level")
+	if path, _ := casting["spells"].(string); strings.HasPrefix(path, "/api/") {
+		delete(casting, "spells")
+	}
+	if topics, ok := casting["info"].([]any); ok {
+		for _, raw := range topics {
+			topic, _ := raw.(map[string]any)
+			title, _ := topic["name"].(string)
+			desc := readableDescriptionParagraphs(topic["desc"])
+			class.Topics = append(class.Topics, models.CatalogTopic{Name: title, DescriptionHTML: renderCatalogProse(strings.Join(desc, "\n\n"))})
+		}
+		delete(casting, "info")
+	}
+}
+
+func separateClassSaves(grants map[string]any) {
+	saves, _ := grants["savingThrows"].([]any)
+	profs, _ := grants["proficiencies"].([]any)
+	if len(saves) == 0 || len(profs) == 0 {
+		return
+	}
+	seen := map[string]bool{}
+	for _, raw := range saves {
+		ref, _ := raw.(map[string]any)
+		if slug, _ := ref["slug"].(string); slug != "" {
+			seen["saving-throw-"+slug] = true
+		}
+	}
+	var other []any
+	for _, raw := range profs {
+		prof, _ := raw.(map[string]any)
+		if slug, _ := prof["slug"].(string); !seen[slug] {
+			other = append(other, raw)
+		}
+	}
+	grants["proficiencies"] = other
+}
+
+func (d catalogPage) classTraining(event, grants map[string]any) []models.CatalogDetailField {
+	eligibility, _ := event["eligibility"].(map[string]any)
+	result := d.fields(eligibility, false)
+	result = append(result, d.take(grants, "proficiencies", "equipment")...)
+	result = append(result, d.fields(grants, false)...)
+	choices, _ := event["choices"].([]any)
+	for _, raw := range choices {
+		choice, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		source, _ := choice["source"].(map[string]any)
+		field := models.CatalogDetailField{Value: classChoiceLabel(choice)}
+		if source["desc"] == nil && source["from"] != nil {
+			field = d.value("", source)
+		}
+		pool, _ := choice["pool"].(string)
+		field.Label = map[string]string{"skill_proficiencies": "Abilità a scelta", "starting_equipment": "Equipaggiamento iniziale"}[pool]
+		if field.Label == "" {
+			field.Label = "Scelta"
+		}
+		result = append(result, field)
+	}
+	return result
+}
+
 func classEventChoices(value any) []string {
 	items, _ := value.([]any)
 	var choices []string
@@ -253,27 +353,31 @@ func classEventChoices(value any) []string {
 		if !ok {
 			continue
 		}
-		source, _ := choice["source"].(map[string]any)
-		label, _ := source["desc"].(string)
-		if label == "" {
-			count := choice["count"]
-			if count == nil {
-				count = source["choose"]
-			}
-			if count != nil {
-				label = "Scegli " + fmt.Sprint(count)
-			} else {
-				label = "Scegli tra le opzioni disponibili"
-			}
-			if pool, ok := choice["pool"].(string); ok {
-				if human, exists := classChoicePoolLabels[pool]; exists {
-					label += " " + human
-				}
-			}
-		}
-		choices = append(choices, label)
+		choices = append(choices, classChoiceLabel(choice))
 	}
 	return choices
+}
+
+func classChoiceLabel(choice map[string]any) string {
+	source, _ := choice["source"].(map[string]any)
+	label, _ := source["desc"].(string)
+	if label == "" {
+		count := choice["count"]
+		if count == nil {
+			count = source["choose"]
+		}
+		if count != nil {
+			label = "Scegli " + fmt.Sprint(count)
+		} else {
+			label = "Scegli tra le opzioni disponibili"
+		}
+		if pool, ok := choice["pool"].(string); ok {
+			if human, exists := classChoicePoolLabels[pool]; exists {
+				label += " " + human
+			}
+		}
+	}
+	return label
 }
 
 var classChoicePoolLabels = map[string]string{

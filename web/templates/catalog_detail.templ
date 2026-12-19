@@ -61,6 +61,14 @@ templ catalogFacts(fields []models.CatalogDetailField) {
 	}
 }
 
+templ catalogNotes(fields []models.CatalogDetailField) {
+	if len(fields) > 0 {
+		<div class="catalog-notes">
+			@catalogFields(fields)
+		</div>
+	}
+}
+
 templ catalogProse(content string) {
 	if content != "" {
 		<div class="item-description">

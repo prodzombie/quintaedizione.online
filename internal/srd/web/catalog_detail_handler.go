@@ -98,12 +98,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	if detail.ResourceType == "classes" {
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
 		if data.ClassProgression != nil {
-			if hitDie := detail.Fields["hitDie"]; hitDie != nil {
-				data.ClassHitDie = "d" + fmt.Sprint(hitDie)
-			}
-			displayFields = withoutFields(detail.Fields, "hitDie")
-			progression, _ := detail.Fields["progression"].(map[string]any)
-			displayFields["progression"] = withoutFields(progression, "events", "features")
+			displayFields = maps.Clone(detail.Fields)
+			page.classDetails(data.ClassProgression, displayFields)
 		}
 	}
 	if detail.ResourceType == "races" || detail.ResourceType == "species" {
@@ -113,6 +109,9 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
 		if data.SubclassProgression != nil {
 			displayFields = withoutFields(detail.Fields, "class", "features", "progression")
+			if path, _ := displayFields["subclassLevels"].(string); strings.HasPrefix(path, "/api/") {
+				delete(displayFields, "subclassLevels")
+			}
 		}
 	}
 	if detail.ResourceType == "spells" {

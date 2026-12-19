@@ -4,9 +4,7 @@ import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ classArticle(data models.CatalogDetailData) {
-	if data.ClassHitDie != "" {
-		<p class="catalog-subtitle">Dado vita: { data.ClassHitDie }</p>
-	}
+	@catalogFacts(data.ClassProgression.Facts)
 	@catalogPanel("progression", "Progressione") {
 		<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
 			<h2 id="class-progression-title">Progressione di classe</h2>
@@ -61,33 +59,54 @@ templ classArticle(data models.CatalogDetailData) {
 		@catalogFields(data.Fields)
 	}
 	@classFeatures("class-feature-", "Privilegi di classe", data.ClassProgression.Features)
-	if len(data.ClassProgression.SlotHeaders) > 0 {
+	if len(data.ClassProgression.SlotHeaders)+len(data.ClassProgression.Casting)+len(data.ClassProgression.Topics) > 0 {
 		@catalogPanel("spells", "Incantesimi") {
-			<section aria-labelledby="slot-table-title">
-				<h2 id="slot-table-title">Slot incantesimo per livello</h2>
-				<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">Livello</th>
-								for _, header := range data.ClassProgression.SlotHeaders {
-									<th scope="col">{ header }</th>
-								}
-							</tr>
-						</thead>
-						<tbody>
-							for _, row := range data.ClassProgression.Rows {
+			@catalogNotes(data.ClassProgression.Casting)
+			if len(data.ClassProgression.SlotHeaders) > 0 {
+				<section aria-labelledby="slot-table-title">
+					<h2 id="slot-table-title">Slot incantesimo per livello</h2>
+					<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
+						<table>
+							<thead>
 								<tr>
-									<th scope="row">{ strconv.Itoa(row.Level) }°</th>
-									for _, count := range row.Slots {
-										<td>{ count }</td>
+									<th scope="col">Livello</th>
+									for _, header := range data.ClassProgression.SlotHeaders {
+										<th scope="col">{ header }</th>
 									}
 								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-			</section>
+							</thead>
+							<tbody>
+								for _, row := range data.ClassProgression.Rows {
+									<tr>
+										<th scope="row">{ strconv.Itoa(row.Level) }°</th>
+										for _, count := range row.Slots {
+											<td>{ count }</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			}
+			for _, topic := range data.ClassProgression.Topics {
+				<section class="catalog-feature">
+					<h3>{ topic.Name }</h3>
+					@catalogProse(topic.DescriptionHTML)
+				</section>
+			}
+		}
+	}
+	if len(data.ClassProgression.Starting)+len(data.ClassProgression.Multiclass) > 0 {
+		@catalogPanel("training", "Competenze") {
+			if len(data.ClassProgression.Starting) > 0 {
+				<h2>Competenze iniziali</h2>
+				@catalogFields(data.ClassProgression.Starting)
+			}
+			if len(data.ClassProgression.Multiclass) > 0 {
+				<h2>Multiclasse</h2>
+				@catalogFields(data.ClassProgression.Multiclass)
+			}
 		}
 	}
 }

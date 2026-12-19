@@ -185,3 +185,32 @@ func TestClassTablePointsToFeaturesOutsideTheSlotsTable(t *testing.T) {
 		`data-catalog-panel="Incantesimi"`, "Slot incantesimo per livello",
 	})
 }
+
+func TestClassStartingAndMulticlassGrantsStayDistinct(t *testing.T) {
+	ability := map[string]any{"slug": "int", "name": "INT"}
+	article := visibleArticle(t, "classes", map[string]any{
+		"hitDie": 6, "primaryAbility": map[string]any{"desc": "Intelligenza"},
+		"spellcasting": map[string]any{"info": []any{map[string]any{"name": "Libro", "desc": []any{"Un **libro**."}}},
+			"spells": "/api/2024/classes/wizard/spells"},
+		"progression": map[string]any{"events": []any{
+			map[string]any{"type": "starting_class", "grants": map[string]any{
+				"savingThrows": []any{ability},
+				"proficiencies": []any{map[string]any{"name": "Armi semplici", "slug": "simple-weapons"}, map[string]any{"name": "Tiro salvezza: INT", "slug": "saving-throw-int"}},
+			}, "choices": []any{map[string]any{"source": map[string]any{"desc": "Scegli due abilità."}}}},
+			map[string]any{"type": "multiclass_entry", "eligibility": map[string]any{
+				"prerequisites": []any{map[string]any{"minimumScore": 13, "abilityScore": ability}},
+			}},
+			map[string]any{"level": 1, "proficiencyBonus": 2},
+		}},
+	})
+	assertReadingOrder(t, article, []string{
+		"Dado vita", "d6", "Intelligenza", "Tiri salvezza", ">INT<", "Progressione di classe",
+		`data-catalog-panel="Incantesimi"`, "Un <strong>libro</strong>.",
+		`data-catalog-panel="Competenze"`, "Armi semplici", "Scegli due abilità.", "Multiclasse", "13",
+	})
+	for _, raw := range []string{"Tiro salvezza: INT", "/api/2024/", "starting_class", "multiclass_entry"} {
+		if strings.Contains(article, raw) {
+			t.Errorf("unexpected repeated or internal value %q", raw)
+		}
+	}
+}

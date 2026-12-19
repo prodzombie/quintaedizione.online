@@ -23,7 +23,6 @@ type CatalogDetailData struct {
 	SpellTables           []CatalogSpellTable
 	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
-	ClassHitDie           string
 	SubclassProgression   *CatalogSubclassProgression
 	ItemSummary           *CatalogItemSummary
 	AncestrySummary       []CatalogDetailField
@@ -79,9 +78,18 @@ type CatalogMonsterTurnAction struct {
 }
 
 type CatalogClassProgression struct {
+	Facts       []CatalogDetailField
+	Starting    []CatalogDetailField
+	Multiclass  []CatalogDetailField
+	Casting     []CatalogDetailField
+	Topics      []CatalogTopic
 	SlotHeaders []string
 	Rows        []CatalogClassProgressionRow
 	Features    []CatalogClassFeature
+}
+
+type CatalogTopic struct {
+	Name, DescriptionHTML string
 }
 
 type CatalogClassProgressionRow struct {
