@@ -3181,8 +3181,10 @@ class Dashboard(unittest.TestCase):
                     group.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
                     return selection.toString();
                 }""")
-                self.assertIn("Tempo di lancio\nazione", selected)
-                self.assertEqual(self.page.evaluate("window.copied"), "untouched" if touch else selected)
+                # WebKit includes the final block break in the selection.
+                casting_time = "Tempo di lancio\nazione"
+                self.assertEqual(selected.removesuffix("\n"), casting_time)
+                self.assertEqual(self.page.evaluate("window.copied"), "untouched" if touch else casting_time)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_copy_from_the_reader_without_clipboard_access(self):
