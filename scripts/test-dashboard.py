@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
@@ -792,9 +793,70 @@ class Dashboard(unittest.TestCase):
         expect(dialog.locator("[data-passage]")).to_have_text("Chierico")
         self.assertEqual(reading.evaluate("el => el.scrollTop"), 432)
         self.page.keyboard.press("Escape")
+        expect(self.page).to_have_url(self.base + first)
+        expect(reading.get_by_role("link", name="Chierico")).to_be_visible()
+        self.assertAlmostEqual(reading.evaluate("el => el.scrollTop"), top, delta=1)
+        self.page.keyboard.press("Escape")
         expect(self.page).to_have_url(self.base + "/?edition=5e&q=do")
         expect(self.query).to_have_value("do")
         expect(self.page.locator(".desk-result")).to_be_focused()
+
+    def open_mage_bookmark(self):
+        mage = "/catalog/monsters/5.5e/mage"
+        spell = "/catalog/spells/5.5e/fireball"
+        condition = "/catalog/conditions/5.5e/burning"
+        self.catalog({"name": "Mago", "href": mage, "kind": "Mostro"},
+                     {"name": "Palla di fuoco", "href": spell, "kind": "Incantesimo"},
+                     {"name": "Incendiato", "href": condition, "kind": "Condizione"})
+        articles = {
+            mage: f'<h1>Mago</h1><a href="{spell}">Palla di fuoco</a>',
+            spell: f"""<h1>Palla di fuoco</h1>
+                <div id="description" data-catalog-panel="Descrizione"><a href="#effect">Effetto</a></div>
+                <div id="effects" data-catalog-panel="Effetti">
+                    <p style="height:1200px">Fiamme</p>
+                    <a id="effect" href="{condition}">Incendiato</a>
+                </div>""",
+            condition: "<h1>Incendiato</h1>",
+        }
+        # Serve the same article on a direct visit, a reload and a fragment request.
+        home = self.page.request.get(self.base + "/").text()
+
+        def entry(route):
+            url = urlsplit(route.request.url)
+            path = url.path if route.request.is_navigation_request() else parse_qs(url.query)["ref"][0]
+            html = f'<article data-catalog-edition="5.5e">{articles[path]}</article>'
+            if route.request.is_navigation_request():
+                html = home.replace("</div></dialog>", html + "</div></dialog>", 1)
+            route.fulfill(content_type="text/html", body=html)
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.page.route(self.base + "/catalog/**", entry)
+        self.page.goto(self.base + mage, wait_until="domcontentloaded")
+        self.ready()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.locator("h1")).to_have_text("Mago")
+        return reader
+
+    def test_close_retraces_links_from_a_bookmark_one_at_a_time(self):
+        reader = self.open_mage_bookmark()
+        reader.get_by_role("link", name="Palla di fuoco").click()
+        reader.get_by_role("link", name="Effetto").click()
+        body = reader.locator(".desk-reader-body")
+        top = body.evaluate("el => el.scrollTop")
+        self.assertGreater(top, 0)
+        reader.get_by_role("link", name="Incendiato").click()
+        expect(reader.locator("h1")).to_have_text("Incendiato")
+        self.page.mouse.click(10, 10)
+        expect(self.page).to_have_url(self.base + "/catalog/spells/5.5e/fireball#effect")
+        expect(reader.get_by_role("tabpanel", name="Effetti")).to_be_visible()
+        expect(body).to_have_js_property("scrollTop", top)
+        expect(body).to_be_focused()
+        self.page.keyboard.press("Escape")
+        expect(reader.locator("h1")).to_have_text("Mago")
+        self.page.keyboard.press("Escape")
+        expect(reader).not_to_be_visible()
+        expect(self.page).to_have_url(self.base + "/?edition=5.5e")
+        expect(self.query).to_be_focused()
 
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})

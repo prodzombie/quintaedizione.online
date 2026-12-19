@@ -234,15 +234,14 @@ function dashboardReader(dialog, handlers) {
         document.title = homeTitle;
         afterClose(source?.trigger);
         source = null;
-        closing = false;
     }
 
     function leave() {
         if (closing) return;
-        closing = true;
         const state = history.state.reader;
         if (state.depth) {
-            history.go(-state.depth);
+            closing = true;
+            history.back();
         } else {
             // A direct link has no dashboard behind it in browser history.
             history.replaceState(null, '', state.home);
@@ -261,14 +260,11 @@ function dashboardReader(dialog, handlers) {
         }
     });
     window.addEventListener('popstate', event => {
+        closing = false;
         rememberPosition();
         const state = event.state?.reader;
-        if (closing && state) {
-            history.replaceState(null, '', state.home);
-            hide();
-        } else if (state) {
-            read(state);
-        } else if (dialog.open) hide();
+        if (state) read(state);
+        else if (dialog.open) hide();
     });
 
     document.addEventListener('click', event => {
