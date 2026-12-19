@@ -70,3 +70,23 @@ func TestMonsterDefensesAndTraitsAreSeparateFromLegendaryActions(t *testing.T) {
 		}
 	}
 }
+
+func TestAttackRollsKeepDamageLinksAndTheirConditions(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{
+		"actions": []any{map[string]any{
+			"name": "Morso", "attackBonus": 4,
+			"description": "Il danno aggiuntivo richiede vantaggio.",
+			"damage": []any{
+				map[string]any{"damageDice": "1d6+2", "damageType": map[string]any{"slug": "piercing", "name": "Perforante"}},
+				map[string]any{"damageDice": "1d4", "damageType": map[string]any{"slug": "fire", "name": "Fuoco"}},
+			},
+		}},
+	})
+	assertReadingOrder(t, article, []string{
+		"<strong>Morso</strong>", "Il danno aggiuntivo richiede vantaggio.", "Per colpire", "+4", "1d6+2",
+		`href="/catalog/damage-types/5.5e/piercing">Perforante`, "1d4", `href="/catalog/damage-types/5.5e/fire">Fuoco`,
+	})
+	if strings.Contains(article, "Dadi di danno") || strings.Contains(article, "Tipo di danno") {
+		t.Fatal("expected a single line of damage rolls")
+	}
+}

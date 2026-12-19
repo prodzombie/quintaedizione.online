@@ -171,10 +171,30 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 			name, _ := action["name"].(string)
 			description := readableDescriptionParagraphs(action["description"])
 			detail := withoutFields(action, "name", "description")
+			var rolls []models.CatalogDetailField
+			if bonus := detail["attackBonus"]; bonus != nil {
+				rolls = append(rolls, models.CatalogDetailField{Label: "Per colpire", Value: signedMonsterBonus(bonus)})
+				delete(detail, "attackBonus")
+			}
+			if damage, ok := detail["damage"].([]any); ok && len(damage) > 0 {
+				var dice []models.CatalogDetailField
+				for _, raw := range damage {
+					if field, ok := page.damageRoll(raw); ok {
+						dice = append(dice, field)
+					}
+				}
+				// Conditional damage or choices must retain the whole structure.
+				if len(dice) == len(damage) {
+					rolls = append(rolls, models.CatalogDetailField{Label: "Danni", Items: dice})
+					delete(detail, "damage")
+				}
+			}
 			projectedFields := page.fields(detail, false)
-			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
+			if name != "" || len(description) > 0 || len(projectedFields)+len(rolls) > 0 {
 				source := strings.Join(description, "\n\n")
-				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
+				actions = append(actions, models.CatalogMonsterTurnAction{
+					Name: name, DescriptionHTML: renderCatalogProse(source), Rolls: rolls, Fields: projectedFields,
+				})
 			}
 		}
 	}

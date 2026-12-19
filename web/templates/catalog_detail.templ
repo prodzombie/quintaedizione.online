@@ -251,6 +251,10 @@ templ catalogFields(fields []models.CatalogDetailField) {
 }
 
 templ catalogFieldValue(field models.CatalogDetailField) {
+	if field.Prefix != "" {
+		<strong>{ field.Prefix }</strong>
+		{ " " }
+	}
 	if field.Href != "" {
 		<a href={ field.Href }>{ field.Value }</a>
 	} else if field.Value != "" {

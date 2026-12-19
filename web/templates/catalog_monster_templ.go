@@ -361,7 +361,7 @@ func monsterCombat(combat *models.CatalogMonster) templ.Component {
 // A single short bonus action can be read in full beside its timing.
 // Leave longer rules intact below the list of options.
 func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
-	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields) == 0 && len(actions[0].DescriptionHTML) <= 160
+	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields)+len(actions[0].Rolls) == 0 && len(actions[0].DescriptionHTML) <= 160
 }
 
 func turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) templ.Component {
@@ -575,16 +575,30 @@ func turnDetails(heading, group string, actions []models.CatalogMonsterTurnActio
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+				if len(action.Rolls) > 0 {
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"catalog-notes\">")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = catalogFields(action.Rolls).Render(ctx, templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</div>")
+					if templ_7745c5c3_Err != nil {
+						return templ_7745c5c3_Err
+					}
+				}
 				templ_7745c5c3_Err = catalogFields(action.Fields).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</ul></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</ul></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

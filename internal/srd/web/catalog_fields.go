@@ -185,6 +185,17 @@ type catalogPage struct {
 	edition, kind, slug string
 }
 
+func (d catalogPage) damageRoll(raw any) (models.CatalogDetailField, bool) {
+	damage, _ := raw.(map[string]any)
+	dice, _ := damage["damageDice"].(string)
+	if len(damage) != 2 || dice == "" || damage["damageType"] == nil {
+		return models.CatalogDetailField{}, false
+	}
+	field := d.value("damage-types", damage["damageType"])
+	field.Prefix = dice
+	return field, true
+}
+
 func catalogHref(edition, kind, slug, classSlug string) string {
 	if kind == "subclasses" {
 		if classSlug == "" {

@@ -66,6 +66,7 @@ type CatalogAbility struct {
 type CatalogMonsterTurnAction struct {
 	Name            string
 	DescriptionHTML string
+	Rolls           []CatalogDetailField
 	Fields          []CatalogDetailField
 }
 
@@ -116,6 +117,7 @@ type CatalogItemSummary struct {
 
 type CatalogDetailField struct {
 	Href   string
+	Prefix string
 	Label  string
 	Value  string
 	Fields []CatalogDetailField
