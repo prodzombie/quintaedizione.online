@@ -181,10 +181,17 @@ func catalogProseBlocks(source string) string {
 }
 
 func renderCatalogProse(source string) string {
+	return renderCatalogProseWith(source, nil)
+}
+
+func renderCatalogProseWith(source string, decorate func(ast.Node)) string {
 	if strings.TrimSpace(source) == "" {
 		return ""
 	}
 	root := parser.New().Parse([]byte(catalogProseBlocks(source)))
+	if decorate != nil {
+		decorate(root)
+	}
 	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
 		link, ok := node.(*ast.Link)
 		if !entering || !ok {

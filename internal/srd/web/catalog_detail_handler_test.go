@@ -324,8 +324,11 @@ func TestR11MonsterActionTimingAndSkillsStayDistinct(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", `href="#azione-0"`, "Scimitarra", `href="#azione-1"`, "Arco corto", "Azione bonus", "Fuga agile", "Il goblin effettua l'azione di Disimpegno o Nascondersi.", "Furtività +6", `id="azione-0"`, "1d6+2", `id="azione-1"`}
+	ordered := []string{"Statistiche di combattimento", "CA", "Nel suo turno", "Azione", `href="#azione-0"`, "Scimitarra", `href="#azione-1"`, "Arco corto", "Azione bonus", "Fuga agile", "Il goblin effettua l'azione di Disimpegno o Nascondersi.", "Furtività +6", `id="azione-0"`, "<strong>+4</strong>", "<strong>5 (1d6 + 2)</strong>", `href="/catalog/damage-types/5.5e/slashing">taglienti</a>`, "<strong>2 (1d4)</strong>", "con vantaggio.", `id="azione-1"`}
 	assertReadingOrder(t, article, ordered)
+	if strings.Contains(article, "1d6+2") || strings.Contains(article, "Per colpire") {
+		t.Fatal("rolls repeated after the attack description")
+	}
 	if strings.Count(article, "Il goblin effettua l'azione di Disimpegno o Nascondersi.") != 1 {
 		t.Fatal("bonus action body should appear once")
 	}
