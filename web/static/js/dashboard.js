@@ -16,7 +16,7 @@
     const results = document.querySelector('#landing-search-results');
     const pinTemplate = desk.querySelector('#desk-pin-template').content.firstElementChild;
     const cards = dashboardCards(desk, showPassage, updateLocations);
-    const { pin, isPinned } = cards;
+    const { pin } = cards;
     let pending;
     const rail = desk.querySelector('.desk-rail');
     let position = history.state?.desk;
@@ -432,17 +432,20 @@
     dashboardReader(reader, {
         bindEntryLinks,
         pinTemplate,
-        isPinned,
-        pinEntry({ ref, at, resultAt }, name) {
+        record: cards.record,
+        saveEntry({ ref, at, resultAt }, name, area) {
             const item = names.get(ref) || { href: ref, name };
+            const edition = ref.split('/')[3];
             const pinAt = resultAt || at;
-            pin(item, ref.split('/')[3], pinAt ? { at: pinAt } : undefined);
+            const passage = pinAt ? { at: pinAt } : undefined;
+            if (area === 'drawer') cards.move({ item, edition, passage }, { area });
+            else pin(item, edition, passage);
         },
         sourceFor(link) {
             const trigger = document.activeElement === query ? query : link;
             const resultAt = references.get(link)?.passage?.at;
-            const card = link.closest('.desk-card');
-            return { trigger, resultAt, card: card && cards.record(card.dataset.ref) };
+            const cardRef = link.closest('.desk-card')?.dataset.ref;
+            return { trigger, resultAt, cardRef };
         },
         afterClose(trigger) {
             (trigger?.isConnected ? trigger : query).focus({ preventScroll: true });

@@ -925,6 +925,55 @@ class Dashboard(unittest.TestCase):
         expect(title).to_be_in_viewport()
         expect(self.page.locator(".desk-switch")).to_contain_text("1 / 2")
 
+    def test_reader_drawer_returns_to_the_parent_and_keeps_the_first_detail_open(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        reader = self.open_mage_bookmark()
+        stash = reader.get_by_role("button", name="Metti da parte")
+        stored = reader.get_by_role("button", name="Nel cassetto")
+        reader.get_by_role("link", name="Palla di fuoco").click()
+        reader.get_by_role("link", name="Effetto").click()
+        reader.get_by_role("link", name="Incendiato").click()
+        expect(stash).to_be_in_viewport(ratio=1)
+        stash.click()
+        expect(reader.get_by_role("link", name="Incendiato")).to_be_in_viewport()
+        self.page.go_forward()
+        expect(stored).to_be_disabled()
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        expect(reader.locator("h1")).to_have_text("Palla di fuoco")
+        stash.click()
+        expect(reader.locator("h1")).to_have_text("Mago")
+        stash.click()
+        expect(stored).to_be_disabled()
+        expect(reader.locator("h1")).to_have_text("Mago")
+        self.page.reload(wait_until="domcontentloaded")
+        expect(stored).to_be_disabled()
+        reader.get_by_label("Chiudi dettaglio").click()
+        expect(self.page.locator(".desk-card h2")).to_have_text(["Incendiato"])
+        self.drawer().locator("summary").click()
+        expect(self.drawer().locator("li span")).to_have_text(["Palla di fuoco · 2024", "Mago · 2024"])
+
+    def test_reader_moves_a_pinned_passage_to_the_drawer_and_keeps_its_position(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body="<h1>Goblin guerriero</h1>" + self.entry_html()))
+        card = self.goblin_passage()
+        title = card.locator("h2 a")
+        title.click()
+        reader = self.page.get_by_role("dialog")
+        expect(reader.get_by_role("button", name="Fissata")).to_be_disabled()
+        reader.get_by_role("button", name="Metti da parte").click()
+        expect(reader.get_by_role("button", name="Nel cassetto")).to_be_disabled()
+        expect(self.page.locator(".desk-card")).to_have_count(0)
+        body = reader.locator(".desk-reader-body")
+        body.evaluate("el => el.scrollTop = 320")
+        self.page.keyboard.press("Escape")
+        expect(self.query).to_be_focused()
+        self.drawer().locator("summary").click()
+        self.drawer().get_by_role("button", name="Ripristina Goblin guerriero").click()
+        expect(card.locator("mark")).to_have_text("Fuga agile")
+        expect(title).to_have_attribute("data-at", "bonus/1")
+        title.click()
+        expect(body).to_have_js_property("scrollTop", 320)
+
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
         self.query.fill("pa")
@@ -1105,7 +1154,7 @@ class Dashboard(unittest.TestCase):
         self.page.keyboard.press("Shift+Enter")
         return self.page.get_by_role("article", name="Goblin guerriero")
 
-    def test_pin_search_excerpt_from_reader(self):
+    def open_goblin_search_excerpt(self):
         ref = "/catalog/monsters/5e/goblin"
         hit = {"href": ref, "match": "Fuga agile", "at": "bonus/1"}
         self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={"items": [hit]}))
@@ -1120,6 +1169,10 @@ class Dashboard(unittest.TestCase):
         with self.page.expect_request("**/dashboard/entry?*") as request:
             self.page.locator(".desk-result mark").click()
         self.assertNotIn("at=", request.value.url)
+        return hit
+
+    def test_pin_search_excerpt_from_reader(self):
+        hit = self.open_goblin_search_excerpt()
         dialog = self.page.get_by_role("dialog")
         dialog.get_by_role("button", name="Fissa", exact=True).click()
         expect(dialog.get_by_role("button", name="Fissata", exact=True)).to_be_disabled()
@@ -1130,6 +1183,21 @@ class Dashboard(unittest.TestCase):
         expect(card.locator("h2 a")).to_have_attribute("data-at", hit["at"])
         card.locator("h2 a").click()
         expect(dialog.get_by_role("button", name="Fissata", exact=True)).to_be_disabled()
+
+    def test_reader_drawer_preserves_the_search_excerpt_across_reload(self):
+        hit = self.open_goblin_search_excerpt()
+        reader = self.page.get_by_role("dialog")
+        reader.get_by_role("button", name="Metti da parte").click()
+        expect(reader.get_by_role("button", name="Nel cassetto")).to_be_disabled()
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator(".desk-result")).to_be_focused()
+        self.page.reload(wait_until="domcontentloaded")
+        self.drawer().locator("summary").click()
+        self.drawer().get_by_role("button", name="Ripristina Goblin").click()
+        card = self.page.get_by_role("article", name="Goblin")
+        expect(card).to_contain_text("Mostro · 2014")
+        expect(card.locator("mark")).to_have_text(hit["match"])
+        expect(card.locator("h2 a")).to_have_attribute("data-at", hit["at"])
 
     def test_C02_pin_freezes_the_bonus_action(self):
         card = self.goblin_passage()

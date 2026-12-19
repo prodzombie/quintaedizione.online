@@ -94,32 +94,40 @@ function catalogTabs(body, target, onChange) {
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
     'use strict';
-    const { sourceFor, afterClose, bindEntryLinks, pinTemplate, pinEntry, isPinned } = handlers;
+    const { sourceFor, afterClose, bindEntryLinks, pinTemplate, saveEntry, record } = handlers;
     const body = dialog.querySelector('.desk-reader-body');
     const back = dialog.querySelector('.desk-reader-back');
+    const stash = dialog.querySelector('.desk-reader-stash');
     const close = dialog.querySelector('.desk-reader-close');
     const save = pinTemplate.cloneNode(true);
     const label = document.createElement('span');
     save.append(label);
     save.hidden = true;
-    close.before(save);
+    stash.before(save);
 
-    function showPin(state) {
+    function showActions(state) {
+        const saved = record(state.ref);
         save.hidden = false;
-        save.disabled = isPinned(state.ref);
+        save.disabled = !!saved?.card;
         label.textContent = save.disabled ? 'Fissata' : 'Fissa';
         save.title = label.textContent;
         save.setAttribute('aria-label', label.textContent);
+        stash.hidden = false;
+        stash.disabled = !!saved?.li;
+        stash.textContent = stash.disabled ? 'Nel cassetto' : 'Metti da parte';
     }
 
-    save.addEventListener('click', () => {
+    function saveTo(area) {
         if (closing) return;
         const state = history.state.reader;
-        pinEntry(state, dialog.getAttribute('aria-label'));
+        saveEntry(state, dialog.getAttribute('aria-label'), area);
         if (state.parentTitle) return leave();
-        showPin(state);
+        showActions(state);
         body.focus({ preventScroll: true });
-    });
+    }
+
+    save.addEventListener('click', () => saveTo('table'));
+    stash.addEventListener('click', () => saveTo('drawer'));
 
     const homeTitle = dialog.dataset.homeTitle;
     let request;
@@ -133,9 +141,10 @@ function dashboardReader(dialog, handlers) {
 
     function rememberPosition() {
         if (displayedDepth != null) offsets[displayedDepth] = body.scrollTop;
-        // A related article has its own offset, independent of the pinned entry.
-        if (displayedDepth === 1 && source?.card) {
-            source.card.position = {
+        // The source card may have moved to the drawer while reading.
+        const card = displayedDepth === 1 && source?.cardRef && record(source.cardRef);
+        if (card) {
+            card.position = {
                 top: body.scrollTop,
                 panel: body.querySelector('[role="tabpanel"]:not([hidden])')?.id,
             };
@@ -149,7 +158,7 @@ function dashboardReader(dialog, handlers) {
             dialog.setAttribute('aria-label', heading.textContent);
             document.title = heading.textContent + ' — quintaedizione.online';
         }
-        showPin(state);
+        showActions(state);
         initHeadingAnchors();
         bindEntryLinks(body, state.ref.split('/')[3]);
         const anchor = document.getElementById(location.hash.slice(1));
@@ -191,6 +200,7 @@ function dashboardReader(dialog, handlers) {
         const controller = request = new AbortController();
         body.scrollTop = 0;
         save.hidden = true;
+        stash.hidden = true;
         if (!initialArticle) body.textContent = 'Caricamento…';
         body.setAttribute('aria-busy', 'true');
         dialog.setAttribute('aria-label', 'Dettaglio');
@@ -308,7 +318,7 @@ function dashboardReader(dialog, handlers) {
         const state = {
             // Only a pinned card opens at a passage. Keep the search match for pinning.
             ref: catalogReference(link), at: link.dataset.at, resultAt: hit.resultAt,
-            ...hit.card?.position,
+            ...record(hit.cardRef)?.position,
             parentTitle: previous && dialog.getAttribute('aria-label'),
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,

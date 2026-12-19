@@ -402,5 +402,5 @@ function dashboardCards(desk, showPassage, onChange) {
     }
 
     restoreWorkspace();
-    return { pin, isPinned: href => pins.has(href), locationLabel, locate, columns, record, move };
+    return { pin, locationLabel, locate, columns, record, move };
 }

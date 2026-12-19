@@ -515,6 +515,7 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 }
 .desk-reader-head button:enabled:hover { background: var(--color-hover); }
 .desk-reader-head button:disabled { color: var(--desk-muted); cursor: default; background: none; }
+.desk-reader-head button:not(.desk-reader-back) { flex-shrink: 0; white-space: nowrap; }
 .desk-reader-head .desk-reader-back { margin-right: auto; font-size: 1.25rem; }
 .desk-reader-back span {
   font-size: .875rem;
