@@ -115,3 +115,32 @@ func TestSpellHasPersistentFactsAndOnePlaceForEachInstruction(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyDurationOmitsOnlyVerifiedCopiesOfSpellText(t *testing.T) {
+	for _, tc := range []struct {
+		duration, higher, wantDuration, wantHigher string
+	}{
+		{"1 minuto Appare una mano. Rimane in aria.", "", "1 minuto", ""},
+		{"1 minuto Appare una mano. • Rimane in aria. Ai livelli superiori. Due mani.", "Due mani.", "1 minuto", "Due mani."},
+		{"1 minuto Appare una mano. Rimane in aria. Ai livelli superiori. Tre mani.", "", "1 minuto", "Tre mani."},
+		{"1 minuto Appare una mano. Effetto diverso.", "", "1 minuto Appare una mano. Effetto diverso.", ""},
+	} {
+		fields := map[string]any{
+			"duration":    map[string]any{"text": tc.duration},
+			"description": []any{"Appare una mano.", "Rimane in aria."},
+		}
+		if tc.higher != "" {
+			fields["higherLevel"] = []any{tc.higher}
+		}
+		data := catalogDetailPageData(catalog.Detail{ResourceType: "spells", Complete: true, Fields: fields}, "5e")
+		if len(data.SpellCasting) != 1 || data.SpellCasting[0].Value != tc.wantDuration {
+			t.Errorf("duration %q, got %+v", tc.wantDuration, data.SpellCasting)
+		}
+		if tc.wantHigher != "" && (len(data.SpellHigher) != 1 || len(data.SpellHigher[0].Items) != 1 || data.SpellHigher[0].Items[0].Value != tc.wantHigher) {
+			t.Errorf("missing higher level text %q", tc.wantHigher)
+		}
+		if !strings.Contains(data.JSON, tc.duration) || !strings.Contains(data.Markdown, tc.duration) {
+			t.Errorf("export lost the original duration %q", tc.duration)
+		}
+	}
+}

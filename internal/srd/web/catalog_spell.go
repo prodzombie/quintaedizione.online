@@ -17,6 +17,9 @@ func (d catalogPage) spellCasting(data *models.CatalogDetailData, fields map[str
 	delete(targeting, "areaOfEffect") // Only expose the verified measurement in SpellArea.
 	casting := copyGroup(remaining, "casting")
 	duration := copyGroup(remaining, "duration")
+	if d.edition == "5e" {
+		separateSpellDuration(duration, remaining, data.DescriptionParagraphs)
+	}
 	data.SpellBasics = d.take(remaining, "level", "school")
 	data.SpellBasics = append(data.SpellBasics, d.take(duration, "concentration")...)
 	data.SpellBasics = append(data.SpellBasics, d.take(casting, "ritual")...)
@@ -49,6 +52,44 @@ func (d catalogPage) spellCasting(data *models.CatalogDetailData, fields map[str
 	}
 	data.SpellCasting = append(facts, d.take(remaining, "classes", "subclasses", "casting", "duration")...)
 	return remaining
+}
+
+// Some 2014 records append the whole effect to the duration. Compare the
+// complete prose (with or without the separate Markdown tables) before
+// removing anything. Some records supply the higher-level rule only here.
+func separateSpellDuration(duration, fields map[string]any, paragraphs []string) {
+	raw, _ := duration["text"].(string)
+	if raw == "" || len(paragraphs) == 0 {
+		return
+	}
+	plain := func(text string) string {
+		text = strings.NewReplacer("•", " ", "|", " ", "#####", "", "---", "").Replace(text)
+		return strings.Join(strings.Fields(text), " ")
+	}
+	body, higher, _ := strings.Cut(raw, " Ai livelli superiori. ")
+	var prose []string
+	for _, line := range paragraphs {
+		if !strings.HasPrefix(line, "|") && !strings.HasPrefix(line, "#####") {
+			prose = append(prose, line)
+		}
+	}
+	for _, lines := range [][]string{paragraphs, prose} {
+		effect := plain(strings.Join(lines, " "))
+		value, matched := strings.CutSuffix(plain(body), " "+effect)
+		if !matched || value == "" || effect == "" {
+			continue
+		}
+		if higher != "" {
+			original := readableDescriptionParagraphs(fields["higherLevel"])
+			if len(original) == 0 {
+				fields["higherLevel"] = []any{higher}
+			} else if plain(strings.Join(original, " ")) != plain(higher) {
+				return
+			}
+		}
+		duration["text"] = value
+		return
+	}
 }
 
 func catalogSpellArea(fields map[string]any) string {
