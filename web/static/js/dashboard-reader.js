@@ -296,7 +296,9 @@ function dashboardReader(dialog, handlers) {
         const hit = sourceFor(link);
         if (!previous) source = hit;
         const state = {
-            ref: catalogReference(link), at: hit.at, ...hit.card?.position,
+            // Only a pinned card opens at a passage. Keep the search match for pinning.
+            ref: catalogReference(link), at: link.dataset.at, resultAt: hit.resultAt,
+            ...hit.card?.position,
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };
