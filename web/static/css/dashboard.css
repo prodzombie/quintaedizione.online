@@ -529,6 +529,19 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
   padding: 12px clamp(24px, 5vw, 68px) 40px;
   overflow-wrap: anywhere;
 }
+@media (min-width: 641px) {
+  /* Keep the frame still while switching tabs. A short single article
+     can use its natural height and leave the table in view around it. */
+  #desk-reader:has(article[data-catalog-resource]):not(:has(.catalog-tabs)) {
+    height: fit-content;
+    max-height: 90dvh;
+  }
+  .desk-reader-body:has(article[data-catalog-resource]):not(:has(.catalog-tabs)) { flex: 0 1 auto; }
+  #desk-reader:has(article:is([data-catalog-resource="alignments"], [data-catalog-resource="damage-types"],
+    [data-catalog-resource="skills"], [data-catalog-resource="languages"])) {
+    width: min(680px, calc(100vw - 64px));
+  }
+}
 @media (max-width: 640px) {
   #desk-reader { width: 100%; height: 100dvh; border-radius: 0; }
   .desk-reader-head { padding: 4px 8px; }

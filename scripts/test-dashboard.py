@@ -577,6 +577,21 @@ class Dashboard(unittest.TestCase):
                 self.assertTrue(reader.evaluate("el => el.scrollWidth <= el.clientWidth"))
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_short_definitions_fit_the_content_without_extra_tabs(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        reader = self.page.get_by_role("dialog")
+        for path in ("/catalog/damage-types/5.5e/fire", "/catalog/alignments/5e/lawful-good",
+                     "/catalog/skills/5.5e/acrobatics"):
+            self.page.goto(self.base + path, wait_until="domcontentloaded")
+            expect(reader.locator(".item-description")).to_be_visible()
+            expect(reader.get_by_role("tablist")).to_have_count(0)
+            body = reader.locator(".desk-reader-body").bounding_box()
+            article = reader.locator("article").bounding_box()
+            self.assertLessEqual(abs(body["height"] - article["height"]), 2, path)
+            self.assertLess(reader.bounding_box()["height"], 630, path)
+            expect(reader.get_by_role("button", name="Copia Markdown")).to_be_in_viewport()
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_catalog_tabs_keep_combat_facts_in_reach(self):
         path = self.base + "/catalog/monsters/5.5e/goblin-warrior"
         self.page.set_viewport_size({"width": 390, "height": 844})

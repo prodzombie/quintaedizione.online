@@ -44,6 +44,24 @@ article[data-catalog-resource] {
 .item-description :is(h2,h3):not(:first-child) { margin-top: var(--catalog-gap); }
 .item-description p, .item-description li { max-width: 72ch; text-wrap: pretty; }
 .item-description > :last-child { margin-bottom: 0; }
+:is([data-catalog-resource="damage-types"], [data-catalog-resource="alignments"]) .item-description {
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--catalog-accent);
+  font-size: 1.125rem;
+}
+[data-catalog-resource="alignments"] > .catalog-detail-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  border: 0;
+  padding-bottom: 0;
+  font-size: .875rem;
+  color: var(--color-text-secondary);
+}
+[data-catalog-resource="alignments"] > .catalog-detail-fields dt { margin: 0; }
+[data-catalog-resource="conditions"] .item-description p > strong:first-child {
+  color: var(--catalog-accent);
+}
 .item-description p > strong:first-child { color: var(--catalog-ink); }
 .item-description p + p:has(> strong:first-child) {
   margin-top: .875rem;
