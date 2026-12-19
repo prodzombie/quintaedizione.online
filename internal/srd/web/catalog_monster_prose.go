@@ -49,8 +49,29 @@ func (terms monsterTerms) ability(page catalogPage, raw any) models.CatalogDetai
 	return field
 }
 
-func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, source string, detail map[string]any) {
-	terms := monsterTerms{rolls: make(map[string]bool), links: make(map[string]string), names: make(map[string]string)}
+// Multiattacks refer to the regular actions. Their order is also the order of
+// the jump targets in turnDetails. Never guess which of two names is meant.
+func (terms monsterTerms) linkActions(items []any, current string) {
+	for i, raw := range items {
+		action, _ := raw.(map[string]any)
+		name, _ := action["name"].(string)
+		if name == "" {
+			// Incomplete entries may be skipped when building the list.
+			return
+		}
+		if name == current {
+			continue
+		}
+		name = strings.ToLower(name)
+		if _, exists := terms.names[name]; exists {
+			terms.names[name] = ""
+		} else {
+			terms.names[name] = fmt.Sprintf("#azione-%d", i)
+		}
+	}
+}
+
+func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, source string, detail map[string]any, terms monsterTerms) {
 	if casting, ok := detail["spellcasting"].(map[string]any); ok {
 		source = page.monsterSpells(entry, source, casting, terms)
 		delete(detail, "spellcasting")

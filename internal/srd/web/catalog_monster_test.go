@@ -233,3 +233,30 @@ func TestMonsterSpellsWithoutSlugsResolveOnlyUnambiguousNamesInTheirEdition(t *t
 		}
 	}
 }
+
+func TestMultiattackLinksTheChoicesInTheRule(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{
+		map[string]any{
+			"name":            "Multiattacco",
+			"description":     "L'aboleth effettua due attacchi Tentacolo e usa Consuma ricordi o Domina mente, se disponibili.",
+			"multiattackType": "actions",
+			"actions":         []any{map[string]any{"actionName": "Tentacolo", "count": "2", "type": "melee"}},
+			"actionOptions": map[string]any{"choose": 1, "type": "action", "from": map[string]any{"options": []any{
+				map[string]any{"optionType": "action", "actionName": "Consuma ricordi", "count": "1", "type": "special"},
+				map[string]any{"optionType": "action", "actionName": "Domina mente", "count": "1", "type": "special"},
+			}}},
+		},
+		map[string]any{"name": "Tentacolo", "description": "Un attacco."},
+		map[string]any{"name": "Consuma ricordi", "description": "Un effetto."},
+		map[string]any{"name": "Domina mente", "description": "Un altro effetto."},
+	}})
+	_, actions, _ := strings.Cut(article, `id="azione-0"`)
+	rule, _, _ := strings.Cut(actions, "</li>")
+	assertReadingOrder(t, rule, []string{
+		`due attacchi <a href="#azione-1">Tentacolo</a>`, `usa <a href="#azione-2">Consuma ricordi</a>`,
+		`o <a href="#azione-3">Domina mente</a>, se disponibili.`,
+	})
+	if strings.Contains(rule, "<dl") {
+		t.Fatal("the count and alternatives were repeated after the rule")
+	}
+}

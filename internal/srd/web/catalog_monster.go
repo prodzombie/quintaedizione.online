@@ -224,7 +224,14 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 				}
 			}
 			entry := models.CatalogMonsterTurnAction{Name: name, Usage: usage}
-			page.monsterRule(&entry, strings.Join(description, "\n\n"), detail)
+			terms := monsterTerms{rolls: make(map[string]bool), links: make(map[string]string), names: make(map[string]string)}
+			if len(description) > 0 && (detail["actions"] != nil || detail["actionOptions"] != nil) {
+				terms.linkActions(items, name)
+				delete(detail, "actions")
+				delete(detail, "actionOptions")
+				delete(detail, "multiattackType")
+			}
+			page.monsterRule(&entry, strings.Join(description, "\n\n"), detail, terms)
 			entry.Fields = page.fields(detail, false)
 			if name != "" || entry.Usage != "" || entry.DescriptionHTML != "" || len(entry.Fields)+len(entry.Rolls)+len(entry.SpellGroups) > 0 {
 				actions = append(actions, entry)
