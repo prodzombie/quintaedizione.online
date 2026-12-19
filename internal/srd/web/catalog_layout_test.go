@@ -44,3 +44,29 @@ func TestMonsterCombatKeepsAlternateArmorAndMovementBesideTheNumbers(t *testing.
 		}
 	}
 }
+
+func TestMonsterDefensesAndTraitsAreSeparateFromLegendaryActions(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{
+		"abilityScores":    map[string]any{"wisdom": 11, "strength": 9, "dexterity": 18},
+		"damageImmunities": []any{"fuoco"},
+		"proficiencies": []any{
+			map[string]any{"proficiency": map[string]any{"name": "Tiro salvezza: SAG"}},
+			map[string]any{"proficiency": map[string]any{"name": "Tiro salvezza: DES"}, "value": 7},
+		},
+		"legendaryActions": []any{map[string]any{"name": "Coda", "description": "Un colpo di coda."}},
+		"specialAbilities": []any{map[string]any{"name": "Scaglie", "description": "**Riduce** i danni."}},
+		"description":      "La tana del drago.",
+	})
+	assertReadingOrder(t, article, []string{
+		`data-catalog-panel="Azioni"`, "Azioni leggendarie", "Un colpo di coda.",
+		`data-catalog-panel="Statistiche"`, "Forza", ">9<", ">-1<", "Destrezza", ">18<", ">+4<",
+		"Saggezza", ">11<", ">+0<", "Tiri salvezza", "SAG", "DES +7", "Immunità ai danni", "fuoco",
+		`data-catalog-panel="Capacità"`, "Scaglie", "<strong>Riduce</strong>",
+		`data-catalog-panel="Descrizione"`, "La tana del drago.",
+	})
+	for _, value := range []string{"Un colpo di coda.", "Scaglie", "DES +7"} {
+		if strings.Count(article, value) != 1 {
+			t.Errorf("expected %q exactly once", value)
+		}
+	}
+}

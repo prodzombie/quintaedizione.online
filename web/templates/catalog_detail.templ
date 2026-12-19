@@ -70,36 +70,6 @@ templ CatalogArticle(data models.CatalogDetailData) {
 				@catalogFields(data.SpellCasting)
 			</section>
 		}
-		if data.MonsterCombat != nil {
-			@monsterCombat(data.MonsterCombat)
-		}
-		if data.MonsterTurn != nil {
-			@catalogPanel("actions", "Azioni") {
-				<section class="catalog-monster-turn" aria-labelledby="monster-turn-title">
-					<h2 id="monster-turn-title">Nel suo turno</h2>
-					<dl>
-						@turnOptions("Azione", "azione", data.MonsterTurn.Actions)
-						@turnOptions("Azione bonus", "bonus", data.MonsterTurn.BonusActions)
-						@turnOptions("Reazione", "reazione", data.MonsterTurn.Reactions)
-						if len(data.MonsterTurn.Skills) > 0 {
-							<div>
-								<dt>Competenze</dt>
-								<dd>
-									<ul>
-										for _, skill := range data.MonsterTurn.Skills {
-											<li>{ skill }</li>
-										}
-									</ul>
-								</dd>
-							</div>
-						}
-					</dl>
-					@turnDetails("Azioni", "azione", data.MonsterTurn.Actions)
-					@turnDetails("Azioni bonus", "bonus", data.MonsterTurn.BonusActions)
-					@turnDetails("Reazioni", "reazione", data.MonsterTurn.Reactions)
-				</section>
-			}
-		}
 		if data.ClassProgression != nil {
 			<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
 				<h2 id="class-progression-title">Progressione di classe</h2>
@@ -226,18 +196,8 @@ templ CatalogArticle(data models.CatalogDetailData) {
 					@templ.Raw(data.DescriptionHTML)
 				</div>
 			}
-		} else if data.ResourceType == "monsters" {
-			if len(data.Fields) > 0 {
-				@catalogPanel("stats", "Statistiche") {
-					@catalogFields(data.Fields)
-				}
-			}
-			if data.DescriptionHTML != "" {
-				@catalogPanel("description", "Descrizione") {
-					<div class="item-description">@templ.Raw(data.DescriptionHTML)
-</div>
-				}
-			}
+		} else if data.Monster != nil {
+			@monsterArticle(data.Monster, data.Fields, data.DescriptionHTML)
 		} else {
 			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
 				<div class="item-description">
@@ -257,23 +217,6 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
 		}
 	</article>
-}
-
-templ monsterCombat(combat *models.CatalogMonsterCombat) {
-	if combat.Identity != "" {
-		<p class="catalog-subtitle">{ combat.Identity }</p>
-	}
-	if len(combat.Stats) > 0 || len(combat.Notes) > 0 {
-		<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
-			<h2 id="monster-combat-title" class="sr-only">Statistiche di combattimento</h2>
-			@catalogStats(combat.Stats)
-			if len(combat.Notes) > 0 {
-				<div class="catalog-notes">
-					@catalogFields(combat.Notes)
-				</div>
-			}
-		</section>
-	}
 }
 
 templ catalogStats(stats []models.CatalogDetailField) {
@@ -300,8 +243,7 @@ templ catalogFields(fields []models.CatalogDetailField) {
 			for _, field := range fields {
 				<div>
 					<dt>{ field.Label }</dt>
-					<dd>@catalogFieldValue(field)
-</dd>
+					<dd>@catalogFieldValue(field)</dd>
 				</div>
 			}
 		</dl>
@@ -318,61 +260,9 @@ templ catalogFieldValue(field models.CatalogDetailField) {
 	if len(field.Items) > 0 {
 		<ul>
 			for _, item := range field.Items {
-				<li>@catalogFieldValue(item)
-</li>
+				<li>@catalogFieldValue(item)</li>
 			}
 		</ul>
-	}
-}
-
-// A single short bonus action can be read in full beside its timing.
-// Leave longer rules intact below the list of options.
-func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
-	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields) == 0 && len(actions[0].DescriptionHTML) <= 160
-}
-
-templ turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) {
-	if len(actions) > 0 {
-		<div>
-			<dt>{ label }</dt>
-			<dd>
-				if inlineBonus(group, actions) {
-					<strong>{ actions[0].Name }</strong>
-					@templ.Raw(actions[0].DescriptionHTML)
-				} else {
-					<ul>
-						for i, action := range actions {
-							<li>
-								<a href={ "#" + group + "-" + strconv.Itoa(i) }>
-									if action.Name != "" {
-										{ action.Name }
-									} else {
-										{ label } { strconv.Itoa(i + 1) }
-									}
-								</a>
-							</li>
-						}
-					</ul>
-				}
-			</dd>
-		</div>
-	}
-}
-
-templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnAction) {
-	if len(actions) > 0 && !inlineBonus(group, actions) {
-		<section class="catalog-turn-details">
-			<h3>{ heading }</h3>
-			<ul>
-				for i, action := range actions {
-					<li id={ group + "-" + strconv.Itoa(i) }>
-						<strong>{ action.Name }</strong>
-						@templ.Raw(action.DescriptionHTML)
-						@catalogFields(action.Fields)
-					</li>
-				}
-			</ul>
-		</section>
 	}
 }
 

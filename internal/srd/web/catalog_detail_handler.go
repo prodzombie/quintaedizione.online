@@ -81,6 +81,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
+	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	displayFields := detail.Fields
 	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
 		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
@@ -92,9 +93,8 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		}
 	}
 	if detail.ResourceType == "monsters" {
-		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
-		displayFields = withoutFields(detail.Fields, "actions", "bonusActions", "reactions", "proficiencies")
-		data.MonsterCombat = catalogMonsterCombat(displayFields, edition)
+		displayFields = maps.Clone(detail.Fields)
+		data.Monster = page.monster(displayFields)
 	}
 	if detail.ResourceType == "classes" {
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
@@ -116,7 +116,6 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 			displayFields = withoutFields(detail.Fields, "class", "features", "progression")
 		}
 	}
-	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	if detail.ResourceType == "spells" {
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
@@ -503,60 +502,6 @@ func classEventFeatureIDs(value any) []any {
 		}
 	}
 	return nil
-}
-
-func catalogMonsterTurn(fields map[string]any, edition, slug string) *models.CatalogMonsterTurn {
-	turn := &models.CatalogMonsterTurn{}
-	page := catalogPage{edition: edition, kind: "monsters", slug: slug}
-	turn.Actions = monsterActions(fields["actions"], page)
-	turn.BonusActions = monsterActions(fields["bonusActions"], page)
-	turn.Reactions = monsterActions(fields["reactions"], page)
-	if proficiencies, ok := fields["proficiencies"].([]any); ok {
-		for _, raw := range proficiencies {
-			item, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			proficiency, _ := item["proficiency"].(map[string]any)
-			name, _ := proficiency["name"].(string)
-			if strings.HasPrefix(name, "Abilità: ") {
-				name = strings.TrimPrefix(name, "Abilità: ")
-			}
-			if value := item["value"]; value != nil && name != "" {
-				turn.Skills = append(turn.Skills, name+" "+signedMonsterBonus(value))
-			}
-		}
-	}
-	if len(turn.Actions)+len(turn.BonusActions)+len(turn.Reactions)+len(turn.Skills) == 0 {
-		return nil
-	}
-	return turn
-}
-
-func signedMonsterBonus(value any) string {
-	text := fmt.Sprint(value)
-	if strings.HasPrefix(text, "-") || text == "0" {
-		return text
-	}
-	return "+" + text
-}
-
-func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnAction {
-	items, _ := value.([]any)
-	var actions []models.CatalogMonsterTurnAction
-	for _, raw := range items {
-		if action, ok := raw.(map[string]any); ok {
-			name, _ := action["name"].(string)
-			description := readableDescriptionParagraphs(action["description"])
-			detail := withoutFields(action, "name", "description")
-			projectedFields := page.fields(detail, false)
-			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
-				source := strings.Join(description, "\n\n")
-				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
-			}
-		}
-	}
-	return actions
 }
 
 // Move the displayed casting facts out of the generic groups. Work on

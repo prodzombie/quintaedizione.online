@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
@@ -9,9 +10,59 @@ import (
 
 // Work on the display copy. Conditional armor, movement modes and dice belong
 // next to the four numbers, without changing the source used by the exports.
-func catalogMonsterCombat(fields map[string]any, edition string) *models.CatalogMonsterCombat {
-	page := catalogPage{edition: edition, kind: "monsters"}
-	var combat models.CatalogMonsterCombat
+func (page catalogPage) monster(fields map[string]any) *models.CatalogMonster {
+	var combat models.CatalogMonster
+	page.combatStats(fields, &combat)
+
+	if raw, ok := fields["abilityScores"].(map[string]any); ok {
+		scores := withoutFields(raw)
+		for _, key := range []string{"strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"} {
+			score, err := strconv.Atoi(fmt.Sprint(raw[key]))
+			if err != nil || score < 1 || score > 30 {
+				continue
+			}
+			// Halve before subtracting five so odd low scores round down.
+			combat.Scores = append(combat.Scores, models.CatalogAbility{
+				Name: catalogFieldLabels[key], Score: score, Modifier: fmt.Sprintf("%+d", score/2-5),
+			})
+			delete(scores, key)
+		}
+		fields["abilityScores"] = scores
+	}
+	for key, dst := range map[string]*[]models.CatalogMonsterTurnAction{
+		"actions": &combat.Actions, "bonusActions": &combat.BonusActions, "reactions": &combat.Reactions,
+		"legendaryActions": &combat.Legendary, "specialAbilities": &combat.Traits,
+	} {
+		if actions := monsterActions(fields[key], page); len(actions) > 0 {
+			*dst = actions
+			delete(fields, key)
+		}
+	}
+	if proficiencies, ok := fields["proficiencies"].([]any); ok {
+		var remaining []any
+		for _, raw := range proficiencies {
+			item, _ := raw.(map[string]any)
+			proficiency, _ := item["proficiency"].(map[string]any)
+			name, _ := proficiency["name"].(string)
+			if name == "" {
+				remaining = append(remaining, raw)
+				continue
+			}
+			if value := item["value"]; value != nil {
+				name += " " + signedMonsterBonus(value)
+			}
+			if save, ok := strings.CutPrefix(name, "Tiro salvezza: "); ok {
+				combat.Saves = append(combat.Saves, save)
+			} else {
+				combat.Skills = append(combat.Skills, strings.TrimPrefix(name, "Abilità: "))
+			}
+		}
+		fields["proficiencies"] = remaining
+	}
+	return &combat
+}
+
+func (page catalogPage) combatStats(fields map[string]any, combat *models.CatalogMonster) {
 	var identity []string
 	for _, key := range []string{"type", "subtype", "size", "alignment"} {
 		if value, ok := fields[key].(string); ok && value != "" {
@@ -102,5 +153,30 @@ func catalogMonsterCombat(fields map[string]any, edition string) *models.Catalog
 		stat("GS", rating)
 		delete(fields, "challengeRating")
 	}
-	return &combat
+}
+
+func signedMonsterBonus(value any) string {
+	text := fmt.Sprint(value)
+	if strings.HasPrefix(text, "-") || text == "0" {
+		return text
+	}
+	return "+" + text
+}
+
+func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnAction {
+	items, _ := value.([]any)
+	var actions []models.CatalogMonsterTurnAction
+	for _, raw := range items {
+		if action, ok := raw.(map[string]any); ok {
+			name, _ := action["name"].(string)
+			description := readableDescriptionParagraphs(action["description"])
+			detail := withoutFields(action, "name", "description")
+			projectedFields := page.fields(detail, false)
+			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
+				source := strings.Join(description, "\n\n")
+				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
+			}
+		}
+	}
+	return actions
 }

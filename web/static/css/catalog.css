@@ -359,3 +359,20 @@ article[data-catalog-resource] {
   .catalog-class-progressions td::before { content: attr(data-label); font-size: .875rem; font-weight: 600; }
   .catalog-class-progressions td:not(:has(li)) { display: none; }
 }
+
+.catalog-scores {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem .25rem;
+  margin-bottom: var(--catalog-gap);
+  padding-block: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--catalog-tint);
+  text-align: center;
+}
+.catalog-scores dt { font-size: .8125rem; font-weight: 600; }
+.catalog-scores dd { margin: .25rem 0 0; }
+.catalog-scores strong { color: var(--catalog-accent); margin-left: .35rem; }
+@media (max-width: 800px) {
+  .catalog-scores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -17,8 +17,7 @@ type CatalogDetailData struct {
 	SpellResolution       *CatalogSpellResolution
 	SpellArea             string
 	SpellCasting          []CatalogDetailField
-	MonsterCombat         *CatalogMonsterCombat
-	MonsterTurn           *CatalogMonsterTurn
+	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
 	ClassHitDie           string
 	SubclassProgression   *CatalogSubclassProgression
@@ -44,17 +43,24 @@ type CatalogSpellDamageLevel struct {
 	Damage string
 }
 
-type CatalogMonsterCombat struct {
-	Identity string
-	Stats    []CatalogDetailField
-	Notes    []CatalogDetailField
-}
-
-type CatalogMonsterTurn struct {
+type CatalogMonster struct {
+	Identity     string
+	Stats        []CatalogDetailField
+	Notes        []CatalogDetailField
+	Scores       []CatalogAbility
+	Saves        []string
+	Traits       []CatalogMonsterTurnAction
+	Legendary    []CatalogMonsterTurnAction
 	Actions      []CatalogMonsterTurnAction
 	BonusActions []CatalogMonsterTurnAction
 	Reactions    []CatalogMonsterTurnAction
 	Skills       []string
+}
+
+type CatalogAbility struct {
+	Name     string
+	Score    int
+	Modifier string
 }
 
 type CatalogMonsterTurnAction struct {
