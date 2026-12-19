@@ -16,7 +16,14 @@ import (
 // spacing and wording even when the API gives a compact roll such as 1d6+2.
 const diceExpression = `\d+d\d+(?:\s*[+−-]\s*\d+)?`
 
-var monsterToken = regexp.MustCompile(`(?i)\b(?:fallimento|successo|colpito):|\bCD \d+\b|\b\d+\s*\(` + diceExpression + `\)|\b` + diceExpression + `\b|[+−-]\d+\b|\b(\d+) dann[oi]\b|\bCD del tiro salvezza sull['’]incantesimo (\d+)\b|\pL+`)
+var monsterToken = regexp.MustCompile(`(?i)\b(?:fallimento|successo|colpito):` +
+	`|\bCD \d+\b|[+−-]\d+\b` +
+	`|\b\d+\s*\(` + diceExpression + `\)|\b` + diceExpression + `\b` +
+	`|\b(\d+) dann[oi]\b` +
+	`|\bCD del tiro salvezza sull['’]incantesimo (\d+)\b` +
+	`|\pL+`)
+
+var printedAttack = regexp.MustCompile(`(?i)\btiro per colpire[^:.]*:\s*[+−-]\d+|[+−-]\d+ al tiro per colpire\b`)
 
 var damagePlurals = map[string]string{
 	"contundente": "contundenti", "perforante": "perforanti", "tagliente": "taglienti",
@@ -24,9 +31,11 @@ var damagePlurals = map[string]string{
 }
 
 type monsterTerms struct {
-	rolls map[string]bool
-	links map[string]string
-	names map[string]string
+	rolls         map[string]bool
+	links         map[string]string
+	names         map[string]string
+	printedDC     bool
+	printedDamage int
 }
 
 func rollKey(text string) string {
@@ -162,17 +171,15 @@ func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, sour
 		}
 	}
 
-	// Some entries give a rule without its rolls, or only structured data.
+	// Supplement missing rolls only. In a few entries the numeric fields
+	// disagree with the printed rule, which remains the source for display.
 	var missing []models.CatalogDetailField
-	if bonus != "" && !terms.rolls[bonus] {
+	if bonus != "" && !terms.rolls[bonus] && !printedAttack.MatchString(source) && (bonus != "0" || source == "") {
 		missing = append(missing, models.CatalogDetailField{Label: "Per colpire", Value: bonus})
 	}
 	if save.Value != "" || save.Prefix != "" {
 		delete(detail, "dc")
-		seen := terms.rolls[rollKey(save.Prefix)]
-		if save.Prefix == "" {
-			seen = strings.Contains(source, save.Value)
-		}
+		seen := terms.rolls[rollKey(save.Prefix)] || (save.Prefix == "" || terms.printedDC) && strings.Contains(source, save.Value)
 		if !seen {
 			save.Label = "Tiro salvezza"
 			missing = append(missing, save)
@@ -185,7 +192,7 @@ func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, sour
 		delete(detail, "damage")
 		var remaining []models.CatalogDetailField
 		for _, field := range dice {
-			if !terms.rolls[rollKey(field.Prefix)] {
+			if terms.printedDamage < len(dice) && !terms.rolls[rollKey(field.Prefix)] {
 				remaining = append(remaining, field)
 			}
 		}
@@ -214,7 +221,7 @@ func (terms monsterTerms) namedLink(text string) (int, string) {
 
 // Decorate only Markdown text. The same renderer still escapes all content,
 // sanitizes links and leaves existing links, code and image labels alone.
-func (terms monsterTerms) decorate(parent ast.Node) {
+func (terms *monsterTerms) decorate(parent ast.Node) {
 	switch parent.(type) {
 	case *ast.Link, *ast.Image:
 		return
@@ -239,6 +246,12 @@ func (terms monsterTerms) decorate(parent ast.Node) {
 			}
 			word := source[start:end]
 			key := rollKey(word)
+			switch {
+			case strings.HasPrefix(word, "CD "):
+				terms.printedDC = true
+			case strings.HasPrefix(source[end:], " dann") && (span[2] >= 0 || strings.HasSuffix(word, ")")):
+				terms.printedDamage++
+			}
 			if span[4] >= 0 { // Only the number in a long spell save DC.
 				start = span[4]
 				key = "CD" + source[start:end]

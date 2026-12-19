@@ -319,3 +319,32 @@ func TestMissingConditionalRollRetainsItsSavingThrow(t *testing.T) {
 		}
 	}
 }
+
+func TestConflictingCatalogRollsNeverAppendASecondRule(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{
+		map[string]any{
+			"name": "Morso", "attackBonus": 7,
+			"description": "Attacco con arma da mischia: +17 al tiro per colpire, un bersaglio.",
+		},
+		map[string]any{
+			"name": "Artiglio", "attackBonus": 6,
+			"description": "Tiro per colpire in mischia: +8, portata 1,5 m.",
+		},
+		map[string]any{
+			"name": "Attacco d'ala", "description": "Un tiro salvezza su Destrezza con CD 21.",
+			"dc": map[string]any{"dcValue": 22, "dcType": map[string]any{"slug": "dex", "name": "DES"}},
+		},
+		map[string]any{
+			"name": "Squarcio", "description": "Colpito: 17 (2d6 + 8) danni taglienti più 10 (3d6) danni da veleno.",
+			"damage": []any{
+				map[string]any{"damageDice": "2d8+8", "damageType": map[string]any{"slug": "slashing", "name": "Tagliente"}},
+				map[string]any{"damageDice": "3d6", "damageType": map[string]any{"slug": "poison", "name": "Veleno"}},
+			},
+		},
+		map[string]any{"name": "Movimento", "description": "Il vampiro si muove.", "attackBonus": 0},
+	}})
+	assertReadingOrder(t, article, []string{"+17", "+8", "CD 21", "17 (2d6 + 8)", "10 (3d6)", "Il vampiro si muove."})
+	if strings.Contains(article, "catalog-notes") || strings.Contains(article, "catalog-detail-fields") {
+		t.Fatal("a conflicting roll or unused zero appeared under the rule")
+	}
+}
