@@ -2,7 +2,6 @@ package web
 
 import (
 	"fmt"
-	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -11,14 +10,13 @@ import (
 )
 
 // Work on copies so the exports retain the original nested fields.
-func (d catalogPage) spellCasting(data *models.CatalogDetailData, fields map[string]any) map[string]any {
-	remaining := maps.Clone(fields)
+func (d catalogPage) spellCasting(data *models.CatalogDetailData, remaining map[string]any) {
 	targeting := copyGroup(remaining, "targeting")
 	delete(targeting, "areaOfEffect") // Only expose the verified measurement in SpellArea.
 	casting := copyGroup(remaining, "casting")
 	duration := copyGroup(remaining, "duration")
 	if d.edition == "5e" {
-		separateSpellDuration(duration, remaining, data.DescriptionParagraphs)
+		separateSpellDuration(duration, remaining, data)
 	}
 	data.SpellBasics = d.take(remaining, "level", "school")
 	data.SpellBasics = append(data.SpellBasics, d.take(duration, "concentration")...)
@@ -51,13 +49,13 @@ func (d catalogPage) spellCasting(data *models.CatalogDetailData, fields map[str
 		facts = append(facts, text...)
 	}
 	data.SpellCasting = append(facts, d.take(remaining, "classes", "subclasses", "casting", "duration")...)
-	return remaining
 }
 
 // Some 2014 records append the whole effect to the duration. Compare the
 // complete prose (with or without the separate Markdown tables) before
 // removing anything. Some records supply the higher-level rule only here.
-func separateSpellDuration(duration, fields map[string]any, paragraphs []string) {
+func separateSpellDuration(duration, fields map[string]any, data *models.CatalogDetailData) {
+	paragraphs := data.DescriptionParagraphs
 	raw, _ := duration["text"].(string)
 	if raw == "" || len(paragraphs) == 0 {
 		return
@@ -88,6 +86,28 @@ func separateSpellDuration(duration, fields map[string]any, paragraphs []string)
 			}
 		}
 		duration["text"] = value
+		return
+	}
+	// A 2014 table can interrupt a sentence (e.g. Reincarnazione). Restore
+	// the intervening clause only if both the introduction and every row
+	// through to the end of the spell match the second copy.
+	if higher != "" {
+		return
+	}
+	for i, line := range paragraphs {
+		if i == 0 || !strings.HasPrefix(line, "|") || i+1 >= len(paragraphs) || !strings.HasPrefix(paragraphs[i+1], "|---") {
+			continue
+		}
+		before := plain(strings.Join(paragraphs[:i], " "))
+		after := plain(strings.Join(paragraphs[i:], " "))
+		prefix, matched := strings.CutSuffix(plain(body), " "+after)
+		value, missing, found := strings.Cut(prefix, " "+before+" ")
+		if !matched || !found || value == "" || missing == "" {
+			continue
+		}
+		duration["text"] = value
+		display := strings.Join(paragraphs[:i], "\n\n") + " " + missing + "\n\n" + strings.Join(paragraphs[i:], "\n\n")
+		data.DescriptionHTML = renderCatalogProse(display)
 		return
 	}
 }

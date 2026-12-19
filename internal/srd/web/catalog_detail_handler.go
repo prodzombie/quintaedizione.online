@@ -132,7 +132,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	case "spells":
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
-		displayFields = page.spellCasting(&data, displayFields)
+		page.spellCasting(&data, displayFields)
 		page.spellEffects(&data, displayFields)
 	}
 	data.Fields = page.fields(displayFields, true)

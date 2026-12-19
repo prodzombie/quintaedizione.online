@@ -362,3 +362,18 @@ func TestEquipmentIndexGroupsMembersByTheirDestination(t *testing.T) {
 		t.Error("empty magic item tab")
 	}
 }
+
+func TestLegacyDurationPreservesAClauseMissingBeforeTheTable(t *testing.T) {
+	fields := map[string]any{
+		"description": []any{"Nasce un corpo. Il GM tira un", "| d100 | Forma |", "|---|---|", "| 01–10 | Elfo |", "La creatura ricorda."},
+		"duration":    map[string]any{"text": "Istantanea Nasce un corpo. Il GM tira un d100 o sceglie. d100 Forma 01–10 Elfo La creatura ricorda."},
+	}
+	data := catalogDetailPageData(catalog.Detail{ResourceType: "spells", Complete: true, Fields: fields}, "5e")
+	if len(data.SpellCasting) != 1 || data.SpellCasting[0].Value != "Istantanea" {
+		t.Errorf("duration includes a table: %+v", data.SpellCasting)
+	}
+	assertReadingOrder(t, data.DescriptionHTML, []string{"Il GM tira un d100 o sceglie.", "<table>", "Elfo", "La creatura ricorda."})
+	if !strings.Contains(data.JSON, "Istantanea Nasce un corpo.") || strings.Contains(data.Description, "o sceglie.") {
+		t.Error("original fields changed")
+	}
+}
