@@ -304,7 +304,7 @@ article[data-catalog-resource] {
 .catalog-turn-details li > dl { margin-top: .5rem; }
 .catalog-action-spells {
   display: grid;
-  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
+  grid-template-columns: fit-content(14rem) minmax(0, 1fr);
   gap: .5rem 1rem;
   margin: 0;
   line-height: 1.55;

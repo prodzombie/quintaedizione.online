@@ -151,7 +151,7 @@ templ monsterSpellGroups(groups []models.CatalogMonsterSpellGroup) {
 		<dl class="catalog-action-spells">
 			for _, group := range groups {
 				<div>
-					<dt>{ group.Label }</dt>
+					<dt>{ group.Label }:</dt>
 					<dd>
 						@templ.Raw(group.DescriptionHTML)
 						for i, spell := range group.Spells {

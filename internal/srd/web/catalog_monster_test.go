@@ -122,9 +122,9 @@ func TestMageCastsFromOneLinkedListWithTheOriginalNotes(t *testing.T) {
 	}
 	assertReadingOrder(t, article, []string{
 		"<strong>Incantesimi</strong>", "V, S, M", "Il mago lancia", `href="/catalog/ability-scores/5.5e/int">Intelligenza</a>`, "<strong>14</strong>",
-		"<dt>1/giorno ciascuno</dt>", `href="/catalog/spells/5.5e/cone-of-cold">Cono di freddo</a>`, `href="/catalog/spells/5.5e/fly">volare</a>`,
-		"<dt>2/giorno ciascuno</dt>", `href="/catalog/spells/5.5e/invisibility">Invisibilità</a>`, `href="/catalog/spells/5.5e/fireball">palla di fuoco</a> (di 4º livello)`,
-		"<dt>A volontà</dt>", `href="/catalog/spells/5.5e/mage-armor">Armatura magica</a> (inclusa nella CA)`, `href="/catalog/spells/5.5e/light">luce</a>`,
+		"<dt>1/giorno ciascuno:</dt>", `href="/catalog/spells/5.5e/cone-of-cold">Cono di freddo</a>`, `href="/catalog/spells/5.5e/fly">volare</a>`,
+		"<dt>2/giorno ciascuno:</dt>", `href="/catalog/spells/5.5e/invisibility">Invisibilità</a>`, `href="/catalog/spells/5.5e/fireball">palla di fuoco</a> (di 4º livello)`,
+		"<dt>A volontà:</dt>", `href="/catalog/spells/5.5e/mage-armor">Armatura magica</a> (inclusa nella CA)`, `href="/catalog/spells/5.5e/light">luce</a>`,
 	})
 	if strings.Count(article, "/catalog/spells/") != 6 || strings.Count(article, "A volontà") != 1 {
 		t.Fatal("expected one occurrence of each spell and frequency")
@@ -145,7 +145,7 @@ func TestMonsterSlotLevelsUseThePreparedSpellsEvenWhenTheTextRepeatsCantrips(t *
 		},
 	}}})
 	assertReadingOrder(t, article, []string{
-		"<dt>Trucchetti (a volontà)</dt>", "/light", "<dt>1° livello (4 slot)</dt>", "/shield", "<dt>2° livello (3 slot)</dt>", "/misty-step",
+		"<dt>Trucchetti (a volontà):</dt>", "/light", "<dt>1° livello (4 slot):</dt>", "/shield", "<dt>2° livello (3 slot):</dt>", "/misty-step",
 	})
 	if strings.Count(strings.ToLower(article), "luce") != 1 {
 		t.Fatal("cantrips repeated as first-level spells")
@@ -362,5 +362,20 @@ func TestSavingThrowPrecedesAnOutcomeOnlyRule(t *testing.T) {
 	})
 	if len(action.Rolls)+len(action.Fields) != 0 || entry["description"] != description {
 		t.Fatal("the missing save should be supplied only to the reading text")
+	}
+}
+
+func TestPinnedSpellPassageSpansItsUsageAndName(t *testing.T) {
+	const phrase = "A volontà: luce"
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{map[string]any{
+		"name": "Incantesimi", "description": "Il mago può lanciare: " + phrase,
+		"spellcasting": map[string]any{"spells": []any{map[string]any{"name": "Luce", "slug": "light"}}},
+	}}})
+	marked := highlightPassage(article, passageSection{}, passageLocator{}, phrase)
+	if !strings.Contains(marked, "<mark>A volontà:</mark>") || !strings.Contains(marked, `/light"><mark>luce</mark></a>`) {
+		t.Fatal("the saved passage must still match across the group label and the linked spell")
+	}
+	if strings.Count(marked, "/catalog/spells/5.5e/light") != 1 {
+		t.Fatal("the spell's usage is already specified in the text")
 	}
 }

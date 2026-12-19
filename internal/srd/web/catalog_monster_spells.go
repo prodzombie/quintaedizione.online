@@ -104,7 +104,9 @@ func monsterSpellLists(source string, spells []any, slots map[string]any, page c
 			return strings.EqualFold(key, label)
 		})
 		if index < 0 {
-			if strings.Contains(strings.ToLower(intro), strings.ToLower(name)) {
+			// A frequency may be supplied only by the prose. The existing
+			// mention gets its link without creating a second list.
+			if strings.Contains(strings.ToLower(source), strings.ToLower(name)) {
 				continue
 			}
 			index = len(groups)
