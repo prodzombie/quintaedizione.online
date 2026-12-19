@@ -287,6 +287,12 @@ function dashboardReader(dialog, handlers) {
         closing = false;
         rememberPosition();
         const state = event.state?.reader;
+        // Closing a bookmark replaces it with the dashboard. Forward now
+        // opens its first linked detail with the dashboard behind it.
+        if (!dialog.open && state?.depth === 1 && state.parentTitle) {
+            delete state.parentTitle;
+            history.replaceState({ reader: state }, '');
+        }
         if (state) read(state);
         else if (dialog.open) hide();
     });

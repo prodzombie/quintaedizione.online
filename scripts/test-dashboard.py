@@ -858,6 +858,23 @@ class Dashboard(unittest.TestCase):
         expect(self.page).to_have_url(self.base + "/?edition=5.5e")
         expect(self.query).to_be_focused()
 
+    def test_forward_after_closing_a_bookmark_reopens_the_link_as_the_first_detail(self):
+        reader = self.open_mage_bookmark()
+        reader.get_by_role("link", name="Palla di fuoco").click()
+        reader.get_by_role("button", name="Torna a Mago").click()
+        expect(reader.locator("h1")).to_have_text("Mago")
+        reader.get_by_label("Chiudi dettaglio").click()
+        expect(reader).to_be_hidden()
+        self.page.go_forward()
+        expect(reader.locator("h1")).to_have_text("Palla di fuoco")
+        expect(reader.get_by_label("Chiudi dettaglio")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        reader.get_by_role("button", name="Fissa", exact=True).click()
+        expect(reader.get_by_role("button", name="Fissata")).to_be_disabled()
+        self.page.keyboard.press("Escape")
+        expect(reader).to_be_hidden()
+        expect(self.page).to_have_url(self.base + "/?edition=5.5e")
+
     def test_reader_back_names_the_previous_detail_even_on_a_phone(self):
         name = "Mago del consiglio delle sette torri di cristallo"
         reader = self.open_mage_bookmark(name)
