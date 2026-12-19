@@ -2699,6 +2699,28 @@ class Dashboard(unittest.TestCase):
             expect(self.page.locator(f'#landing-search-results a[href="{href}"]')).to_have_count(1)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_long_rule_index_opens_the_chosen_heading_after_reload(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        path = self.base + "/catalog/rules/5.5e/combat"
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        index = reader.get_by_role("tab", name="Indice")
+        expect(index).to_have_count(1, timeout=1500)
+        index.click()
+        jump = reader.get_by_role("link", name="Effettuare un attacco", exact=True)
+        fragment = jump.get_attribute("href")
+        jump.click()
+        expect(self.page).to_have_url(path + fragment)
+        for reload in (False, True):
+            if reload:
+                self.page.reload(wait_until="domcontentloaded")
+            expect(reader.get_by_role("tab", name="Regola")).to_have_attribute("aria-selected", "true")
+            heading = reader.locator(fragment)
+            expect(heading).to_be_in_viewport()
+            tabs = reader.get_by_role("tablist").bounding_box()
+            self.assertGreaterEqual(heading.bounding_box()["y"], tabs["y"] + tabs["height"] - 1)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_travel_table_scrolls_without_splitting_terrain_names(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(self.base + "/catalog/rules/5.5e/travel-pace", wait_until="domcontentloaded")

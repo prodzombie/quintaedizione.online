@@ -431,6 +431,10 @@ article[data-catalog-resource] {
 .catalog-feature:target { border-color: var(--catalog-accent); }
 .catalog-feature:focus-visible { outline-offset: .25rem; }
 #catalog-rule > .item-description + dl { margin-top: var(--catalog-gap); }
+#catalog-index ol { margin: 0; padding-left: 1.75rem; }
+#catalog-index li { padding-left: .5rem; margin: 0; }
+#catalog-index li::marker { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+#catalog-index a,
 #catalog-sections a,
 [data-catalog-resource="equipment-categories"] .catalog-detail-fields li > a,
 #catalog-variants li > a {
@@ -440,7 +444,7 @@ article[data-catalog-resource] {
   border-bottom: 1px solid var(--catalog-rule);
   text-decoration: none;
 }
-:is(#catalog-sections, [data-catalog-resource="equipment-categories"], #catalog-variants) li > a:is(:hover, :focus-visible) {
+:is(#catalog-index, #catalog-sections, [data-catalog-resource="equipment-categories"], #catalog-variants) li > a:is(:hover, :focus-visible) {
   background: var(--catalog-tint);
   text-decoration: underline;
 }

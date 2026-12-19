@@ -6,8 +6,33 @@ function catalogReference({ pathname, search }) {
     return parent ? pathname + '?' + new URLSearchParams({ class_slug: parent }) : pathname;
 }
 
+// The 2014 rule tree supplies separate child entries. Long 2024 chapters
+// instead have headings in the same article. Reuse their shareable anchors.
+function catalogRuleIndex(body) {
+    const rule = body.querySelector('[data-catalog-resource="rules"] > #catalog-rule');
+    if (!rule) return;
+    const headings = rule.querySelectorAll('.item-description h2[id]');
+    if (headings.length < 3) return;
+    const index = document.createElement('div');
+    index.id = 'catalog-index';
+    index.dataset.catalogPanel = 'Indice';
+    const list = document.createElement('ol');
+    for (const heading of headings) {
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent.replace(/#$/, '').trim();
+        heading.tabIndex = -1;
+        const item = document.createElement('li');
+        item.append(link);
+        list.append(item);
+    }
+    index.append(list);
+    rule.after(index);
+}
+
 // Without enhancement each panel is an ordinary part of the article.
 function catalogTabs(body, target, onChange) {
+    catalogRuleIndex(body);
     const panels = Array.from(body.querySelectorAll('article > [data-catalog-panel]'));
     if (panels.length < 2) return;
 
@@ -256,6 +281,7 @@ function dashboardReader(dialog, handlers) {
             const target = document.getElementById(link.hash.slice(1));
             if (!target || !body.contains(target)) return;
             revealPanel?.(target);
+            if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
             const panel = target.closest('[data-catalog-panel]')?.id;
             history.replaceState({ reader: { ...history.state.reader, panel, top: undefined } }, '', link.hash);
             target.focus({ preventScroll: true });
