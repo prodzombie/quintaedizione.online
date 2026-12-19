@@ -2756,6 +2756,31 @@ class Dashboard(unittest.TestCase):
         expect(subclass).to_be_in_viewport()
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_mobile_tabs_fit_and_leave_the_selected_feature_visible(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(self.base + "/catalog/classes/5.5e/wizard", wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        tabs = reader.get_by_role("tablist")
+        expect(tabs.get_by_role("tab")).to_have_count(4)
+        for width in (390, 320, 768):
+            self.page.set_viewport_size({"width": width, "height": 844})
+            self.assertTrue(tabs.evaluate("el => el.scrollWidth <= el.clientWidth"), width)
+            for tab in tabs.get_by_role("tab").all():
+                expect(tab).to_be_in_viewport(ratio=1)
+                self.assertGreaterEqual(tab.bounding_box()["height"], 44)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        reader.get_by_role("tab", name="Competenze").click()
+        expect(reader.get_by_role("heading", name="Competenze iniziali")).to_be_visible()
+        expect(reader.get_by_role("heading", name="Multiclasse")).to_be_visible()
+        reader.get_by_role("tab", name="Progressione").click()
+        link = reader.locator('.catalog-class-progressions a[href^="#class-feature-"]').nth(5)
+        target = reader.locator(link.get_attribute("href"))
+        link.click()
+        expect(target).to_be_in_viewport()
+        bar = tabs.bounding_box()
+        self.assertGreaterEqual(target.bounding_box()["y"], bar["y"] + bar["height"] - 1)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V06_wizard_level_labels_stay_with_their_slots(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.set_default_timeout(12000)
