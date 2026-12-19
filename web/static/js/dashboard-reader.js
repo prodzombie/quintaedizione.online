@@ -6,6 +6,90 @@ function catalogReference({ pathname, search }) {
     return parent ? pathname + '?' + new URLSearchParams({ class_slug: parent }) : pathname;
 }
 
+// The 2014 rule tree supplies separate child entries. Long 2024 chapters
+// instead have headings in the same article. Reuse their shareable anchors.
+function catalogRuleIndex(body) {
+    const rule = body.querySelector('[data-catalog-resource="rules"] > #catalog-rule');
+    if (!rule) return;
+    const headings = rule.querySelectorAll('.item-description h2[id]');
+    if (headings.length < 3) return;
+    const index = document.createElement('div');
+    index.id = 'catalog-index';
+    index.dataset.catalogPanel = 'Indice';
+    const list = document.createElement('ol');
+    for (const heading of headings) {
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent.replace(/#$/, '').trim();
+        heading.tabIndex = -1;
+        const item = document.createElement('li');
+        item.append(link);
+        list.append(item);
+    }
+    index.append(list);
+    rule.after(index);
+}
+
+// Without enhancement each panel is an ordinary part of the article.
+function catalogTabs(body, target, onChange) {
+    catalogRuleIndex(body);
+    const panels = Array.from(body.querySelectorAll('article > [data-catalog-panel]'));
+    if (panels.length < 2) return;
+
+    const list = document.createElement('div');
+    list.className = 'catalog-tabs';
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', 'Sezioni della voce');
+    panels[0].before(list);
+
+    function select(index, focus) {
+        panels.forEach((panel, i) => {
+            panel.hidden = i !== index;
+            tabs[i].setAttribute('aria-selected', String(i === index));
+            tabs[i].tabIndex = i === index ? 0 : -1;
+        });
+        if (focus) {
+            body.scrollTop = 0;
+            tabs[index].focus({ preventScroll: true });
+            onChange(panels[index].id);
+        }
+        tabs[index].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
+
+    const tabs = panels.map((panel, index) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.textContent = panel.dataset.catalogPanel;
+        tab.id = panel.id + '-tab';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-controls', panel.id);
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', tab.id);
+        panel.tabIndex = 0;
+        tab.addEventListener('click', () => select(index, true));
+        tab.addEventListener('keydown', event => {
+            if (event.altKey || event.metaKey || event.ctrlKey) return;
+            const count = panels.length;
+            const next = {
+                ArrowLeft: (index + count - 1) % count,
+                ArrowRight: (index + 1) % count,
+                Home: 0, End: count - 1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            select(next, true);
+        });
+        list.append(tab);
+        return tab;
+    });
+    function reveal(node) {
+        const index = panels.findIndex(panel => panel.contains(node));
+        if (index >= 0) select(index, false);
+    }
+    reveal(target?.closest('[data-catalog-panel]') || panels[0]);
+    return reveal;
+}
+
 // Each reader visit owns a history entry. The dashboard stays in the document,
 // including the original results, drawer, and scroll positions.
 function dashboardReader(dialog, handlers) {
@@ -36,6 +120,7 @@ function dashboardReader(dialog, handlers) {
 
     const homeTitle = dialog.dataset.homeTitle;
     let request;
+    let revealPanel;
     let source;
     let closing = false;
     // popstate fires after the browser has selected the destination. Keep
@@ -46,7 +131,12 @@ function dashboardReader(dialog, handlers) {
     function rememberPosition() {
         if (displayedDepth != null) offsets[displayedDepth] = body.scrollTop;
         // A related article has its own offset, independent of the pinned entry.
-        if (displayedDepth === 1 && source?.card) source.card.offset = body.scrollTop;
+        if (displayedDepth === 1 && source?.card) {
+            source.card.position = {
+                top: body.scrollTop,
+                panel: body.querySelector('[role="tabpanel"]:not([hidden])')?.id,
+            };
+        }
         displayedDepth = undefined;
     }
 
@@ -59,14 +149,19 @@ function dashboardReader(dialog, handlers) {
         showPin(state);
         initHeadingAnchors();
         bindEntryLinks(body, state.ref.split('/')[3]);
-        const target = document.getElementById(location.hash.slice(1)) ||
-            body.querySelector('[data-passage]');
+        const anchor = document.getElementById(location.hash.slice(1));
+        const target = anchor || body.querySelector('[data-passage]');
+        const savedPanel = state.panel && document.getElementById(state.panel);
+        revealPanel = catalogTabs(body, anchor || savedPanel || target, panel => {
+            // A tab switch stays in this visit and supersedes its previous anchor.
+            history.replaceState({ reader: { ...state, panel, top: 0 } }, '', location.pathname + location.search);
+        });
         body.focus({ preventScroll: true });
         displayedDepth = state.depth;
         const top = offsets[state.depth] ?? state.top;
         body.scrollTop = top ?? 0;
         if (top == null && target && body.contains(target)) {
-            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            target.scrollIntoView({ block: anchor ? 'start' : 'center', behavior: 'instant' });
         }
     }
 
@@ -132,6 +227,7 @@ function dashboardReader(dialog, handlers) {
 
     function hide() {
         request?.abort();
+        revealPanel = undefined;
         displayedDepth = undefined;
         dialog.close();
         body.replaceChildren();
@@ -182,8 +278,14 @@ function dashboardReader(dialog, handlers) {
         if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
         if (body.contains(link) && link.getAttribute('href').startsWith('#')) {
             event.preventDefault();
-            history.replaceState(history.state, '', link.hash);
-            document.getElementById(link.hash.slice(1))?.scrollIntoView({ block: 'start' });
+            const target = document.getElementById(link.hash.slice(1));
+            if (!target || !body.contains(target)) return;
+            revealPanel?.(target);
+            if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+            const panel = target.closest('[data-catalog-panel]')?.id;
+            history.replaceState({ reader: { ...history.state.reader, panel, top: undefined } }, '', link.hash);
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'start', behavior: 'instant' });
             return;
         }
         if (!/^\/catalog\/[\w-]+\/(5e|5\.5e)\/[^/]+$/.test(link.pathname)) return;
@@ -194,7 +296,7 @@ function dashboardReader(dialog, handlers) {
         const hit = sourceFor(link);
         if (!previous) source = hit;
         const state = {
-            ref: catalogReference(link), at: hit.at, top: hit.card?.offset,
+            ref: catalogReference(link), at: hit.at, ...hit.card?.position,
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };

@@ -98,10 +98,10 @@ function dashboardCards(desk, showPassage, onChange) {
         describeDrawer();
     }
 
-    function putAway({ item, edition, passage, offset }, before = null) {
+    function putAway({ item, edition, passage, position }, before = null) {
         const li = document.createElement('li');
         li.dataset.ref = item.href;
-        storage.set(item.href, { item, edition, passage, offset, li });
+        storage.set(item.href, { item, edition, passage, position, li });
         const label = document.createElement('span');
         label.textContent = item.name + ' · ' + (edition === '5e' ? '2014' : '2024');
         const restore = document.createElement('button');
@@ -357,7 +357,7 @@ function dashboardCards(desk, showPassage, onChange) {
         card.querySelector('small').textContent = [item.kind, edition === '5e' ? '2014' : '2024'].filter(Boolean).join(' · ');
         card.querySelector('.desk-card-facts').textContent = item.facts || '';
         const compact = card.querySelector('.desk-card-compact');
-        const state = { item, edition, passage, card, title, compact, offset: stored?.offset };
+        const state = { item, edition, passage, card, title, compact, position: stored?.position };
         if (!item.kind || (passage?.at && !passage.match)) refresh(state);
         else if (passage) showPassage(compact, passage);
         card.querySelector('.desk-stash').addEventListener('click', () => stash(state));

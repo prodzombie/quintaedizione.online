@@ -519,23 +519,34 @@ html.dark .desk-page { --desk-accent: #ff9587; --desk-muted: #b0aea8; }
 }
 .desk-reader-close:hover { background: var(--color-hover); color: var(--color-text); text-decoration: none; }
 .desk-reader-body { flex: 1; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 16px; }
-.desk-reader-body:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: -2px; }
+.desk-reader-body:focus-visible { outline: none; box-shadow: inset 0 2px var(--desk-accent); }
+@media (forced-colors: active) {
+  .desk-reader-body:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 .desk-reader-body .item-content {
   width: 100%;
-  max-width: none;
   margin: 0;
-  padding: 8px clamp(24px, 6vw, 76px) 60px;
+  padding: 12px clamp(24px, 5vw, 68px) 40px;
   overflow-wrap: anywhere;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
 }
-.desk-reader-body .item-title { letter-spacing: -.035em; margin-bottom: 20px; }
+@media (min-width: 641px) {
+  /* Keep the frame still while switching tabs. A short single article
+     can use its natural height and leave the table in view around it. */
+  #desk-reader:has(article[data-catalog-resource]):not(:has(.catalog-tabs)) {
+    height: fit-content;
+    max-height: 90dvh;
+  }
+  .desk-reader-body:has(article[data-catalog-resource]):not(:has(.catalog-tabs)) { flex: 0 1 auto; }
+  #desk-reader:has(article:is([data-catalog-resource="alignments"], [data-catalog-resource="damage-types"],
+    [data-catalog-resource="skills"], [data-catalog-resource="languages"])) {
+    width: min(680px, calc(100vw - 64px));
+  }
+}
 @media (max-width: 640px) {
   #desk-reader { width: 100%; height: 100dvh; border-radius: 0; }
   .desk-reader-head { padding: 4px 8px; }
   .desk-reader-close { width: 44px; height: 44px; }
-  .desk-reader-body .item-content { padding: 0 20px 36px; }
+  .desk-reader-body .item-content { padding: 12px 20px 36px; }
 }
 
 .desk-reader-body:is([aria-busy], :has(> [role="alert"])) {

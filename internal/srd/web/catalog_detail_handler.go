@@ -4,13 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"maps"
 	"net/http"
 	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
@@ -79,58 +77,63 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
 	} else if description, ok := detail.Fields["descriptionParagraphs"]; ok {
 		data.DescriptionParagraphs = readableDescriptionParagraphs(description)
+	} else if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
+		data.DescriptionParagraphs = readableDescriptionParagraphs(detail.Fields["desc"])
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
-	displayFields := detail.Fields
-	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
-		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
-		if data.ItemSummary != nil {
-			displayFields = withoutFields(detail.Fields, "cost")
-			if detail.ResourceType == "poisons" {
-				delete(displayFields, "costUnit")
-			}
+	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
+	// Each layout takes only the fields it understands. Leave the source
+	// intact for both copy formats and render any new fields below.
+	displayFields := maps.Clone(detail.Fields)
+	switch detail.ResourceType {
+	case "rules":
+		page.rule(&data, displayFields)
+	case "ability-scores":
+		data.Facts = page.take(displayFields, "fullName", "skills")
+	case "skills":
+		data.Facts = page.take(displayFields, "abilityScore")
+	case "languages":
+		data.Facts = page.take(displayFields, "type", "isRare", "script", "typicalSpeakers")
+	case "proficiencies":
+		data.Facts = page.take(displayFields, "subject", "type")
+		by := copyGroup(displayFields, "grantedBy")
+		grants := page.take(by, "classes", "backgrounds", "races")
+		if len(grants) > 0 {
+			data.AddPanel(models.CatalogPanel{ID: "grants", Label: "Concessa da", Heading: "Concessa da", Fields: grants, DescriptionHTML: data.DescriptionHTML})
 		}
-	}
-	if detail.ResourceType == "monsters" {
-		data.MonsterCombat = catalogMonsterCombat(detail.Fields, edition)
-		data.MonsterTurn = catalogMonsterTurn(detail.Fields, edition, detail.Slug)
-		displayFields = withoutFields(detail.Fields, "actions", "bonusActions", "reactions", "proficiencies")
-		if data.MonsterCombat != nil {
-			for _, key := range []string{"armorClass", "hitPoints", "hitDice", "speed", "challengeRating"} {
-				delete(displayFields, key)
-			}
-		}
-	}
-	if detail.ResourceType == "classes" {
+	case "magic-items":
+		page.magicItem(&data, displayFields)
+	case "feats":
+		page.feat(&data, displayFields)
+	case "backgrounds":
+		page.background(&data, displayFields)
+	case "equipment", "poisons":
+		page.equipment(&data, displayFields)
+	case "equipment-categories":
+		page.equipmentIndex(&data, displayFields)
+	case "monsters":
+		data.Monster = page.monster(displayFields)
+	case "classes":
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
 		if data.ClassProgression != nil {
-			if hitDie := detail.Fields["hitDie"]; hitDie != nil {
-				data.ClassHitDie = "d" + fmt.Sprint(hitDie)
-			}
-			displayFields = withoutFields(detail.Fields, "hitDie")
-			progression, _ := detail.Fields["progression"].(map[string]any)
-			displayFields["progression"] = withoutFields(progression, "events", "features")
+			page.classDetails(data.ClassProgression, displayFields)
 		}
-	}
-	if detail.ResourceType == "races" || detail.ResourceType == "species" {
-		data.AncestrySummary, displayFields = catalogAncestrySummary(detail.ResourceType, displayFields, edition)
-	}
-	if detail.ResourceType == "subclasses" {
+	case "races", "species":
+		page.ancestry(&data, displayFields)
+	case "subclasses":
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
 		if data.SubclassProgression != nil {
 			displayFields = withoutFields(detail.Fields, "class", "features", "progression")
+			if path, _ := displayFields["subclassLevels"].(string); strings.HasPrefix(path, "/api/") {
+				delete(displayFields, "subclassLevels")
+			}
 		}
-	}
-	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
-	if detail.ResourceType == "spells" {
+	case "spells":
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
-		data.SpellCasting, displayFields = page.spellCasting(displayFields)
-		if data.SpellResolution != nil {
-			effects, _ := displayFields["effects"].(map[string]any)
-			displayFields["effects"] = withoutFields(effects, "savingThrow", "damage")
-		}
+		page.spellCasting(&data, displayFields)
+		page.spellEffects(&data, displayFields)
 	}
 	data.Fields = page.fields(displayFields, true)
 	if detail.Complete {
@@ -142,80 +145,6 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	return data
 }
 
-func catalogAncestrySummary(kind string, fields map[string]any, edition string) ([]models.CatalogDetailField, map[string]any) {
-	remaining := withoutFields(fields, "speed", "traits")
-	var size, sizeDescription any
-	if kind == "races" {
-		characteristics, _ := fields["characteristics"].(map[string]any)
-		size = characteristics["size"]
-		sizeDescription = characteristics["sizeDescription"]
-		if characteristics != nil {
-			remaining["characteristics"] = withoutFields(characteristics, "size", "sizeDescription")
-		}
-	} else {
-		size = remaining["size"]
-		delete(remaining, "size")
-	}
-	page := catalogPage{edition: edition, kind: kind}
-	var summary []models.CatalogDetailField
-	if size != nil {
-		field := page.value("", size)
-		if text, ok := size.(string); ok && (text == "Medium" || text == "Small" || text == "Large") {
-			field.Value = map[string]string{"Medium": "Media", "Small": "Piccola", "Large": "Grande"}[text]
-		}
-		if description, ok := sizeDescription.(string); ok && description != "" {
-			if field.Value != "" {
-				field.Value += ". "
-			}
-			field.Value += description
-		}
-		field.Label = "Taglia"
-		summary = append(summary, field)
-	}
-	if speed := fields["speed"]; speed != nil {
-		field := page.value("", speed)
-		field.Label = "Velocità"
-		summary = append(summary, field)
-	}
-	if traits := fields["traits"]; traits != nil {
-		field := page.value("", traits)
-		field.Label = "Tratti"
-		summary = append(summary, field)
-	}
-	return summary, remaining
-}
-
-func catalogItemSummary(fields map[string]any, resourceType string) *models.CatalogItemSummary {
-	description := fields["description"]
-	if description == nil {
-		description = fields["desc"]
-	}
-	paragraphs := readableDescriptionParagraphs(description)
-	cost := fields["cost"]
-	costText := ""
-	if values, ok := cost.(map[string]any); ok {
-		amount := values["quantity"]
-		if amount == nil {
-			amount = values["amount"]
-		}
-		unit := values["unit"]
-		if amount != nil && unit != nil {
-			costText = fmt.Sprint(amount) + " " + fmt.Sprint(unit)
-		}
-	} else if cost != nil {
-		costText = fmt.Sprint(cost)
-		if resourceType == "poisons" {
-			if unit, ok := fields["costUnit"].(string); ok && unit != "" {
-				costText += " " + unit
-			}
-		}
-	}
-	if len(paragraphs) == 0 || costText == "" {
-		return nil
-	}
-	return &models.CatalogItemSummary{DescriptionHTML: renderCatalogProse(strings.Join(paragraphs, "\n\n")), Cost: costText}
-}
-
 func withoutFields(fields map[string]any, keys ...string) map[string]any {
 	remaining := maps.Clone(fields)
 	for _, key := range keys {
@@ -224,613 +153,38 @@ func withoutFields(fields map[string]any, keys ...string) map[string]any {
 	return remaining
 }
 
-func catalogSubclassProgression(fields map[string]any, edition string) *models.CatalogSubclassProgression {
-	parent, ok := fields["class"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	classSlug, _ := parent["slug"].(string)
-	className, _ := parent["name"].(string)
-	parentHref := (catalogPage{edition: edition}).referenceURL("classes", classSlug)
-	if className == "" || parentHref == "" {
-		return nil
-	}
-	features, _ := fields["features"].([]any)
-	levels := map[int][]models.CatalogClassFeature{}
-	var details []models.CatalogSubclassFeature
-	seen := map[string]bool{}
-	progression, _ := fields["progression"].(map[string]any)
-	progressionLevels, _ := progression["levels"].([]any)
-	for _, rawLevel := range progressionLevels {
-		levelFields, ok := rawLevel.(map[string]any)
-		if !ok {
-			continue
-		}
-		level, err := strconv.Atoi(fmt.Sprint(levelFields["level"]))
-		if err != nil {
-			continue
-		}
-		levelFeatures, _ := levelFields["features"].([]any)
-		for featureIndex, rawFeature := range levelFeatures {
-			feature, ok := rawFeature.(map[string]any)
-			if !ok {
+// The two imports use different paragraph boundaries. Some supply each
+// Markdown table row separately, others join named rulings with single line
+// breaks. Normalize only the display text so both exports stay unchanged.
+func catalogProseBlocks(source string) string {
+	lines := strings.Split(source, "\n")
+	var blocks []string
+	fence := ""
+	for i, line := range lines {
+		if fence != "" {
+			if strings.HasPrefix(line, fence) {
+				fence = ""
+			}
+		} else if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+			fence = line[:3]
+		} else if i > 0 && lines[i-1] != "" {
+			if line == "" && i+1 < len(lines) && strings.HasPrefix(lines[i-1], "|") && strings.HasPrefix(lines[i+1], "|") {
 				continue
 			}
-			name, _ := feature["name"].(string)
-			if name == "" {
-				continue
-			}
-			slug, _ := feature["slug"].(string)
-			anchor := "subclass-feature-" + slug
-			if slug == "" {
-				anchor = fmt.Sprintf("subclass-feature-%d-%d", level, featureIndex)
-			}
-			description := readableDescriptionParagraphs(feature["description"])
-			levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
-			details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})
-			seen[fmt.Sprintf("%d\x00%s", level, name)] = true
-		}
-	}
-	for featureIndex, raw := range features {
-		feature, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		level, err := strconv.Atoi(fmt.Sprint(feature["level"]))
-		name, _ := feature["name"].(string)
-		if err != nil || name == "" || seen[fmt.Sprintf("%d\x00%s", level, name)] {
-			continue
-		}
-		anchor := fmt.Sprintf("subclass-feature-%d-%d", level, featureIndex)
-		description := readableDescriptionParagraphs(feature["description"])
-		levels[level] = append(levels[level], models.CatalogClassFeature{Slug: anchor, Name: name})
-		details = append(details, models.CatalogSubclassFeature{Slug: anchor, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))})
-	}
-	orderedLevels := make([]int, 0, len(levels))
-	for level := range levels {
-		orderedLevels = append(orderedLevels, level)
-	}
-	sort.Ints(orderedLevels)
-	result := &models.CatalogSubclassProgression{ParentName: className, ParentHref: parentHref, Features: details}
-	for _, level := range orderedLevels {
-		result.Rows = append(result.Rows, models.CatalogClassProgressionRow{Level: level, Features: levels[level]})
-	}
-	return result
-}
-
-func catalogClassProgression(fields map[string]any, edition, classSlug string) *models.CatalogClassProgression {
-	progression, ok := fields["progression"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	subclassNames := map[string]string{}
-	if subclasses, ok := progression["subclasses"].([]any); ok {
-		for _, raw := range subclasses {
-			if subclass, ok := raw.(map[string]any); ok {
-				slug, _ := subclass["slug"].(string)
-				name, _ := subclass["name"].(string)
-				if slug != "" && name != "" {
-					subclassNames[slug] = name
-				}
+			if strings.HasPrefix(line, "**") && strings.Contains(line[2:], "**") {
+				blocks = append(blocks, "")
 			}
 		}
+		blocks = append(blocks, line)
 	}
-	featureBySlug := map[string]models.CatalogClassFeature{}
-	if sourceFeatures, ok := progression["features"].([]any); ok {
-		for _, raw := range sourceFeatures {
-			feature, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			slug, _ := feature["slug"].(string)
-			name, _ := feature["name"].(string)
-			if slug == "" || name == "" {
-				continue
-			}
-			description := readableDescriptionParagraphs(feature["description"])
-			featureBySlug[slug] = models.CatalogClassFeature{Slug: slug, Name: name, DescriptionHTML: renderCatalogProse(strings.Join(description, "\n\n"))}
-		}
-	}
-	levels := map[int]models.CatalogClassProgressionRow{}
-	spellcasting := map[int]map[string]any{}
-	page := catalogPage{edition: edition, kind: "classes", slug: classSlug}
-	if events, ok := progression["events"].([]any); ok {
-		for _, raw := range events {
-			event, ok := raw.(map[string]any)
-			if !ok || event["level"] == nil {
-				continue
-			}
-			level, err := strconv.Atoi(fmt.Sprint(event["level"]))
-			if err != nil {
-				continue
-			}
-			ids := classEventFeatureIDs(event["grants"])
-			choices := classEventChoices(event["choices"])
-			subclassSlug, _ := event["subclassSlug"].(string)
-			row := levels[level]
-			row.Level = level
-			if subclassSlug == "" {
-				if bonus := event["proficiencyBonus"]; bonus != nil {
-					row.ProficiencyBonus = "+" + fmt.Sprint(bonus)
-				}
-				if casting, ok := event["spellcasting"].(map[string]any); ok {
-					spellcasting[level] = casting
-				}
-			}
-			row.Choices = append(row.Choices, choices...)
-			for _, rawID := range ids {
-				slug, ok := rawID.(string)
-				if !ok || slug == "" {
-					continue
-				}
-				feature, ok := featureBySlug[slug]
-				if !ok {
-					feature = models.CatalogClassFeature{Name: "Privilegio"}
-				}
-				if subclassSlug != "" {
-					name := subclassNames[subclassSlug]
-					if name == "" {
-						name = "Sottoclasse"
-					}
-					href := page.referenceURL("subclasses", subclassSlug)
-					if href != "" && feature.Slug != "" {
-						href += "#subclass-feature-" + url.PathEscape(feature.Slug)
-					}
-					row.Subclasses = append(row.Subclasses, models.CatalogClassSubclassGrant{Href: href, Name: name, Feature: feature})
-					continue
-				}
-				row.Features = append(row.Features, feature)
-			}
-			levels[level] = row
-		}
-	}
-	orderedLevels := make([]int, 0, len(levels))
-	for level := range levels {
-		orderedLevels = append(orderedLevels, level)
-	}
-	sort.Ints(orderedLevels)
-	result := &models.CatalogClassProgression{}
-	seen := map[string]bool{}
-	for _, level := range orderedLevels {
-		row := levels[level]
-		result.Rows = append(result.Rows, row)
-		for _, feature := range row.Features {
-			if feature.Slug != "" && !seen[feature.Slug] {
-				result.Features = append(result.Features, feature)
-				seen[feature.Slug] = true
-			}
-		}
-	}
-	addClassSlots(result, spellcasting)
-	// A heading repeated at multiple levels gets a numbered anchor. Preserve
-	// grant order for ties so a copied link always identifies the same benefit.
-	sort.SliceStable(result.Features, func(i, j int) bool {
-		return result.Features[i].Name < result.Features[j].Name
-	})
-	if len(result.Rows) == 0 && len(result.Features) == 0 {
-		return nil
-	}
-	return result
-}
-
-// Retain the supplied columns. Known and prepared spells differ by edition,
-// and some classes only have five slot levels.
-func addClassSlots(progression *models.CatalogClassProgression, levels map[int]map[string]any) {
-	if len(levels) == 0 {
-		return
-	}
-	for _, column := range []struct{ key, label string }{
-		{"cantripsKnown", "Trucchetti"}, {"spellsKnown", "Conosciuti"}, {"preparedSpells", "Preparati"},
-	} {
-		for _, stats := range levels {
-			if stats[column.key] == nil {
-				continue
-			}
-			progression.SlotHeaders = append(progression.SlotHeaders, column.label)
-			for i := range progression.Rows {
-				row := &progression.Rows[i]
-				row.Slots = append(row.Slots, classSlotCount(levels[row.Level][column.key]))
-			}
-			break
-		}
-	}
-	width := 0
-	for _, stats := range levels {
-		slots, _ := stats["slots"].([]any)
-		width = max(width, len(slots))
-	}
-	for i := range width {
-		progression.SlotHeaders = append(progression.SlotHeaders, fmt.Sprintf("Slot %d°", i+1))
-	}
-	for i := range progression.Rows {
-		row := &progression.Rows[i]
-		slots, _ := levels[row.Level]["slots"].([]any)
-		for j := range width {
-			count := "–"
-			if j < len(slots) {
-				count = classSlotCount(slots[j])
-			}
-			row.Slots = append(row.Slots, count)
-		}
-	}
-}
-
-func classSlotCount(count any) string {
-	if count == nil || fmt.Sprint(count) == "0" {
-		return "–"
-	}
-	return fmt.Sprint(count)
-}
-
-func classEventChoices(value any) []string {
-	items, _ := value.([]any)
-	var choices []string
-	for _, raw := range items {
-		choice, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		source, _ := choice["source"].(map[string]any)
-		label, _ := source["desc"].(string)
-		if label == "" {
-			count := choice["count"]
-			if count == nil {
-				count = source["choose"]
-			}
-			if count != nil {
-				label = "Scegli " + fmt.Sprint(count)
-			} else {
-				label = "Scegli tra le opzioni disponibili"
-			}
-			if pool, ok := choice["pool"].(string); ok {
-				if human, exists := classChoicePoolLabels[pool]; exists {
-					label += " " + human
-				}
-			}
-		}
-		choices = append(choices, label)
-	}
-	return choices
-}
-
-var classChoicePoolLabels = map[string]string{
-	"skill_proficiencies": "competenze nelle abilità",
-	"starting_equipment":  "equipaggiamento iniziale",
-	"saving_throws":       "tiri salvezza",
-}
-
-func classEventFeatureIDs(value any) []any {
-	if ids, ok := value.([]any); ok {
-		return ids
-	}
-	if grants, ok := value.(map[string]any); ok {
-		if ids, ok := grants["featureIds"].([]any); ok {
-			return ids
-		}
-	}
-	return nil
-}
-
-func catalogMonsterTurn(fields map[string]any, edition, slug string) *models.CatalogMonsterTurn {
-	turn := &models.CatalogMonsterTurn{}
-	page := catalogPage{edition: edition, kind: "monsters", slug: slug}
-	turn.Actions = monsterActions(fields["actions"], page)
-	turn.BonusActions = monsterActions(fields["bonusActions"], page)
-	turn.Reactions = monsterActions(fields["reactions"], page)
-	if proficiencies, ok := fields["proficiencies"].([]any); ok {
-		for _, raw := range proficiencies {
-			item, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			proficiency, _ := item["proficiency"].(map[string]any)
-			name, _ := proficiency["name"].(string)
-			if strings.HasPrefix(name, "Abilità: ") {
-				name = strings.TrimPrefix(name, "Abilità: ")
-			}
-			if value := item["value"]; value != nil && name != "" {
-				turn.Skills = append(turn.Skills, name+" "+signedMonsterBonus(value))
-			}
-		}
-	}
-	if len(turn.Actions)+len(turn.BonusActions)+len(turn.Reactions)+len(turn.Skills) == 0 {
-		return nil
-	}
-	return turn
-}
-
-func signedMonsterBonus(value any) string {
-	text := fmt.Sprint(value)
-	if strings.HasPrefix(text, "-") || text == "0" {
-		return text
-	}
-	return "+" + text
-}
-
-func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnAction {
-	items, _ := value.([]any)
-	var actions []models.CatalogMonsterTurnAction
-	for _, raw := range items {
-		if action, ok := raw.(map[string]any); ok {
-			name, _ := action["name"].(string)
-			description := readableDescriptionParagraphs(action["description"])
-			detail := withoutFields(action, "name", "description")
-			projectedFields := page.fields(detail, false)
-			if name != "" || len(description) > 0 || len(projectedFields) > 0 {
-				source := strings.Join(description, "\n\n")
-				actions = append(actions, models.CatalogMonsterTurnAction{Name: name, DescriptionHTML: renderCatalogProse(source), Fields: projectedFields})
-			}
-		}
-	}
-	return actions
-}
-
-func catalogMonsterCombat(fields map[string]any, edition string) *models.CatalogMonsterCombat {
-	var combat models.CatalogMonsterCombat
-	if value, ok := fields["armorClass"]; ok && value != nil {
-		switch armor := value.(type) {
-		case []any:
-			var entries []string
-			var htmlEntries []string
-			page := catalogPage{edition: edition, kind: "monsters"}
-			for _, raw := range armor {
-				entry, ok := raw.(map[string]any)
-				if !ok || entry["value"] == nil {
-					continue
-				}
-				formatted := fmt.Sprint(entry["value"])
-				var details []string
-				var htmlDetails []string
-				if items, ok := entry["armor"].([]any); ok {
-					for _, item := range items {
-						if ref, ok := item.(map[string]any); ok && ref["name"] != nil {
-							name := fmt.Sprint(ref["name"])
-							details = append(details, name)
-							htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, "equipment", ref, name))
-						}
-					}
-				}
-				for _, reference := range []struct{ key, kind string }{{"condition", "conditions"}, {"spell", "spells"}} {
-					if ref, ok := entry[reference.key].(map[string]any); ok && ref["name"] != nil {
-						name := fmt.Sprint(ref["name"])
-						details = append(details, name)
-						htmlDetails = append(htmlDetails, monsterCombatReferenceHTML(page, reference.kind, ref, name))
-					}
-				}
-				if notes, ok := entry["description"].([]any); ok {
-					for _, note := range notes {
-						noteText := fmt.Sprint(note)
-						details = append(details, noteText)
-						htmlDetails = append(htmlDetails, stdhtml.EscapeString(noteText))
-					}
-				}
-				entryHTML := stdhtml.EscapeString(formatted)
-				if len(details) > 0 {
-					formatted += " (" + strings.Join(details, "; ") + ")"
-					entryHTML += " (" + strings.Join(htmlDetails, "; ") + ")"
-				}
-				entries = append(entries, formatted)
-				htmlEntries = append(htmlEntries, entryHTML)
-			}
-			combat.ArmorClass = strings.Join(entries, "; ")
-			combat.ArmorClassHTML = strings.Join(htmlEntries, "; ")
-		default:
-			combat.ArmorClass = fmt.Sprint(value)
-		}
-	}
-	if hitPoints, ok := fields["hitPoints"].(map[string]any); ok {
-		value := fmt.Sprint(hitPoints["value"])
-		if hitPoints["value"] != nil {
-			combat.HitPoints = value
-			dice := hitPoints["roll"]
-			if dice == nil || dice == "" {
-				dice = hitPoints["dice"]
-			}
-			if dice != nil && dice != "" {
-				combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
-			}
-		}
-	} else if value := fields["hitPoints"]; value != nil {
-		combat.HitPoints = fmt.Sprint(value)
-		if dice := fields["hitDice"]; dice != nil {
-			combat.HitPoints += " (" + fmt.Sprint(dice) + ")"
-		}
-	}
-	if speed, ok := fields["speed"].(map[string]any); ok {
-		var movement []string
-		for _, mode := range []struct{ key, label string }{{"walk", "Camminare"}, {"burrow", "Scavare"}, {"climb", "Scalare"}, {"fly", "Volare"}, {"swim", "Nuotare"}} {
-			if value := speed[mode.key]; value != nil && value != "" {
-				movement = append(movement, mode.label+" "+fmt.Sprint(value))
-			}
-		}
-		if hover, ok := speed["hover"].(bool); ok {
-			if hover {
-				movement = append(movement, "Fluttuare")
-			} else {
-				movement = append(movement, "Non fluttua")
-			}
-		}
-		combat.Speed = strings.Join(movement, "; ")
-	}
-	if rating, ok := fields["challengeRating"].(float64); ok {
-		combat.ChallengeRating = challengeRating(rating)
-	} else if value := fields["challengeRating"]; value != nil {
-		combat.ChallengeRating = fmt.Sprint(value)
-	}
-	if combat.ArmorClass == "" && combat.HitPoints == "" && combat.Speed == "" && combat.ChallengeRating == "" {
-		return nil
-	}
-	return &combat
-}
-
-func monsterCombatReferenceHTML(page catalogPage, kind string, reference map[string]any, name string) string {
-	slug, _ := reference["slug"].(string)
-	href := page.referenceURL(kind, slug)
-	if href == "" {
-		return stdhtml.EscapeString(name)
-	}
-	return `<a href="` + stdhtml.EscapeString(href) + `">` + stdhtml.EscapeString(name) + `</a>`
-}
-
-// Move the displayed casting facts out of the generic groups. Work on
-// copies to keep the original nested fields intact for both exports.
-func (d catalogPage) spellCasting(fields map[string]any) ([]models.CatalogDetailField, map[string]any) {
-	remaining := maps.Clone(fields)
-	group := func(parent map[string]any, key string) map[string]any {
-		child, ok := parent[key].(map[string]any)
-		if !ok {
-			return nil
-		}
-		child = maps.Clone(child)
-		parent[key] = child
-		return child
-	}
-	var facts []models.CatalogDetailField
-	take := func(from map[string]any, key, label string) {
-		if from[key] == nil {
-			return
-		}
-		field := d.value(referenceTypes[key], from[key])
-		field.Label = catalogFieldLabels[label]
-		if field.Value != "" || len(field.Items) > 0 || len(field.Fields) > 0 {
-			facts = append(facts, field)
-		}
-		delete(from, key)
-	}
-	take(remaining, "level", "level")
-	take(remaining, "school", "school")
-	targeting := group(remaining, "targeting")
-	delete(targeting, "areaOfEffect")
-	take(targeting, "range", "range")
-	casting := group(remaining, "casting")
-	take(casting, "time", "time")
-	components := group(casting, "components")
-	codes, _ := components["codes"].([]any)
-	var parts []string
-	for _, code := range codes {
-		parts = append(parts, fmt.Sprint(code))
-	}
-	line := strings.Join(parts, ", ")
-	if material, _ := components["material"].(string); material != "" {
-		if line != "" {
-			line += " (" + material + ")"
-		} else {
-			line = material
-		}
-	}
-	if line != "" {
-		facts = append(facts, models.CatalogDetailField{Label: "Componenti", Value: line})
-		delete(components, "codes")
-		delete(components, "material")
-	}
-	duration := group(remaining, "duration")
-	take(duration, "text", "duration")
-	take(duration, "concentration", "concentration")
-	take(casting, "ritual", "ritual")
-	take(remaining, "classes", "classes")
-	return facts, remaining
-}
-
-func catalogSpellArea(fields map[string]any) string {
-	targeting, _ := fields["targeting"].(map[string]any)
-	area, _ := targeting["areaOfEffect"].(map[string]any)
-	measurement, _ := area["measurement"].(map[string]any)
-	kind, _ := measurement["kind"].(string)
-	unit, _ := measurement["unit"].(string)
-	value := measurement["value"]
-	if kind == "" || unit == "" || value == nil || strings.TrimSpace(fmt.Sprint(value)) == "" {
-		return ""
-	}
-	labels := map[string]string{"radius": "Raggio", "diameter": "Diametro", "cone": "Cono", "cube": "Cubo", "line": "Linea", "sphere": "Sfera"}
-	label := labels[kind]
-	if label == "" {
-		return ""
-	}
-	return label + " " + fmt.Sprint(value) + " " + unit
-}
-
-func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolution {
-	effects, ok := fields["effects"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	savingThrow, ok := effects["savingThrow"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	dcType, _ := savingThrow["dcType"].(map[string]any)
-	ability, _ := dcType["name"].(string)
-	success, _ := savingThrow["dcSuccess"].(string)
-	if success == "half" {
-		success = "Metà dei danni"
-	} else if success == "none" {
-		success = "Nessun danno"
-	} else {
-		// A special save can govern another effect while damage always applies.
-		return nil
-	}
-	level := fmt.Sprint(fields["level"])
-	baseLevel, _ := strconv.Atoi(level)
-	var baseDamages []string
-	damageByLevel := map[int][]string{}
-	if damages, ok := effects["damage"].([]any); ok {
-		for _, raw := range damages {
-			damage, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			typeMap, _ := damage["damageType"].(map[string]any)
-			damageType, _ := typeMap["name"].(string)
-			byLevel, _ := damage["damageAtSlotLevel"].(map[string]any)
-			for levelText, value := range byLevel {
-				dice, ok := value.(string)
-				if !ok || dice == "" {
-					continue
-				}
-				slotLevel, err := strconv.Atoi(levelText)
-				if err != nil {
-					continue
-				}
-				formatted := dice
-				if damageType != "" {
-					formatted += " " + damageType
-				}
-				if slotLevel == baseLevel {
-					baseDamages = append(baseDamages, formatted)
-				} else if slotLevel > baseLevel {
-					damageByLevel[slotLevel] = append(damageByLevel[slotLevel], formatted)
-				}
-			}
-		}
-	}
-	levels := make([]int, 0, len(damageByLevel))
-	for level := range damageByLevel {
-		levels = append(levels, level)
-	}
-	sort.Ints(levels)
-	var progression []models.CatalogSpellDamageLevel
-	for _, slotLevel := range levels {
-		progression = append(progression, models.CatalogSpellDamageLevel{Level: strconv.Itoa(slotLevel), Damage: strings.Join(damageByLevel[slotLevel], "; ")})
-	}
-	failure := strings.Join(baseDamages, "; ")
-	if ability == "" || failure == "" {
-		return nil
-	}
-	slug, _ := dcType["slug"].(string)
-	if fullName := catalogAbilityNames[slug]; fullName != "" {
-		ability = fullName
-	} else if ability == "DES" {
-		ability = "Destrezza"
-	}
-	details, _ := savingThrow["description"].(string)
-	return &models.CatalogSpellResolution{Ability: ability, Failure: failure, Success: success, SuccessDetails: details, DamageByLevel: progression}
+	return strings.Join(blocks, "\n")
 }
 
 func renderCatalogProse(source string) string {
 	if strings.TrimSpace(source) == "" {
 		return ""
 	}
-	root := parser.New().Parse([]byte(source))
+	root := parser.New().Parse([]byte(catalogProseBlocks(source)))
 	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
 		link, ok := node.(*ast.Link)
 		if !entering || !ok {

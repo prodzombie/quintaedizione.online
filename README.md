@@ -11,7 +11,7 @@ cp .env.example .env
 make run
 ```
 
-Apri [la dashboard locale](http://127.0.0.1:8000/). La [guida al catalogo](docs/catalogo.md) spiega come avviare entrambe le edizioni da sorgente, controllare i vecchi link e provare il lettore nel browser.
+Apri [la dashboard locale](http://127.0.0.1:8000/).
 
 In `.env` imposta `CATALOG_API_5E_ADDR` per il 2014 e `CATALOG_API_55E_ADDR` per il 2024. Il sito invia `accept-language: it` e, se presente, la chiave `CATALOG_API_*_API_KEY` come metadato `x-api-key`. Per endpoint gRPC con TLS imposta `CATALOG_API_*_TLS=true`. La verifica usa i certificati di sistema. In locale TLS è disattivato per impostazione predefinita.
 

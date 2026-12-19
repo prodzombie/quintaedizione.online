@@ -12,18 +12,21 @@ type CatalogDetailData struct {
 	Edition               string
 	Slug                  string
 	Name                  string
+	Subtitle              string
 	Description           string
 	DescriptionHTML       string
 	SpellResolution       *CatalogSpellResolution
 	SpellArea             string
+	SpellBasics           []CatalogDetailField
+	SpellQuick            []CatalogDetailField
 	SpellCasting          []CatalogDetailField
-	MonsterCombat         *CatalogMonsterCombat
-	MonsterTurn           *CatalogMonsterTurn
+	SpellHigher           []CatalogDetailField
+	SpellTables           []CatalogSpellTable
+	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
-	ClassHitDie           string
 	SubclassProgression   *CatalogSubclassProgression
-	ItemSummary           *CatalogItemSummary
-	AncestrySummary       []CatalogDetailField
+	Facts                 []CatalogDetailField
+	Panels                []CatalogPanel
 	DescriptionParagraphs []string
 	Fields                []CatalogDetailField
 	Complete              bool
@@ -31,44 +34,85 @@ type CatalogDetailData struct {
 	JSON                  string
 }
 
+// A panel is a readable part of the server-rendered article, even without JS.
+type CatalogPanel struct {
+	ID, Label, Heading string
+	DescriptionHTML    string
+	Facts              []CatalogDetailField
+	Fields             []CatalogDetailField
+	Entries            []CatalogPanelEntry
+}
+
+type CatalogPanelEntry struct {
+	Name, DescriptionHTML string
+	Fields                []CatalogDetailField
+}
+
+func (d *CatalogDetailData) AddPanel(panel CatalogPanel) {
+	if panel.DescriptionHTML != "" || len(panel.Facts) != 0 || len(panel.Fields) != 0 || len(panel.Entries) != 0 {
+		d.Panels = append(d.Panels, panel)
+	}
+}
+
 type CatalogSpellResolution struct {
 	Ability        string
 	Failure        string
 	Success        string
 	SuccessDetails string
-	DamageByLevel  []CatalogSpellDamageLevel
+	DamageByLevel  []CatalogSpellLevel
 }
 
-type CatalogSpellDamageLevel struct {
-	Level  string
-	Damage string
+type CatalogSpellTable struct {
+	Title, Label string
+	Rows         []CatalogSpellLevel
 }
 
-type CatalogMonsterCombat struct {
-	ArmorClass      string
-	ArmorClassHTML  string
-	HitPoints       string
-	Speed           string
-	ChallengeRating string
+type CatalogSpellLevel struct {
+	Level, Value string
 }
 
-type CatalogMonsterTurn struct {
+type CatalogMonster struct {
+	Identity     string
+	Stats        []CatalogDetailField
+	Notes        []CatalogDetailField
+	Scores       []CatalogAbility
+	Saves        []string
+	Traits       []CatalogMonsterTurnAction
+	Legendary    []CatalogMonsterTurnAction
 	Actions      []CatalogMonsterTurnAction
 	BonusActions []CatalogMonsterTurnAction
 	Reactions    []CatalogMonsterTurnAction
 	Skills       []string
 }
 
+type CatalogAbility struct {
+	Name     string
+	Score    int
+	Modifier string
+}
+
 type CatalogMonsterTurnAction struct {
 	Name            string
 	DescriptionHTML string
+	Rolls           []CatalogDetailField
 	Fields          []CatalogDetailField
 }
 
 type CatalogClassProgression struct {
-	SlotHeaders []string
-	Rows        []CatalogClassProgressionRow
-	Features    []CatalogClassFeature
+	HasSubclassGrants bool
+	HasChoices        bool
+	Facts             []CatalogDetailField
+	Starting          []CatalogDetailField
+	Multiclass        []CatalogDetailField
+	Casting           []CatalogDetailField
+	Topics            []CatalogTopic
+	SlotHeaders       []string
+	Rows              []CatalogClassProgressionRow
+	Features          []CatalogClassFeature
+}
+
+type CatalogTopic struct {
+	Name, DescriptionHTML string
 }
 
 type CatalogClassProgressionRow struct {
@@ -87,6 +131,7 @@ type CatalogClassSubclassGrant struct {
 }
 
 type CatalogClassFeature struct {
+	Level           int
 	Slug            string
 	Name            string
 	DescriptionHTML string
@@ -96,24 +141,15 @@ type CatalogSubclassProgression struct {
 	ParentName string
 	ParentHref string
 	Rows       []CatalogClassProgressionRow
-	Features   []CatalogSubclassFeature
-}
-
-type CatalogSubclassFeature struct {
-	Slug            string
-	Name            string
-	DescriptionHTML string
-}
-
-type CatalogItemSummary struct {
-	DescriptionHTML string
-	Cost            string
+	Features   []CatalogClassFeature
 }
 
 type CatalogDetailField struct {
-	Href   string
-	Label  string
-	Value  string
-	Fields []CatalogDetailField
-	Items  []CatalogDetailField
+	Alternatives bool
+	Href         string
+	Prefix       string
+	Label        string
+	Value        string
+	Fields       []CatalogDetailField
+	Items        []CatalogDetailField
 }

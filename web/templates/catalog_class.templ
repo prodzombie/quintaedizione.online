@@ -1,0 +1,171 @@
+package templates
+
+import "strconv"
+import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
+
+templ classArticle(data models.CatalogDetailData) {
+	@catalogFacts(data.ClassProgression.Facts)
+	@catalogPanel("progression", "Progressione") {
+		<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
+			<h2 id="class-progression-title">Progressione di classe</h2>
+			<table>
+				<thead>
+					<tr>
+						<th scope="col">Livello</th>
+						<th scope="col">Benefici automatici</th>
+						if data.ClassProgression.HasSubclassGrants {
+							<th scope="col">Benefici di sottoclasse</th>
+						}
+						if data.ClassProgression.HasChoices {
+							<th scope="col">Scelte</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range data.ClassProgression.Rows {
+						<tr>
+							<th scope="row">
+								{ row.Level }
+								if row.ProficiencyBonus != "" {
+									<small>Competenza { row.ProficiencyBonus }</small>
+								}
+							</th>
+							<td data-label="Benefici automatici">
+								<ul>
+									for _, feature := range row.Features {
+										if feature.Slug != "" {
+											<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
+										} else {
+											<li>{ feature.Name }</li>
+										}
+									}
+								</ul>
+							</td>
+							if data.ClassProgression.HasSubclassGrants {
+								<td data-label="Benefici di sottoclasse">
+									<ul>
+										for _, subclass := range row.Subclasses {
+											<li>
+												if subclass.Href != "" {
+													<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
+												} else {
+													{ subclass.Name }: { subclass.Feature.Name }
+												}
+											</li>
+										}
+									</ul>
+								</td>
+							}
+							if data.ClassProgression.HasChoices {
+								<td data-label="Scelte">
+									<ul>
+										for _, choice := range row.Choices {
+											<li>{ choice }</li>
+										}
+									</ul>
+								</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+		@catalogProse(data.DescriptionHTML)
+		@catalogFields(data.Fields)
+	}
+	@classFeatures("class-feature-", "Privilegi di classe", data.ClassProgression.Features)
+	if len(data.ClassProgression.SlotHeaders)+len(data.ClassProgression.Casting)+len(data.ClassProgression.Topics) > 0 {
+		@catalogPanel("spells", "Incantesimi") {
+			@catalogNotes(data.ClassProgression.Casting)
+			if len(data.ClassProgression.SlotHeaders) > 0 {
+				<section aria-labelledby="slot-table-title">
+					<h2 id="slot-table-title">Slot incantesimo per livello</h2>
+					<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Livello</th>
+									for _, header := range data.ClassProgression.SlotHeaders {
+										<th scope="col">{ header }</th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								for _, row := range data.ClassProgression.Rows {
+									<tr>
+										<th scope="row">{ strconv.Itoa(row.Level) }°</th>
+										for _, count := range row.Slots {
+											<td>{ count }</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			}
+			for _, topic := range data.ClassProgression.Topics {
+				<section class="catalog-feature">
+					<h3>{ topic.Name }</h3>
+					@catalogProse(topic.DescriptionHTML)
+				</section>
+			}
+		}
+	}
+	if len(data.ClassProgression.Starting)+len(data.ClassProgression.Multiclass) > 0 {
+		@catalogPanel("training", "Competenze") {
+			if len(data.ClassProgression.Starting) > 0 {
+				<h2>Competenze iniziali</h2>
+				@catalogFields(data.ClassProgression.Starting)
+			}
+			if len(data.ClassProgression.Multiclass) > 0 {
+				<h2>Multiclasse</h2>
+				@catalogFields(data.ClassProgression.Multiclass)
+			}
+		}
+	}
+}
+
+templ subclassArticle(data models.CatalogDetailData) {
+	<p class="catalog-subtitle">Classe: <a href={ data.SubclassProgression.ParentHref }>{ data.SubclassProgression.ParentName }</a></p>
+	@catalogPanel("progression", "Progressione") {
+		if len(data.SubclassProgression.Rows) > 0 {
+			<section class="catalog-subclass-progression" aria-labelledby="subclass-progression-title">
+				<h2 id="subclass-progression-title">Progressione di sottoclasse</h2>
+				<table>
+					<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
+					<tbody>
+						for _, row := range data.SubclassProgression.Rows {
+							<tr>
+								<th scope="row">{ row.Level }</th>
+								<td>
+									for _, feature := range row.Features {
+										<a href={ "#" + feature.Slug }>{ feature.Name }</a>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</section>
+		}
+		@catalogProse(data.DescriptionHTML)
+		@catalogFields(data.Fields)
+	}
+	@classFeatures("", "Privilegi di sottoclasse", data.SubclassProgression.Features)
+}
+
+templ classFeatures(prefix, title string, features []models.CatalogClassFeature) {
+	if len(features) > 0 {
+		@catalogPanel("features", "Privilegi") {
+			<h2 id="class-privileges-title">{ title }</h2>
+			for _, feature := range features {
+				<section class="catalog-feature" id={ prefix + feature.Slug } tabindex="-1">
+					<p class="catalog-edition">Livello { feature.Level }</p>
+					<h3>{ feature.Name }</h3>
+					@catalogProse(feature.DescriptionHTML)
+				</section>
+			}
+		}
+	}
+}

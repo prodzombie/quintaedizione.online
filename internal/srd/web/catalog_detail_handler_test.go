@@ -249,7 +249,7 @@ func TestR08VerifiedAreaIsSeparateFromRangeAndUnverifiedSizeStaysHidden(t *testi
 	}
 }
 
-func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
+func TestR09SlotScalingFollowsSpellResolution(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "spell-fixture", Name: "Incantesimo di prova", Complete: true,
 		Fields: map[string]any{
 			"level":       3,
@@ -269,7 +269,7 @@ func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/spell-fixture", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Risoluzione", "8d6 Tipo A", "1d6 Tipo B", "Metà dei danni", "Dettaglio aggiuntivo fornito dalla fonte.", "Area di effetto", "Raggio 6 m", "Progressione per livello", "9d6 Tipo A", "2d6 Tipo B", "Tempo di lancio", "Testo completo di prova."}
+	ordered := []string{"Risoluzione", "8d6 Tipo A", "1d6 Tipo B", "Metà dei danni", "Dettaglio aggiuntivo fornito dalla fonte.", "Area di effetto", "Raggio 6 m", "Tempo di lancio", "Testo completo di prova.", "Progressione per livello", "9d6 Tipo A", "2d6 Tipo B"}
 	assertReadingOrder(t, article, ordered)
 	if strings.Count(article, "Dettaglio aggiuntivo fornito dalla fonte.") != 1 {
 		t.Fatal("source outcome detail should appear once")
@@ -295,7 +295,7 @@ func TestR10MonsterCombatSummaryPrecedesLongEntries(t *testing.T) {
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/monsters/5.5e/goblin-guerriero", nil))
 	body := response.Body.String()
 	article, _, _ := strings.Cut(body, "<pre id=")
-	ordered := []string{`<h2 id="monster-combat-title">Statistiche di combattimento</h2>`, "CA", "15", `href="/catalog/equipment/5.5e/leather-armor"`, "Armatura di cuoio", `href="/catalog/equipment/5.5e/shield"`, "Scudo", "PF", "10 (3d6)", "Camminare 9 m", "GS", "1/4", "Scimitarra"}
+	ordered := []string{"Statistiche di combattimento", "CA", ">15<", "PF", ">10<", "Velocità", "9 m", "GS", "1/4", `href="/catalog/equipment/5.5e/leather-armor"`, "Armatura di cuoio", `href="/catalog/equipment/5.5e/shield"`, "Scudo", "3d6", "Scimitarra"}
 	assertReadingOrder(t, article, ordered)
 	noHover := catalogDetailStub{detail: catalog.Detail{ResourceType: "monsters", Slug: "no-hover", Name: "Mostro", Complete: true, Fields: map[string]any{"speed": map[string]any{"walk": "9 m", "hover": false}}}}
 	noHoverMux := http.NewServeMux()
@@ -504,7 +504,7 @@ func TestR17ClassGainsUseAnAscendingLevelTable(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/classes/5.5e/barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	for _, expected := range []string{"Dado vita: d12", `<table`, `<th scope="col">Livello</th>`, `href="#class-feature-rage"`, "Ira", `href="#class-feature-reckless-attack"`, "Attacco irruento", "Entri in ira e ottieni benefici."} {
+	for _, expected := range []string{"<dt>Dado vita</dt><dd><span>d12</span>", `<table`, `<th scope="col">Livello</th>`, `href="#class-feature-rage"`, "Ira", `href="#class-feature-reckless-attack"`, "Attacco irruento", "Entri in ira e ottieni benefici."} {
 		if !strings.Contains(article, expected) {
 			t.Errorf("class progression missing %q: %s", expected, article)
 		}
@@ -530,7 +530,7 @@ func TestR18SubclassNamesParentBeforeOrderedFeatures(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/subclasses/5e/berserker?class_slug=barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Progressione di sottoclasse", "Barbaro", "Livello", `<th scope="row">3</th>`, "Frenesia", `<th scope="row">6</th>`, "Ritorsione"}
+	ordered := []string{"Barbaro", "Progressione di sottoclasse", "Livello", `<th scope="row">3</th>`, "Frenesia", `<th scope="row">6</th>`, "Ritorsione"}
 	assertReadingOrder(t, article, ordered)
 }
 
@@ -685,7 +685,7 @@ func TestR21AncestryPagesLeadWithSizeSpeedAndTraits(t *testing.T) {
 		order, unique       []string
 	}{
 		{"races", "5e", "dwarf", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Caratteristiche</dt>", "<dt>Età</dt>"}, []string{"Resilienza nanica"}},
-		{"species", "5.5e", "dragonborn", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<dt>Sottospecie</dt>"}, []string{"Discendenza draconica"}},
+		{"species", "5.5e", "dragonborn", []string{"<dt>Taglia</dt>", "<dt>Velocità</dt>", "<dt>Tratti</dt>", "<h2>Sottospecie</h2>"}, []string{"Discendenza draconica"}},
 	} {
 		t.Run(tc.edition, func(t *testing.T) {
 			response := httptest.NewRecorder()
@@ -751,7 +751,7 @@ func TestR23PurposeAndPriceLeadEquipmentAndPoisons(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/"+tc.kind+"/5e/"+tc.slug, nil))
 			article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, "<strong>Costo:</strong> "+tc.cost+"</p>")
+			purpose, cost := strings.Index(article, tc.purpose), strings.Index(article, "<dt>Costo</dt><dd><span>"+tc.cost+"</span>")
 			if purpose < 0 || cost < 0 || purpose >= cost {
 				t.Fatalf("purpose and price are not shown together before secondary fields: %s", article)
 			}
@@ -825,7 +825,7 @@ func TestR28NestedEquipmentDetailsUseReadableItalianLabels(t *testing.T) {
 		t.Fatalf("equipment details missing: %s", body[articleStart:])
 	}
 	article, _, _ := strings.Cut(body[articleStart+fieldsStart:], `<div class="catalog-detail-copy-actions">`)
-	for _, expected := range []string{"Arma", "Danni", "Dadi di danno", "1d8", "Tipo di danno", "Perforante", "Gittata", "Normale", "6", "Lunga", "18", "Proprietà", "Da lancio"} {
+	for _, expected := range []string{"Danni", "<strong>1d8</strong>", `href="/catalog/damage-types/5e/piercing">Perforante`, "Gittata", "Normale", "6", "Lunga", "18", "Proprietà", "Da lancio"} {
 		if !strings.Contains(article, expected) {
 			t.Errorf("equipment detail missing translated label or value %q: %s", expected, article)
 		}
@@ -1114,7 +1114,7 @@ func TestStandaloneSpellShowsResolutionThenCompactCastingDetails(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Risoluzione", "<h2 id=\"spell-casting-title\">Lancio</h2>", "Livello", ">3<", "Invocazione", "Gittata", "45 metri", "Tempo di lancio", "<dd><span>azione</span>", "Componenti", "V, S, M", "un batuffolo di zolfo", "Durata", "istantanea", "Concentrazione", "No", "Rituale", "Il testo completo dell'incantesimo."}
+	ordered := []string{"Livello", ">3<", "Invocazione", "Concentrazione", ">No<", "Rituale", "Risoluzione", "Gittata", "45 metri", "Tempo di lancio", "<dd><span>azione</span>", "Il testo completo dell'incantesimo.", `<h2 id="spell-casting-title">Lancio</h2>`, "Componenti", "V, S, M", "un batuffolo di zolfo", "istantanea"}
 	assertReadingOrder(t, article, ordered)
 	for _, legacy := range []string{"Sigle", "Bersaglio"} {
 		if strings.Contains(article, legacy) {

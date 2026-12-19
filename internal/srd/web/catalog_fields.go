@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -176,6 +177,7 @@ var referenceTypes = map[string]string{
 	"condition": "conditions", "conditionImmunities": "conditions",
 	"damageType": "damage-types", "spell": "spells", "spells": "spells",
 	"armor": "equipment", "equipment": "equipment", "equipmentCategory": "equipment-categories",
+	"ammunition": "equipment", "storage": "equipment", "craft": "equipment",
 	"equipmentCategories": "equipment-categories", "forms": "monsters",
 	"proficiency": "proficiencies", "proficiencies": "proficiencies",
 	"startingProficiencies": "proficiencies", "children": "rules", "parent": "rules",
@@ -183,6 +185,40 @@ var referenceTypes = map[string]string{
 
 type catalogPage struct {
 	edition, kind, slug string
+}
+
+// take projects a group in reading order. Anything left over is still
+// rendered by fields, including new API fields the layout does not know.
+func (d catalogPage) take(remaining map[string]any, keys ...string) []models.CatalogDetailField {
+	var group []models.CatalogDetailField
+	for _, key := range keys {
+		if value := remaining[key]; value != nil {
+			group = append(group, d.fields(map[string]any{key: value}, false)...)
+			delete(remaining, key)
+		}
+	}
+	return group
+}
+
+func copyGroup(parent map[string]any, key string) map[string]any {
+	child, ok := parent[key].(map[string]any)
+	if !ok {
+		return nil
+	}
+	copy := maps.Clone(child)
+	parent[key] = copy
+	return copy
+}
+
+func (d catalogPage) damageRoll(raw any) (models.CatalogDetailField, bool) {
+	damage, _ := raw.(map[string]any)
+	dice, _ := damage["damageDice"].(string)
+	if len(damage) != 2 || dice == "" || damage["damageType"] == nil {
+		return models.CatalogDetailField{}, false
+	}
+	field := d.value("damage-types", damage["damageType"])
+	field.Prefix = dice
+	return field, true
 }
 
 func catalogHref(edition, kind, slug, classSlug string) string {
@@ -297,6 +333,15 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
+		item, _ := v["equipment"].(map[string]any)
+		if d.kind == "equipment" && item == nil {
+			item, _ = v["item"].(map[string]any)
+		}
+		if item != nil && len(v) == 2 && v["quantity"] != nil {
+			field = d.value("equipment", item)
+			field.Value = fmt.Sprint(v["quantity"]) + " × " + field.Value
+			return field
+		}
 		if name, ok := v["actionName"].(string); ok && d.kind == "monsters" && name != "" && v["count"] != nil {
 			attack, _ := v["type"].(string)
 			label := map[string]string{"melee": "in mischia", "ranged": "a distanza", "special": "speciale", "ability": "capacità", "magic": "magia"}[attack]
@@ -359,7 +404,7 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 		case "ability_bonus":
 			if ability, ok := v["abilityScore"].(map[string]any); ok && v["bonus"] != nil {
 				field = d.value("ability-scores", ability)
-				field.Value += " " + signedMonsterBonus(v["bonus"])
+				field.Value += " " + signedBonus(v["bonus"])
 				return field
 			}
 		case "score_prerequisite":

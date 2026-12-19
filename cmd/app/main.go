@@ -138,6 +138,7 @@ func main() {
 		"a11y.css",
 		"utilities.css",
 		"dashboard.css",
+		"catalog.css",
 	}
 	if err := pkgweb.LoadCSSAssets(cssDir, criticalCSS, bundleCSS); err != nil {
 		log.Fatalf("Failed to load CSS assets: %v", err)

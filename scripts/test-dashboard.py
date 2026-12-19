@@ -548,6 +548,88 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_be_focused()
         expect(self.query).to_have_value("fireball")
 
+    def test_catalog_headings_stand_out_from_the_ruling(self):
+        self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
+            content_type="text/html", body="""
+            <article class="item-content" data-catalog-resource="rules">
+                <p class="catalog-edition">Regola · 2024</p>
+                <h1 class="item-title">Movimento e posizione</h1>
+                <div class="item-description"><h2>Terreno difficile</h2><p>Muoversi costa di più.</p></div>
+            </article>"""))
+        self.lookup({"name": "Movimento e posizione", "kind": "Regola", "href": "/catalog/rules/5.5e/movement"})
+        self.query.fill("movimento")
+        self.query.press("Enter")
+        reader = self.page.locator(".desk-reader-body")
+        expect(reader.locator("h2")).to_be_visible()
+        for width in (390, 768, 1440):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 844})
+                title, heading, prose = reader.locator("h1, h2, .item-description p").evaluate_all("""els =>
+                    els.map(el => {
+                        const style = getComputedStyle(el);
+                        return [style.fontFamily, parseFloat(style.fontSize), style.color];
+                    })""")
+                self.assertEqual(title[0], heading[0])
+                self.assertNotEqual(prose[0], heading[0])
+                self.assertNotEqual(prose[2], heading[2])
+                self.assertGreater(title[1], heading[1])
+                self.assertGreater(heading[1], prose[1])
+                self.assertTrue(reader.evaluate("el => el.scrollWidth <= el.clientWidth"))
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_short_definitions_fit_the_content_without_extra_tabs(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        reader = self.page.get_by_role("dialog")
+        for path in ("/catalog/damage-types/5.5e/fire", "/catalog/alignments/5e/lawful-good",
+                     "/catalog/skills/5.5e/acrobatics"):
+            self.page.goto(self.base + path, wait_until="domcontentloaded")
+            expect(reader.locator(".item-description")).to_be_visible()
+            expect(reader.get_by_role("tablist")).to_have_count(0)
+            body = reader.locator(".desk-reader-body").bounding_box()
+            article = reader.locator("article").bounding_box()
+            self.assertLessEqual(abs(body["height"] - article["height"]), 2, path)
+            self.assertLess(reader.bounding_box()["height"], 630, path)
+            expect(reader.get_by_role("button", name="Copia Markdown")).to_be_in_viewport()
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_catalog_tabs_keep_combat_facts_in_reach(self):
+        path = self.base + "/catalog/monsters/5.5e/goblin-warrior"
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        actions = reader.get_by_role("tab", name="Azioni", exact=True)
+        stats = reader.get_by_role("tab", name="Statistiche", exact=True)
+        expect(actions).to_have_attribute("aria-selected", "true")
+        expect(stats).to_have_attribute("tabindex", "-1")
+        expect(reader.get_by_role("tabpanel")).to_have_count(1)
+        expect(reader.get_by_role("tabpanel")).to_contain_text("Fuga agile")
+        actions.press("ArrowRight")
+        expect(stats).to_be_focused()
+        expect(stats).to_have_attribute("aria-selected", "true")
+        expect(reader.get_by_role("tabpanel", name="Statistiche")).to_contain_text("Scurovisione")
+        expect(reader.get_by_text("Fuga agile", exact=True)).to_be_hidden()
+        expect(reader.get_by_text("CA", exact=True)).to_be_in_viewport()
+        stats.press("Home")
+        expect(actions).to_be_focused()
+        actions.press("End")
+        expect(stats).to_be_focused()
+        stats.press("ArrowRight")
+        expect(actions).to_be_focused()
+        actions.press("ArrowLeft")
+        expect(stats).to_be_focused()
+        actions.click()
+        expect(reader.get_by_role("tabpanel", name="Azioni")).to_be_visible()
+        self.page.goto(self.base + "/catalog/conditions/5.5e/prone", wait_until="domcontentloaded")
+        expect(reader.get_by_role("tablist")).to_have_count(0)
+
+        plain = self.browser.new_page(java_script_enabled=False)
+        self.addCleanup(plain.close)
+        plain.route("https://fonts.**", lambda route: route.abort())
+        plain.goto(path, wait_until="domcontentloaded")
+        expect(plain.get_by_role("tablist")).to_have_count(0)
+        for text in ("Fuga agile", "Scurovisione"):
+            expect(plain.locator("article").get_by_text(text, exact=True)).to_be_visible()
+
     def test_reader_restores_result_and_keeps_background_inert(self):
         path = "/catalog/conditions/5e/prone"
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
@@ -600,6 +682,51 @@ class Dashboard(unittest.TestCase):
         self.page.reload(wait_until="domcontentloaded")
         link.click()
         expect(reader.locator("h1")).to_have_text("Concentrazione")
+
+    def test_reader_restores_tabs_for_references_and_pinned_passages(self):
+        path = "/catalog/monsters/5.5e/dragon"
+        related = "/catalog/rules/5.5e/flying"
+
+        def entry(route):
+            article = f"""
+                <article class="item-content" data-catalog-resource="monsters">
+                    <h1>Drago</h1>
+                    <div id="actions" data-catalog-panel="Azioni">
+                        <a href="{related}">Volo</a><p style="height:1500px">Morso</p>
+                    </div>
+                    <div id="traits" data-catalog-panel="Capacità">
+                        <p style="height:1200px">Tratti</p>
+                        <p data-passage><mark>Ali</mark></p>
+                    </div>
+                </article>"""
+            if "flying" in route.request.url:
+                article = "<article><h1>Volo</h1></article>"
+            route.fulfill(content_type="text/html", body=article)
+
+        self.page.route("**/dashboard/entry?*", entry)
+        self.page.route("**/dashboard/passages?*", lambda r: r.fulfill(json={
+            "items": [{"href": path, "match": "Ali", "at": "p1"}]}))
+        self.lookup({"name": "Drago", "kind": "Mostro", "href": path})
+        self.query.fill("ali")
+        expect(self.results.locator("mark")).to_have_text("Ali")
+        self.query.press("Shift+Enter")
+        link = self.page.locator(".desk-card h2 a")
+        link.click()
+        body = self.page.locator(".desk-reader-body")
+        expect(body.get_by_role("tabpanel", name="Capacità")).to_be_visible()
+        expect(body.locator("mark")).to_be_in_viewport()
+        body.get_by_role("tab", name="Azioni").click()
+        body.get_by_role("link", name="Volo").click()
+        expect(body.locator("h1")).to_have_text("Volo")
+        self.page.go_back()
+        actions = body.get_by_role("tabpanel", name="Azioni")
+        expect(actions).to_be_visible()
+        body.evaluate("el => el.scrollTop = 320")
+        self.page.keyboard.press("Escape")
+        expect(link).to_be_focused()
+        link.click()
+        expect(actions).to_be_visible()
+        self.assertEqual(body.evaluate("el => el.scrollTop"), 320)
 
     def test_reader_history_keeps_subclass_and_both_scroll_positions(self):
         first = "/catalog/subclasses/5e/life?class_slug=cleric"
@@ -2349,7 +2476,7 @@ class Dashboard(unittest.TestCase):
             ("/catalog/classes/5.5e/barbarian", ("Dado vita", "Benefici automatici", "Ira", "Attacco irruento")),
             ("/catalog/subclasses/5.5e/path-of-the-berserker?class_slug=barbarian",
              ("Barbaro", "Frenesia", "Ira incontenibile", "Ritorsione")),
-            ("/catalog/backgrounds/5.5e/acolyte", ("Benefici", "Iniziato alla magia", "Equipaggiamento iniziale")),
+            ("/catalog/backgrounds/5.5e/acolyte", ("Benefici", "Iniziato alla magia", "Intuizione", "Religione")),
             ("/catalog/species/5.5e/dragonborn", ("Taglia", "Velocità", "Tratti", "Discendenza draconica")),
             ("/catalog/proficiencies/5.5e/light-armor", ("Ambito", "Armature leggere", "Classi", "Guerriero")),
             ("/catalog/equipment/5.5e/acid", ("azione di Attacco", "25 mo", "Peso")),
@@ -2366,6 +2493,13 @@ class Dashboard(unittest.TestCase):
                     start = text.find(expected, end)
                     self.assertGreaterEqual(start, 0, (expected, path, text[:400]))
                     end = start + len(expected)
+                if path == "/catalog/backgrounds/5.5e/acolyte":
+                    article.get_by_role("tab", name="Equipaggiamento").click()
+                    expect(article.get_by_role("heading", name="Equipaggiamento iniziale")).to_be_visible()
+                    alternatives = article.locator(".catalog-alternatives > li")
+                    expect(alternatives).to_have_count(2)
+                    expect(alternatives.first).to_contain_text("8 mo")
+                    expect(alternatives.last).to_have_text("50 mo")
                 self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
                 # Body margins can mask a table that already overflows its reading column.
                 clipped = article.evaluate("""el => [...el.querySelectorAll(':scope > section')]
@@ -2565,6 +2699,28 @@ class Dashboard(unittest.TestCase):
             expect(self.page.locator(f'#landing-search-results a[href="{href}"]')).to_have_count(1)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_long_rule_index_opens_the_chosen_heading_after_reload(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        path = self.base + "/catalog/rules/5.5e/combat"
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        index = reader.get_by_role("tab", name="Indice")
+        expect(index).to_have_count(1, timeout=1500)
+        index.click()
+        jump = reader.get_by_role("link", name="Effettuare un attacco", exact=True)
+        fragment = jump.get_attribute("href")
+        jump.click()
+        expect(self.page).to_have_url(path + fragment)
+        for reload in (False, True):
+            if reload:
+                self.page.reload(wait_until="domcontentloaded")
+            expect(reader.get_by_role("tab", name="Regola")).to_have_attribute("aria-selected", "true")
+            heading = reader.locator(fragment)
+            expect(heading).to_be_in_viewport()
+            tabs = reader.get_by_role("tablist").bounding_box()
+            self.assertGreaterEqual(heading.bounding_box()["y"], tabs["y"] + tabs["height"] - 1)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_travel_table_scrolls_without_splitting_terrain_names(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto(self.base + "/catalog/rules/5.5e/travel-pace", wait_until="domcontentloaded")
@@ -2611,10 +2767,62 @@ class Dashboard(unittest.TestCase):
                 }"""))
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_feature_link_opens_its_tab_and_survives_reload(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        path = self.base + "/catalog/classes/5.5e/barbarian"
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        link = reader.locator('.catalog-class-progressions a[href^="#class-feature-"]').first
+        fragment = link.get_attribute("href")
+        link.click()
+        expect(self.page).to_have_url(path + fragment)
+        for refresh in (False, True):
+            if refresh:
+                self.page.reload(wait_until="domcontentloaded")
+            expect(reader.get_by_role("tab", name="Privilegi")).to_have_attribute("aria-selected", "true")
+            expect(reader.locator(fragment + " h3").first).to_be_in_viewport()
+        reader.get_by_role("tab", name="Progressione").click()
+        expect(self.page).to_have_url(path)
+        expect(link).to_be_visible()
+        subclass = reader.locator('a[href*="#subclass-feature-"]').first
+        target = subclass.get_attribute("href")
+        subclass.click()
+        expect(self.page).to_have_url(self.base + target)
+        expect(reader.locator("#" + target.split("#")[1] + " h3").first).to_be_in_viewport()
+        self.page.go_back()
+        expect(subclass).to_be_in_viewport()
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_mobile_tabs_fit_and_leave_the_selected_feature_visible(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto(self.base + "/catalog/classes/5.5e/wizard", wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        tabs = reader.get_by_role("tablist")
+        expect(tabs.get_by_role("tab")).to_have_count(4)
+        for width in (390, 320, 768):
+            self.page.set_viewport_size({"width": width, "height": 844})
+            self.assertTrue(tabs.evaluate("el => el.scrollWidth <= el.clientWidth"), width)
+            for tab in tabs.get_by_role("tab").all():
+                expect(tab).to_be_in_viewport(ratio=1)
+                self.assertGreaterEqual(tab.bounding_box()["height"], 44)
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        reader.get_by_role("tab", name="Competenze").click()
+        expect(reader.get_by_role("heading", name="Competenze iniziali")).to_be_visible()
+        expect(reader.get_by_role("heading", name="Multiclasse")).to_be_visible()
+        reader.get_by_role("tab", name="Progressione").click()
+        link = reader.locator('.catalog-class-progressions a[href^="#class-feature-"]').nth(5)
+        target = reader.locator(link.get_attribute("href"))
+        link.click()
+        expect(target).to_be_in_viewport()
+        bar = tabs.bounding_box()
+        self.assertGreaterEqual(target.bounding_box()["y"], bar["y"] + bar["height"] - 1)
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V06_wizard_level_labels_stay_with_their_slots(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.set_default_timeout(12000)
         self.page.goto(self.base + "/srd/classi/5e/mago", wait_until="domcontentloaded")
+        self.page.get_by_role("tab", name="Incantesimi").click()
         progress = self.page.get_by_role("region", name="Tabella della progressione per livello")
         expect(progress.locator("tbody tr")).to_have_count(20)
         progress.focus()
@@ -2635,7 +2843,7 @@ class Dashboard(unittest.TestCase):
         self.page.set_default_timeout(12000)
         self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
         article = self.page.locator("article[data-catalog-resource]")
-        casting = article.get_by_role("region", name="Lancio", exact=True)
+        casting = article.get_by_role("region", name="Distanza e lancio", exact=True)
         for label in ("Gittata", "45 metri", "Tempo di lancio", "azione"):
             expect(casting.get_by_text(label, exact=True)).to_be_in_viewport(ratio=1)
         expect(article.get_by_text("Area di effetto: Raggio 6 m", exact=True)).to_be_in_viewport(ratio=1)
@@ -2643,8 +2851,12 @@ class Dashboard(unittest.TestCase):
         self.page.set_viewport_size({"width": 390, "height": 844})
         first = article.locator(".catalog-spell-resolution")
         scaling = article.locator(".catalog-spell-scaling")
-        self.assertGreater(scaling.bounding_box()["y"], first.bounding_box()["y"])
-        self.assertGreater(casting.bounding_box()["y"], scaling.bounding_box()["y"])
+        expect(first).to_be_in_viewport()
+        expect(scaling).to_be_hidden()
+        self.assertGreater(casting.bounding_box()["y"], first.bounding_box()["y"])
+        article.get_by_role("tab", name="Progressione").click()
+        expect(scaling).to_be_visible()
+        expect(scaling.get_by_text("14d6 Fuoco", exact=True)).to_be_in_viewport()
         self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
@@ -2694,7 +2906,7 @@ class Dashboard(unittest.TestCase):
                     }});
                 """)
                 self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
-                selected = self.page.get_by_text("Lancio", exact=True).evaluate("""term => {
+                selected = self.page.locator(".catalog-spell-quick dt").last.evaluate("""term => {
                     const group = term.parentElement;
                     const selection = window.getSelection();
                     selection.selectAllChildren(group);

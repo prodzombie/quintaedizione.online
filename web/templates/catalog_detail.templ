@@ -1,6 +1,5 @@
 package templates
 
-import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ CatalogDetailPage(data models.CatalogDetailData) {
@@ -11,245 +10,43 @@ templ CatalogArticle(data models.CatalogDetailData) {
 	<article class="item-content" data-catalog-resource={ data.ResourceType } data-catalog-edition={ data.Edition } data-catalog-slug={ data.Slug }>
 		<p class="catalog-edition">{ data.ResourceLabel } · { catalogEditionYear(data.Edition) }</p>
 		<h1 id="item-title" class="item-title">{ data.Name }</h1>
-		@catalogFields(data.AncestrySummary)
-		if data.ItemSummary != nil {
-			<section class="catalog-item-summary" aria-label="Descrizione e costo">
-				@templ.Raw(data.ItemSummary.DescriptionHTML)
-				<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
-			</section>
+		if data.Subtitle != "" {
+			<p class="catalog-subtitle">{ data.Subtitle }</p>
 		}
-		{{ leadWithEffect := data.ResourceType == "spells" && data.SpellResolution == nil && len(data.DescriptionParagraphs) > 0 }}
-		if leadWithEffect {
-			<section class="item-description" aria-labelledby="spell-effect-title">
-				<h2 id="spell-effect-title">Effetto</h2>
-				@templ.Raw(data.DescriptionHTML)
-			</section>
-		}
-		if data.SpellResolution != nil || data.SpellArea != "" {
-			<div class="catalog-spell-ruling">
-				<div>
-					if data.SpellResolution != nil {
-						<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
-							<h2 id="spell-resolution-title">Risoluzione</h2>
-							<table>
-								<thead><tr><th scope="col">Tiro salvezza su { data.SpellResolution.Ability }</th><th scope="col">Esito</th></tr></thead>
-								<tbody>
-									<tr><th scope="row">Fallito</th><td>{ data.SpellResolution.Failure }</td></tr>
-									<tr><th scope="row">Riuscito</th><td>{ data.SpellResolution.Success }</td></tr>
-								</tbody>
-							</table>
-							if data.SpellResolution.SuccessDetails != "" {
-								<p>{ data.SpellResolution.SuccessDetails }</p>
-							}
+		@catalogFacts(data.Facts)
+		if len(data.Panels) > 0 {
+			for _, panel := range data.Panels {
+				@catalogPanel(panel.ID, panel.Label) {
+					if panel.Heading != "" {
+						<h2>{ panel.Heading }</h2>
+					}
+					@catalogProse(panel.DescriptionHTML)
+					@catalogFacts(panel.Facts)
+					@catalogFields(panel.Fields)
+					for _, entry := range panel.Entries {
+						<section class="catalog-feature">
+							<h3>{ entry.Name }</h3>
+							@catalogProse(entry.DescriptionHTML)
+							@catalogFields(entry.Fields)
 						</section>
 					}
-					if data.SpellArea != "" {
-						<section class="catalog-spell-area" aria-label="Area di effetto">
-							<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
-						</section>
-					}
-				</div>
-				if data.SpellResolution != nil && len(data.SpellResolution.DamageByLevel) > 0 {
-					<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
-						<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
-						<table>
-							<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
-							<tbody>
-								for _, row := range data.SpellResolution.DamageByLevel {
-									<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
-								}
-							</tbody>
-						</table>
-					</section>
 				}
-			</div>
-		}
-		if len(data.SpellCasting) > 0 {
-			<section class="catalog-spell-casting" aria-labelledby="spell-casting-title">
-				<h2 id="spell-casting-title">Lancio</h2>
-				@catalogFields(data.SpellCasting)
-			</section>
-		}
-		if data.MonsterCombat != nil {
-			<section class="catalog-monster-combat" aria-labelledby="monster-combat-title">
-				<h2 id="monster-combat-title">Statistiche di combattimento</h2>
-				<dl>
-					if data.MonsterCombat.ArmorClass != "" {
-						<div><dt>CA</dt><dd>
-							if data.MonsterCombat.ArmorClassHTML != "" {
-								@templ.Raw(data.MonsterCombat.ArmorClassHTML)
-							} else {
-								{ data.MonsterCombat.ArmorClass }
-							}
-						</dd></div>
-					}
-					if data.MonsterCombat.HitPoints != "" {
-						<div><dt>PF</dt><dd>{ data.MonsterCombat.HitPoints }</dd></div>
-					}
-					if data.MonsterCombat.Speed != "" {
-						<div><dt>Velocità</dt><dd>{ data.MonsterCombat.Speed }</dd></div>
-					}
-					if data.MonsterCombat.ChallengeRating != "" {
-						<div><dt>GS</dt><dd>{ data.MonsterCombat.ChallengeRating }</dd></div>
-					}
-				</dl>
-			</section>
-		}
-		if data.MonsterTurn != nil {
-			<section class="catalog-monster-turn" aria-labelledby="monster-turn-title">
-				<h2 id="monster-turn-title">Nel suo turno</h2>
-				<dl>
-					@turnOptions("Azione", "azione", data.MonsterTurn.Actions)
-					@turnOptions("Azione bonus", "bonus", data.MonsterTurn.BonusActions)
-					@turnOptions("Reazione", "reazione", data.MonsterTurn.Reactions)
-					if len(data.MonsterTurn.Skills) > 0 {
-						<div><dt>Competenze</dt><dd><ul>
-							for _, skill := range data.MonsterTurn.Skills {
-								<li>{ skill }</li>
-							}
-						</ul></dd></div>
-					}
-				</dl>
-				@turnDetails("Azioni", "azione", data.MonsterTurn.Actions)
-				@turnDetails("Azioni bonus", "bonus", data.MonsterTurn.BonusActions)
-				@turnDetails("Reazioni", "reazione", data.MonsterTurn.Reactions)
-			</section>
-		}
-		if data.ClassProgression != nil {
-			<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
-				<h2 id="class-progression-title">Progressione di classe</h2>
-				if data.ClassHitDie != "" {
-					<p>Dado vita: { data.ClassHitDie }</p>
-				}
-				<table>
-					<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
-					<tbody>
-						for _, row := range data.ClassProgression.Rows {
-							<tr>
-								<th scope="row">
-									{ row.Level }
-									if row.ProficiencyBonus != "" {
-										<small>Competenza { row.ProficiencyBonus }</small>
-									}
-								</th>
-								<td data-label="Benefici automatici">
-									<ul>
-										for _, feature := range row.Features {
-											if feature.Slug != "" {
-												<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
-											} else {
-												<li>{ feature.Name }</li>
-											}
-										}
-									</ul>
-								</td>
-								<td data-label="Benefici di sottoclasse">
-									<ul>
-										for _, subclass := range row.Subclasses {
-											<li>
-												if subclass.Href != "" {
-													<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
-												} else {
-													{ subclass.Name }: { subclass.Feature.Name }
-												}
-											</li>
-										}
-									</ul>
-								</td>
-								<td data-label="Scelte">
-									<ul>
-										for _, choice := range row.Choices {
-											<li>{ choice }</li>
-										}
-									</ul>
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			</section>
-			if len(data.ClassProgression.SlotHeaders) > 0 {
-				<section aria-labelledby="slot-table-title">
-					<h2 id="slot-table-title">Slot incantesimo per livello</h2>
-					<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
-						<table>
-							<thead>
-								<tr>
-									<th scope="col">Livello</th>
-									for _, header := range data.ClassProgression.SlotHeaders {
-										<th scope="col">{ header }</th>
-									}
-								</tr>
-							</thead>
-							<tbody>
-								for _, row := range data.ClassProgression.Rows {
-									<tr>
-										<th scope="row">{ strconv.Itoa(row.Level) }°</th>
-										for _, count := range row.Slots {
-											<td>{ count }</td>
-										}
-									</tr>
-								}
-							</tbody>
-						</table>
-					</div>
-				</section>
 			}
-			if len(data.ClassProgression.Features) > 0 {
-				<section aria-labelledby="class-privileges-title">
-					<h2 id="class-privileges-title">Privilegi di classe</h2>
-					for _, feature := range data.ClassProgression.Features {
-						<section id={ "class-feature-" + feature.Slug }>
-							<h3>{ feature.Name }</h3>
-							@templ.Raw(feature.DescriptionHTML)
-						</section>
-					}
-				</section>
-			}
-		}
-		if data.SubclassProgression != nil {
-			<section class="catalog-subclass-progression" aria-labelledby="subclass-progression-title">
-				<h2 id="subclass-progression-title">Progressione di sottoclasse</h2>
-				<p>Classe: <a href={ data.SubclassProgression.ParentHref }>{ data.SubclassProgression.ParentName }</a></p>
-				<table>
-					<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
-					<tbody>
-						for _, row := range data.SubclassProgression.Rows {
-							<tr><th scope="row">{ row.Level }</th><td>
-								for _, feature := range row.Features {
-									<a href={ "#" + feature.Slug }>{ feature.Name }</a>
-								}
-							</td></tr>
-						}
-					</tbody>
-				</table>
-				for _, feature := range data.SubclassProgression.Features {
-					<section id={ feature.Slug }>
-						<h3>{ feature.Name }</h3>
-						@templ.Raw(feature.DescriptionHTML)
-					</section>
-				}
-			</section>
-		}
-		if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "spells" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 			@catalogFields(data.Fields)
-			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil && !leadWithEffect {
-				<div class="item-description">
-					@templ.Raw(data.DescriptionHTML)
-				</div>
-			}
+		} else if data.ClassProgression != nil {
+			@classArticle(data)
+		} else if data.SubclassProgression != nil {
+			@subclassArticle(data)
+		} else if data.ResourceType == "spells" {
+			@spellArticle(data)
+		} else if data.ResourceType == "feats" {
+			@catalogFields(data.Fields)
+			@catalogProse(data.DescriptionHTML)
+		} else if data.Monster != nil {
+			@monsterArticle(data.Monster, data.Fields, data.DescriptionHTML)
 		} else {
-			if len(data.DescriptionParagraphs) > 0 && data.ResourceType != "monsters" && data.ItemSummary == nil {
-				<div class="item-description">
-					@templ.Raw(data.DescriptionHTML)
-				</div>
-			}
+			@catalogProse(data.DescriptionHTML)
 			@catalogFields(data.Fields)
-		}
-		if len(data.DescriptionParagraphs) > 0 && data.ResourceType == "monsters" {
-			<div class="item-description">
-				@templ.Raw(data.DescriptionHTML)
-			</div>
 		}
 		if data.Complete {
 			<div class="catalog-detail-copy-actions">
@@ -262,6 +59,48 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
 		}
 	</article>
+}
+
+templ catalogFacts(fields []models.CatalogDetailField) {
+	if len(fields) > 0 {
+		<div class="catalog-facts">
+			@catalogFields(fields)
+		</div>
+	}
+}
+
+templ catalogNotes(fields []models.CatalogDetailField) {
+	if len(fields) > 0 {
+		<div class="catalog-notes">
+			@catalogFields(fields)
+		</div>
+	}
+}
+
+templ catalogProse(content string) {
+	if content != "" {
+		<div class="item-description">
+			@templ.Raw(content)
+		</div>
+	}
+}
+
+templ catalogStats(stats []models.CatalogDetailField) {
+	if len(stats) > 0 {
+		<div class="catalog-stats">
+			<dl class="catalog-detail-fields">
+				for _, stat := range stats {
+					<div><dt>{ stat.Label }</dt><dd>{ stat.Value }</dd></div>
+				}
+			</dl>
+		</div>
+	}
+}
+
+templ catalogPanel(id, label string) {
+	<div id={ "catalog-" + id } data-catalog-panel={ label }>
+		{ children... }
+	</div>
 }
 
 templ catalogFields(fields []models.CatalogDetailField) {
@@ -278,69 +117,28 @@ templ catalogFields(fields []models.CatalogDetailField) {
 }
 
 templ catalogFieldValue(field models.CatalogDetailField) {
+	if field.Prefix != "" {
+		<strong>{ field.Prefix }</strong>
+		{ " " }
+	}
 	if field.Href != "" {
 		<a href={ field.Href }>{ field.Value }</a>
 	} else if field.Value != "" {
 		<span>{ field.Value }</span>
 	}
 	@catalogFields(field.Fields)
-	if len(field.Items) > 0 {
+	if field.Alternatives {
+		<ol type="A" class="catalog-alternatives">
+			for _, item := range field.Items {
+				<li>@catalogFieldValue(item)</li>
+			}
+		</ol>
+	} else if len(field.Items) > 0 {
 		<ul>
 			for _, item := range field.Items {
 				<li>@catalogFieldValue(item)</li>
 			}
 		</ul>
-	}
-}
-
-// A single short bonus action can be read in full beside its timing.
-// Leave longer rules intact below the list of options.
-func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
-	return group == "bonus" && len(actions) == 1 && len(actions[0].Fields) == 0 && len(actions[0].DescriptionHTML) <= 160
-}
-
-templ turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) {
-	if len(actions) > 0 {
-		<div>
-			<dt>{ label }</dt>
-			<dd>
-				if inlineBonus(group, actions) {
-					<strong>{ actions[0].Name }</strong>
-					@templ.Raw(actions[0].DescriptionHTML)
-				} else {
-					<ul>
-						for i, action := range actions {
-							<li>
-								<a href={ "#" + group + "-" + strconv.Itoa(i) }>
-									if action.Name != "" {
-										{ action.Name }
-									} else {
-										{ label } { strconv.Itoa(i + 1) }
-									}
-								</a>
-							</li>
-						}
-					</ul>
-				}
-			</dd>
-		</div>
-	}
-}
-
-templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnAction) {
-	if len(actions) > 0 && !inlineBonus(group, actions) {
-		<section class="catalog-turn-details">
-			<h3>{ heading }</h3>
-			<ul>
-				for i, action := range actions {
-					<li id={ group + "-" + strconv.Itoa(i) }>
-						<strong>{ action.Name }</strong>
-						@templ.Raw(action.DescriptionHTML)
-						@catalogFields(action.Fields)
-					</li>
-				}
-			</ul>
-		</section>
 	}
 }
 
