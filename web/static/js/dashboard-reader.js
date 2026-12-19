@@ -96,6 +96,7 @@ function dashboardReader(dialog, handlers) {
     'use strict';
     const { sourceFor, afterClose, bindEntryLinks, pinTemplate, pinEntry, isPinned } = handlers;
     const body = dialog.querySelector('.desk-reader-body');
+    const back = dialog.querySelector('.desk-reader-back');
     const close = dialog.querySelector('.desk-reader-close');
     const save = pinTemplate.cloneNode(true);
     const label = document.createElement('span');
@@ -174,13 +175,23 @@ function dashboardReader(dialog, handlers) {
 
     async function read(state, initialArticle) {
         request?.abort();
+        close.hidden = !!state.parentTitle;
+        back.hidden = !state.parentTitle;
+        if (state.parentTitle) {
+            back.querySelector('span').textContent = state.parentTitle;
+            back.setAttribute('aria-label', 'Torna a ' + state.parentTitle);
+            back.title = 'Torna a ' + state.parentTitle + ' (Esc)';
+        }
+        if (!dialog.open) dialog.showModal();
+        // A reload needs a fragment only for a passage absent from the public URL.
+        if (initialArticle && !state.at) return display(state);
+
         const controller = request = new AbortController();
         body.scrollTop = 0;
         save.hidden = true;
         if (!initialArticle) body.textContent = 'Caricamento…';
         body.setAttribute('aria-busy', 'true');
         dialog.setAttribute('aria-label', 'Dettaglio');
-        if (!dialog.open) dialog.showModal();
         const params = new URLSearchParams({ ref: state.ref });
         if (state.at) params.set('at', state.at);
         try {
@@ -249,6 +260,7 @@ function dashboardReader(dialog, handlers) {
         }
     }
 
+    back.addEventListener('click', leave);
     dialog.addEventListener('cancel', event => {
         event.preventDefault();
         leave();
@@ -295,6 +307,7 @@ function dashboardReader(dialog, handlers) {
             // Only a pinned card opens at a passage. Keep the search match for pinning.
             ref: catalogReference(link), at: link.dataset.at, resultAt: hit.resultAt,
             ...hit.card?.position,
+            parentTitle: previous && dialog.getAttribute('aria-label'),
             depth: (previous?.depth || 0) + 1,
             home: previous?.home || location.pathname + location.search,
         };
@@ -312,10 +325,6 @@ function dashboardReader(dialog, handlers) {
         };
         history.replaceState({ reader: state }, '');
         dialog.removeAttribute('open');
-        dialog.showModal();
-        // A refresh retains history.state but the public URL contains no
-        // passage locator. Only that case needs the highlighted fragment.
-        if (state.at) read(state, article);
-        else display(state);
+        read(state, article);
     }
 }

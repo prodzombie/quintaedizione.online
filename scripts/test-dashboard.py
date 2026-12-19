@@ -801,15 +801,15 @@ class Dashboard(unittest.TestCase):
         expect(self.query).to_have_value("do")
         expect(self.page.locator(".desk-result")).to_be_focused()
 
-    def open_mage_bookmark(self):
+    def open_mage_bookmark(self, name="Mago"):
         mage = "/catalog/monsters/5.5e/mage"
         spell = "/catalog/spells/5.5e/fireball"
         condition = "/catalog/conditions/5.5e/burning"
-        self.catalog({"name": "Mago", "href": mage, "kind": "Mostro"},
+        self.catalog({"name": name, "href": mage, "kind": "Mostro"},
                      {"name": "Palla di fuoco", "href": spell, "kind": "Incantesimo"},
                      {"name": "Incendiato", "href": condition, "kind": "Condizione"})
         articles = {
-            mage: f'<h1>Mago</h1><a href="{spell}">Palla di fuoco</a>',
+            mage: f'<h1>{name}</h1><a href="{spell}">Palla di fuoco</a>',
             spell: f"""<h1>Palla di fuoco</h1>
                 <div id="description" data-catalog-panel="Descrizione"><a href="#effect">Effetto</a></div>
                 <div id="effects" data-catalog-panel="Effetti">
@@ -834,7 +834,7 @@ class Dashboard(unittest.TestCase):
         self.page.goto(self.base + mage, wait_until="domcontentloaded")
         self.ready()
         reader = self.page.get_by_role("dialog")
-        expect(reader.locator("h1")).to_have_text("Mago")
+        expect(reader.locator("h1")).to_have_text(name)
         return reader
 
     def test_close_retraces_links_from_a_bookmark_one_at_a_time(self):
@@ -857,6 +857,34 @@ class Dashboard(unittest.TestCase):
         expect(reader).not_to_be_visible()
         expect(self.page).to_have_url(self.base + "/?edition=5.5e")
         expect(self.query).to_be_focused()
+
+    def test_reader_back_names_the_previous_detail_even_on_a_phone(self):
+        name = "Mago del consiglio delle sette torri di cristallo"
+        reader = self.open_mage_bookmark(name)
+        close = reader.get_by_label("Chiudi dettaglio")
+        expect(close).to_be_visible()
+        reader.get_by_role("link", name="Palla di fuoco").click()
+        back = reader.get_by_role("button", name="Torna a " + name)
+        expect(back).to_contain_text(name)
+        expect(close).to_be_hidden()
+        reader.get_by_role("tab", name="Effetti").click()
+        reader.get_by_role("link", name="Incendiato").click()
+        expect(reader.locator("h1")).to_have_text("Incendiato")
+        self.page.reload(wait_until="domcontentloaded")
+        reader.get_by_role("button", name="Torna a Palla di fuoco").click()
+        expect(reader.get_by_role("tabpanel", name="Effetti")).to_be_visible()
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        title = back.get_by_text(name, exact=True)
+        expect(title).to_be_visible()
+        expect(title).to_have_css("text-overflow", "ellipsis")
+        self.assertTrue(title.evaluate("el => el.scrollWidth > el.clientWidth"))
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        expect(title).to_be_hidden()
+        expect(back).to_be_in_viewport(ratio=1)
+        expect(reader.get_by_role("button", name="Fissa", exact=True)).to_be_in_viewport(ratio=1)
+        back.click()
+        expect(reader.locator("h1")).to_have_text(name)
+        expect(close).to_be_visible()
 
     def test_I03_enter_cannot_open_an_old_result(self):
         self.lookup({"name": "Palla di fuoco", "kind": "Incantesimo", "href": "/catalog/spells/5.5e/fireball"})
