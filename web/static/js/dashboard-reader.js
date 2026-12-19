@@ -57,7 +57,12 @@ function catalogTabs(body, target, onChange) {
         list.append(tab);
         return tab;
     });
-    select(Math.max(0, panels.findIndex(panel => panel.contains(target))), false);
+    function reveal(node) {
+        const index = panels.findIndex(panel => panel.contains(node));
+        if (index >= 0) select(index, false);
+    }
+    reveal(target?.closest('[data-catalog-panel]') || panels[0]);
+    return reveal;
 }
 
 // Each reader visit owns a history entry. The dashboard stays in the document,
@@ -90,6 +95,7 @@ function dashboardReader(dialog, handlers) {
 
     const homeTitle = dialog.dataset.homeTitle;
     let request;
+    let revealPanel;
     let source;
     let closing = false;
     // popstate fires after the browser has selected the destination. Keep
@@ -120,7 +126,8 @@ function dashboardReader(dialog, handlers) {
         bindEntryLinks(body, state.ref.split('/')[3]);
         const anchor = document.getElementById(location.hash.slice(1));
         const target = anchor || body.querySelector('[data-passage]');
-        catalogTabs(body, anchor || document.getElementById(state.panel) || target, panel => {
+        const savedPanel = state.panel && document.getElementById(state.panel);
+        revealPanel = catalogTabs(body, anchor || savedPanel || target, panel => {
             // A tab switch stays in this visit and supersedes its previous anchor.
             history.replaceState({ reader: { ...state, panel, top: 0 } }, '', location.pathname + location.search);
         });
@@ -129,7 +136,7 @@ function dashboardReader(dialog, handlers) {
         const top = offsets[state.depth] ?? state.top;
         body.scrollTop = top ?? 0;
         if (top == null && target && body.contains(target)) {
-            target.scrollIntoView({ block: 'center', behavior: 'instant' });
+            target.scrollIntoView({ block: anchor ? 'start' : 'center', behavior: 'instant' });
         }
     }
 
@@ -195,6 +202,7 @@ function dashboardReader(dialog, handlers) {
 
     function hide() {
         request?.abort();
+        revealPanel = undefined;
         displayedDepth = undefined;
         dialog.close();
         body.replaceChildren();
@@ -245,8 +253,13 @@ function dashboardReader(dialog, handlers) {
         if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
         if (body.contains(link) && link.getAttribute('href').startsWith('#')) {
             event.preventDefault();
-            history.replaceState(history.state, '', link.hash);
-            document.getElementById(link.hash.slice(1))?.scrollIntoView({ block: 'start' });
+            const target = document.getElementById(link.hash.slice(1));
+            if (!target || !body.contains(target)) return;
+            revealPanel?.(target);
+            const panel = target.closest('[data-catalog-panel]')?.id;
+            history.replaceState({ reader: { ...history.state.reader, panel, top: undefined } }, '', link.hash);
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'start', behavior: 'instant' });
             return;
         }
         if (!/^\/catalog\/[\w-]+\/(5e|5\.5e)\/[^/]+$/.test(link.pathname)) return;

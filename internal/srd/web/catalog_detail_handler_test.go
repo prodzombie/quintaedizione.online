@@ -530,7 +530,7 @@ func TestR18SubclassNamesParentBeforeOrderedFeatures(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/subclasses/5e/berserker?class_slug=barbarian", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Progressione di sottoclasse", "Barbaro", "Livello", `<th scope="row">3</th>`, "Frenesia", `<th scope="row">6</th>`, "Ritorsione"}
+	ordered := []string{"Barbaro", "Progressione di sottoclasse", "Livello", `<th scope="row">3</th>`, "Frenesia", `<th scope="row">6</th>`, "Ritorsione"}
 	assertReadingOrder(t, article, ordered)
 }
 

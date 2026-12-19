@@ -100,6 +100,7 @@ type CatalogClassSubclassGrant struct {
 }
 
 type CatalogClassFeature struct {
+	Level           int
 	Slug            string
 	Name            string
 	DescriptionHTML string
@@ -109,13 +110,7 @@ type CatalogSubclassProgression struct {
 	ParentName string
 	ParentHref string
 	Rows       []CatalogClassProgressionRow
-	Features   []CatalogSubclassFeature
-}
-
-type CatalogSubclassFeature struct {
-	Slug            string
-	Name            string
-	DescriptionHTML string
+	Features   []CatalogClassFeature
 }
 
 type CatalogItemSummary struct {

@@ -2723,10 +2723,37 @@ class Dashboard(unittest.TestCase):
                 }"""))
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_feature_link_opens_its_tab_and_survives_reload(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        path = self.base + "/catalog/classes/5.5e/barbarian"
+        self.page.goto(path, wait_until="domcontentloaded")
+        reader = self.page.get_by_role("dialog")
+        link = reader.locator('.catalog-class-progressions a[href^="#class-feature-"]').first
+        fragment = link.get_attribute("href")
+        link.click()
+        expect(self.page).to_have_url(path + fragment)
+        for refresh in (False, True):
+            if refresh:
+                self.page.reload(wait_until="domcontentloaded")
+            expect(reader.get_by_role("tab", name="Privilegi")).to_have_attribute("aria-selected", "true")
+            expect(reader.locator(fragment + " h3").first).to_be_in_viewport()
+        reader.get_by_role("tab", name="Progressione").click()
+        expect(self.page).to_have_url(path)
+        expect(link).to_be_visible()
+        subclass = reader.locator('a[href*="#subclass-feature-"]').first
+        target = subclass.get_attribute("href")
+        subclass.click()
+        expect(self.page).to_have_url(self.base + target)
+        expect(reader.locator("#" + target.split("#")[1] + " h3").first).to_be_in_viewport()
+        self.page.go_back()
+        expect(subclass).to_be_in_viewport()
+
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
     def test_V06_wizard_level_labels_stay_with_their_slots(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.set_default_timeout(12000)
         self.page.goto(self.base + "/srd/classi/5e/mago", wait_until="domcontentloaded")
+        self.page.get_by_role("tab", name="Incantesimi").click()
         progress = self.page.get_by_role("region", name="Tabella della progressione per livello")
         expect(progress.locator("tbody tr")).to_have_count(20)
         progress.focus()

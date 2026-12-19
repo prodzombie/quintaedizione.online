@@ -170,3 +170,18 @@ func TestSpellScalingUsesTheSuppliedLevelAndEffect(t *testing.T) {
 	})
 	assertReadingOrder(t, hold, []string{"Il bersaglio è paralizzato.", "Tiro salvezza", `href="/catalog/ability-scores/5.5e/wis">Saggezza`, "Nessun effetto"})
 }
+
+func TestClassTablePointsToFeaturesOutsideTheSlotsTable(t *testing.T) {
+	article := visibleArticle(t, "classes", map[string]any{
+		"hitDie": 6,
+		"progression": map[string]any{
+			"features": []any{map[string]any{"slug": "recovery", "name": "Recupero", "description": "Ripristina uno slot."}},
+			"events":   []any{map[string]any{"level": 1, "grants": []any{"recovery"}, "spellcasting": map[string]any{"slots": []any{2}}}},
+		},
+	})
+	assertReadingOrder(t, article, []string{
+		"Dado vita", "d6", `data-catalog-panel="Progressione"`, `href="#class-feature-recovery"`,
+		`data-catalog-panel="Privilegi"`, `id="class-feature-recovery"`, "Ripristina uno slot.",
+		`data-catalog-panel="Incantesimi"`, "Slot incantesimo per livello",
+	})
+}

@@ -1,6 +1,5 @@
 package templates
 
-import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ CatalogDetailPage(data models.CatalogDetailData) {
@@ -19,125 +18,10 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			</section>
 		}
 		if data.ClassProgression != nil {
-			<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
-				<h2 id="class-progression-title">Progressione di classe</h2>
-				if data.ClassHitDie != "" {
-					<p>Dado vita: { data.ClassHitDie }</p>
-				}
-				<table>
-					<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
-					<tbody>
-						for _, row := range data.ClassProgression.Rows {
-							<tr>
-								<th scope="row">
-									{ row.Level }
-									if row.ProficiencyBonus != "" {
-										<small>Competenza { row.ProficiencyBonus }</small>
-									}
-								</th>
-								<td data-label="Benefici automatici">
-									<ul>
-										for _, feature := range row.Features {
-											if feature.Slug != "" {
-												<li><a href={ "#class-feature-" + feature.Slug }>{ feature.Name }</a></li>
-											} else {
-												<li>{ feature.Name }</li>
-											}
-										}
-									</ul>
-								</td>
-								<td data-label="Benefici di sottoclasse">
-									<ul>
-										for _, subclass := range row.Subclasses {
-											<li>
-												if subclass.Href != "" {
-													<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
-												} else {
-													{ subclass.Name }: { subclass.Feature.Name }
-												}
-											</li>
-										}
-									</ul>
-								</td>
-								<td data-label="Scelte">
-									<ul>
-										for _, choice := range row.Choices {
-											<li>{ choice }</li>
-										}
-									</ul>
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			</section>
-			if len(data.ClassProgression.SlotHeaders) > 0 {
-				<section aria-labelledby="slot-table-title">
-					<h2 id="slot-table-title">Slot incantesimo per livello</h2>
-					<div class="class-level-table-scroll" tabindex="0" role="region" aria-label="Tabella della progressione per livello">
-						<table>
-							<thead>
-								<tr>
-									<th scope="col">Livello</th>
-									for _, header := range data.ClassProgression.SlotHeaders {
-										<th scope="col">{ header }</th>
-									}
-								</tr>
-							</thead>
-							<tbody>
-								for _, row := range data.ClassProgression.Rows {
-									<tr>
-										<th scope="row">{ strconv.Itoa(row.Level) }°</th>
-										for _, count := range row.Slots {
-											<td>{ count }</td>
-										}
-									</tr>
-								}
-							</tbody>
-						</table>
-					</div>
-				</section>
-			}
-			if len(data.ClassProgression.Features) > 0 {
-				<section aria-labelledby="class-privileges-title">
-					<h2 id="class-privileges-title">Privilegi di classe</h2>
-					for _, feature := range data.ClassProgression.Features {
-						<section id={ "class-feature-" + feature.Slug }>
-							<h3>{ feature.Name }</h3>
-							@templ.Raw(feature.DescriptionHTML)
-						</section>
-					}
-				</section>
-			}
-		}
-		if data.SubclassProgression != nil {
-			<section class="catalog-subclass-progression" aria-labelledby="subclass-progression-title">
-				<h2 id="subclass-progression-title">Progressione di sottoclasse</h2>
-				<p>Classe: <a href={ data.SubclassProgression.ParentHref }>{ data.SubclassProgression.ParentName }</a></p>
-				<table>
-					<thead><tr><th scope="col">Livello</th><th scope="col">Privilegi</th></tr></thead>
-					<tbody>
-						for _, row := range data.SubclassProgression.Rows {
-							<tr>
-								<th scope="row">{ row.Level }</th>
-								<td>
-									for _, feature := range row.Features {
-										<a href={ "#" + feature.Slug }>{ feature.Name }</a>
-									}
-								</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-				for _, feature := range data.SubclassProgression.Features {
-					<section id={ feature.Slug }>
-						<h3>{ feature.Name }</h3>
-						@templ.Raw(feature.DescriptionHTML)
-					</section>
-				}
-			</section>
-		}
-		if data.ResourceType == "spells" {
+			@classArticle(data)
+		} else if data.SubclassProgression != nil {
+			@subclassArticle(data)
+		} else if data.ResourceType == "spells" {
 			@spellArticle(data)
 		} else if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 			@catalogFields(data.Fields)
