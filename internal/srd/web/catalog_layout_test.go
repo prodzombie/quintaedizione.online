@@ -144,3 +144,29 @@ func TestLegacyDurationOmitsOnlyVerifiedCopiesOfSpellText(t *testing.T) {
 		}
 	}
 }
+
+func TestSpellScalingUsesTheSuppliedLevelAndEffect(t *testing.T) {
+	for _, tc := range []struct {
+		effects map[string]any
+		order   []string
+	}{
+		{map[string]any{"damage": []any{map[string]any{
+			"damageAtCharacterLevel": map[string]any{"11": "3d10", "1": "1d10", "5": "2d10"},
+			"damageType":             map[string]any{"name": "Fuoco"},
+		}}}, []string{"livello del personaggio", "1d10 Fuoco", "2d10 Fuoco", "3d10 Fuoco"}},
+		{map[string]any{"healAtSlotLevel": map[string]any{"1": "1d8 + MOD", "2": "2d8 + MOD"}},
+			[]string{"livello dello slot", `<th scope="col">Guarigione`, "1d8 + MOD", "2d8 + MOD"}},
+	} {
+		article := visibleArticle(t, "spells", map[string]any{"description": "Testo.", "effects": tc.effects})
+		assertReadingOrder(t, article, append([]string{"Testo.", `data-catalog-panel="Progressione"`, `class="catalog-spell-scaling"`}, tc.order...))
+		if !strings.Contains(article, `<th scope="row">1</th>`) || strings.Count(article, tc.order[1]) != 1 {
+			t.Errorf("expected a single accessible table in %s", article)
+		}
+	}
+	hold := visibleArticle(t, "spells", map[string]any{"description": "Il bersaglio è paralizzato.",
+		"effects": map[string]any{"savingThrow": map[string]any{
+			"dcType": map[string]any{"slug": "wis", "name": "SAG"}, "dcSuccess": "none",
+		}},
+	})
+	assertReadingOrder(t, hold, []string{"Il bersaglio è paralizzato.", "Tiro salvezza", `href="/catalog/ability-scores/5.5e/wis">Saggezza`, "Nessun effetto"})
+}

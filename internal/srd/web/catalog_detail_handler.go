@@ -120,10 +120,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
 		displayFields = page.spellCasting(&data, displayFields)
-		if data.SpellResolution != nil {
-			effects, _ := displayFields["effects"].(map[string]any)
-			displayFields["effects"] = withoutFields(effects, "savingThrow", "damage")
-		}
+		page.spellEffects(&data, displayFields)
 	}
 	data.Fields = page.fields(displayFields, true)
 	if detail.Complete {

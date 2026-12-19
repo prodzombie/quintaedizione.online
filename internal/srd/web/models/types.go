@@ -20,6 +20,7 @@ type CatalogDetailData struct {
 	SpellQuick            []CatalogDetailField
 	SpellCasting          []CatalogDetailField
 	SpellHigher           []CatalogDetailField
+	SpellTables           []CatalogSpellTable
 	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
 	ClassHitDie           string
@@ -38,12 +39,16 @@ type CatalogSpellResolution struct {
 	Failure        string
 	Success        string
 	SuccessDetails string
-	DamageByLevel  []CatalogSpellDamageLevel
+	DamageByLevel  []CatalogSpellLevel
 }
 
-type CatalogSpellDamageLevel struct {
-	Level  string
-	Damage string
+type CatalogSpellTable struct {
+	Title, Label string
+	Rows         []CatalogSpellLevel
+}
+
+type CatalogSpellLevel struct {
+	Level, Value string
 }
 
 type CatalogMonster struct {

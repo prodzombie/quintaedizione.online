@@ -1,5 +1,6 @@
 package templates
 
+import "strconv"
 import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 
 templ spellArticle(data models.CatalogDetailData) {
@@ -51,17 +52,21 @@ templ spellArticle(data models.CatalogDetailData) {
 			</section>
 		}
 	}
-	if len(data.SpellHigher) > 0 || save != nil && len(save.DamageByLevel) > 0 {
+	if len(data.SpellHigher)+len(data.SpellTables) > 0 {
 		@catalogPanel("scaling", "Progressione") {
 			@catalogFields(data.SpellHigher)
-			if save != nil && len(save.DamageByLevel) > 0 {
-				<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
-					<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
+			for i, table := range data.SpellTables {
+				{{ titleID := "spell-scaling-title" }}
+				if i > 0 {
+					{{ titleID += "-" + strconv.Itoa(i) }}
+				}
+				<section class="catalog-spell-scaling" aria-labelledby={ titleID }>
+					<h2 id={ titleID }>{ table.Title }</h2>
 					<table>
-						<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
+						<thead><tr><th scope="col">Livello</th><th scope="col">{ table.Label }</th></tr></thead>
 						<tbody>
-							for _, row := range save.DamageByLevel {
-								<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
+							for _, row := range table.Rows {
+								<tr><th scope="row">{ row.Level }</th><td>{ row.Value }</td></tr>
 							}
 						</tbody>
 					</table>

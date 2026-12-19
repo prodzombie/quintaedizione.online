@@ -130,51 +130,9 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 		// A special save can govern another effect while damage always applies.
 		return nil
 	}
-	level := fmt.Sprint(fields["level"])
-	baseLevel, _ := strconv.Atoi(level)
-	var baseDamages []string
-	damageByLevel := map[int][]string{}
-	if damages, ok := effects["damage"].([]any); ok {
-		for _, raw := range damages {
-			damage, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			typeMap, _ := damage["damageType"].(map[string]any)
-			damageType, _ := typeMap["name"].(string)
-			byLevel, _ := damage["damageAtSlotLevel"].(map[string]any)
-			for levelText, value := range byLevel {
-				dice, ok := value.(string)
-				if !ok || dice == "" {
-					continue
-				}
-				slotLevel, err := strconv.Atoi(levelText)
-				if err != nil {
-					continue
-				}
-				formatted := dice
-				if damageType != "" {
-					formatted += " " + damageType
-				}
-				if slotLevel == baseLevel {
-					baseDamages = append(baseDamages, formatted)
-				} else if slotLevel > baseLevel {
-					damageByLevel[slotLevel] = append(damageByLevel[slotLevel], formatted)
-				}
-			}
-		}
-	}
-	levels := make([]int, 0, len(damageByLevel))
-	for level := range damageByLevel {
-		levels = append(levels, level)
-	}
-	sort.Ints(levels)
-	var progression []models.CatalogSpellDamageLevel
-	for _, slotLevel := range levels {
-		progression = append(progression, models.CatalogSpellDamageLevel{Level: strconv.Itoa(slotLevel), Damage: strings.Join(damageByLevel[slotLevel], "; ")})
-	}
-	failure := strings.Join(baseDamages, "; ")
-	if ability == "" || failure == "" {
+	damages, _ := effects["damage"].([]any)
+	rows := spellLevels(damages, "damageAtSlotLevel")
+	if ability == "" || len(rows) == 0 || rows[0].Level != fmt.Sprint(fields["level"]) {
 		return nil
 	}
 	slug, _ := dcType["slug"].(string)
@@ -184,5 +142,87 @@ func catalogSpellResolution(fields map[string]any) *models.CatalogSpellResolutio
 		ability = "Destrezza"
 	}
 	details, _ := savingThrow["description"].(string)
-	return &models.CatalogSpellResolution{Ability: ability, Failure: failure, Success: success, SuccessDetails: details, DamageByLevel: progression}
+	return &models.CatalogSpellResolution{Ability: ability, Failure: rows[0].Value, Success: success, SuccessDetails: details, DamageByLevel: rows[1:]}
+}
+
+// A level can carry multiple damage types. Project only complete tables and
+// leave unrecognized shapes in the article instead of losing their details.
+func spellLevels(series []any, key string) []models.CatalogSpellLevel {
+	values := map[int][]string{}
+	for _, raw := range series {
+		item, _ := raw.(map[string]any)
+		byLevel, _ := item[key].(map[string]any)
+		if len(byLevel) == 0 || len(withoutFields(item, key, "damageType")) != 0 {
+			return nil
+		}
+		damageType, _ := item["damageType"].(map[string]any)
+		name, _ := damageType["name"].(string)
+		for text, value := range byLevel {
+			level, err := strconv.Atoi(text)
+			dice, _ := value.(string)
+			if err != nil || dice == "" {
+				return nil
+			}
+			if name != "" {
+				dice += " " + name
+			}
+			values[level] = append(values[level], dice)
+		}
+	}
+	var levels []int
+	for n := range values {
+		levels = append(levels, n)
+	}
+	sort.Ints(levels)
+	var rows []models.CatalogSpellLevel
+	for _, level := range levels {
+		rows = append(rows, models.CatalogSpellLevel{Level: strconv.Itoa(level), Value: strings.Join(values[level], "; ")})
+	}
+	return rows
+}
+
+func (d catalogPage) spellEffects(data *models.CatalogDetailData, fields map[string]any) {
+	effects := copyGroup(fields, "effects")
+	if effects == nil {
+		return
+	}
+	const slotTitle = "Progressione per livello dello slot"
+	addTable := func(title, label string, rows []models.CatalogSpellLevel) {
+		if len(rows) > 0 {
+			data.SpellTables = append(data.SpellTables, models.CatalogSpellTable{Title: title, Label: label, Rows: rows})
+		}
+	}
+	data.SpellQuick = append(data.SpellQuick, d.take(effects, "attackType")...)
+	if save := data.SpellResolution; save != nil {
+		addTable(slotTitle, "Danni", save.DamageByLevel)
+		delete(effects, "damage")
+		delete(effects, "savingThrow")
+	} else {
+		throw, _ := effects["savingThrow"].(map[string]any)
+		if ability, ok := throw["dcType"].(map[string]any); ok && throw["dcSuccess"] != "other" {
+			field := d.value("ability-scores", ability)
+			field.Label = "Tiro salvezza"
+			if slug, _ := ability["slug"].(string); catalogAbilityNames[slug] != "" {
+				field.Value = catalogAbilityNames[slug]
+			}
+			data.SpellQuick = append(data.SpellQuick, field)
+			extra := withoutFields(throw, "dcType")
+			data.SpellQuick = append(data.SpellQuick, d.take(extra, "dcSuccess")...)
+			effects["savingThrow"] = extra
+		}
+		damage, _ := effects["damage"].([]any)
+		if rows := spellLevels(damage, "damageAtCharacterLevel"); len(rows) > 0 {
+			addTable("Progressione per livello del personaggio", "Danni", rows)
+			delete(effects, "damage")
+		} else if rows := spellLevels(damage, "damageAtSlotLevel"); len(rows) > 1 {
+			addTable(slotTitle, "Danni", rows)
+			delete(effects, "damage")
+		}
+	}
+	if heal := effects["healAtSlotLevel"]; heal != nil {
+		if rows := spellLevels([]any{map[string]any{"healAtSlotLevel": heal}}, "healAtSlotLevel"); len(rows) > 0 {
+			addTable("Guarigione per livello dello slot", "Guarigione", rows)
+			delete(effects, "healAtSlotLevel")
+		}
+	}
 }

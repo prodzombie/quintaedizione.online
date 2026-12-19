@@ -284,6 +284,7 @@ article[data-catalog-resource] {
 .catalog-spell-resolution td { font-weight: 650; color: var(--catalog-ink); }
 .catalog-spell-resolution tr:first-child td { color: var(--catalog-accent); }
 .catalog-spell-resolution p { margin-top: .75rem; }
+.catalog-spell-scaling + .catalog-spell-scaling { margin-top: var(--catalog-gap); }
 .catalog-spell-quick {
   display: flex;
   flex-wrap: wrap;
