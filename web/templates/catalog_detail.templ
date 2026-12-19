@@ -137,7 +137,13 @@ templ catalogFieldValue(field models.CatalogDetailField) {
 		<span>{ field.Value }</span>
 	}
 	@catalogFields(field.Fields)
-	if len(field.Items) > 0 {
+	if field.Alternatives {
+		<ol type="A" class="catalog-alternatives">
+			for _, item := range field.Items {
+				<li>@catalogFieldValue(item)</li>
+			}
+		</ol>
+	} else if len(field.Items) > 0 {
 		<ul>
 			for _, item := range field.Items {
 				<li>@catalogFieldValue(item)</li>

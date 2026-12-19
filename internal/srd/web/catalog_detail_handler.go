@@ -82,6 +82,10 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	data.DescriptionHTML = renderCatalogProse(data.Description)
 	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	displayFields := detail.Fields
+	if detail.ResourceType == "backgrounds" {
+		displayFields = maps.Clone(detail.Fields)
+		page.background(&data, displayFields)
+	}
 	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
 		data.ItemSummary = catalogItemSummary(detail.Fields, detail.ResourceType)
 		if data.ItemSummary != nil {

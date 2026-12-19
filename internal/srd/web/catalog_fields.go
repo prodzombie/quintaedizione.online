@@ -332,6 +332,11 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
+		if item, ok := v["equipment"].(map[string]any); ok && len(v) == 2 && v["quantity"] != nil {
+			field = d.value("equipment", item)
+			field.Value = fmt.Sprint(v["quantity"]) + " × " + field.Value
+			return field
+		}
 		if name, ok := v["actionName"].(string); ok && d.kind == "monsters" && name != "" && v["count"] != nil {
 			attack, _ := v["type"].(string)
 			label := map[string]string{"melee": "in mischia", "ranged": "a distanza", "special": "speciale", "ability": "capacità", "magic": "magia"}[attack]

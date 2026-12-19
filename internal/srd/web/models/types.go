@@ -147,10 +147,11 @@ type CatalogItemSummary struct {
 }
 
 type CatalogDetailField struct {
-	Href   string
-	Prefix string
-	Label  string
-	Value  string
-	Fields []CatalogDetailField
-	Items  []CatalogDetailField
+	Alternatives bool
+	Href         string
+	Prefix       string
+	Label        string
+	Value        string
+	Fields       []CatalogDetailField
+	Items        []CatalogDetailField
 }

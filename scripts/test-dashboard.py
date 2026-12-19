@@ -2461,7 +2461,7 @@ class Dashboard(unittest.TestCase):
             ("/catalog/classes/5.5e/barbarian", ("Dado vita", "Benefici automatici", "Ira", "Attacco irruento")),
             ("/catalog/subclasses/5.5e/path-of-the-berserker?class_slug=barbarian",
              ("Barbaro", "Frenesia", "Ira incontenibile", "Ritorsione")),
-            ("/catalog/backgrounds/5.5e/acolyte", ("Benefici", "Iniziato alla magia", "Equipaggiamento iniziale")),
+            ("/catalog/backgrounds/5.5e/acolyte", ("Benefici", "Iniziato alla magia", "Intuizione", "Religione")),
             ("/catalog/species/5.5e/dragonborn", ("Taglia", "Velocità", "Tratti", "Discendenza draconica")),
             ("/catalog/proficiencies/5.5e/light-armor", ("Ambito", "Armature leggere", "Classi", "Guerriero")),
             ("/catalog/equipment/5.5e/acid", ("azione di Attacco", "25 mo", "Peso")),
@@ -2478,6 +2478,13 @@ class Dashboard(unittest.TestCase):
                     start = text.find(expected, end)
                     self.assertGreaterEqual(start, 0, (expected, path, text[:400]))
                     end = start + len(expected)
+                if path == "/catalog/backgrounds/5.5e/acolyte":
+                    article.get_by_role("tab", name="Equipaggiamento").click()
+                    expect(article.get_by_role("heading", name="Equipaggiamento iniziale")).to_be_visible()
+                    alternatives = article.locator(".catalog-alternatives > li")
+                    expect(alternatives).to_have_count(2)
+                    expect(alternatives.first).to_contain_text("8 mo")
+                    expect(alternatives.last).to_have_text("50 mo")
                 self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
                 # Body margins can mask a table that already overflows its reading column.
                 clipped = article.evaluate("""el => [...el.querySelectorAll(':scope > section')]

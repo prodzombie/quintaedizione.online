@@ -244,3 +244,15 @@ func TestRuleClausesAndMarkdownRowsKeepTheirStructure(t *testing.T) {
 		t.Error("a Markdown separator is visible")
 	}
 }
+
+func TestBackgroundPlacesGrantedBenefitsBeforeAlternativeKits(t *testing.T) {
+	article := visibleArticle(t, "backgrounds", map[string]any{
+		"benefits": map[string]any{"feat": map[string]any{"name": "Guaritore", "slug": "healer"}, "proficiencies": []any{map[string]any{"name": "Medicina"}}},
+		"startingEquipment": map[string]any{"options": []any{map[string]any{"choose": 1, "from": map[string]any{"options": []any{
+			map[string]any{"optionType": "multiple", "items": []any{map[string]any{"optionType": "money", "count": 8, "unit": "mo"}}},
+			map[string]any{"optionType": "money", "count": 50, "unit": "mo"},
+		}}}}},
+		"characteristics": map[string]any{"bonds": map[string]any{"choose": 1, "from": []any{"Una casa", "Un amico"}}},
+	})
+	assertReadingOrder(t, article, []string{`data-catalog-panel="Benefici"`, "Talento", ">Guaritore<", "Competenze", "Medicina", `data-catalog-panel="Equipaggiamento"`, "Scegli 1", `<ol type="A"`, "8 mo", "50 mo", `data-catalog-panel="Carattere"`, "Legami", "Una casa", "Un amico"})
+}
