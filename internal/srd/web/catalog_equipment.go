@@ -42,6 +42,19 @@ func (d catalogPage) equipment(data *models.CatalogDetailData, remaining map[str
 		panel.Facts = append(panel.Facts, d.take(armor, "strMinimum", "stealthDisadvantage")...)
 		panel.Fields = append(panel.Fields, d.take(armor, "armorCategory", "donTime", "doffTime")...)
 	}
+	if tool := copyGroup(remaining, "tool"); tool != nil {
+		d.toolDetails(&panel, tool)
+	}
+	if vehicle := copyGroup(remaining, "vehicle"); vehicle != nil {
+		if speed, ok := vehicle["speed"].(map[string]any); ok && len(speed) == 2 && speed["quantity"] != nil && speed["unit"] != nil {
+			vehicle["speed"] = fmt.Sprint(speed["quantity"]) + " " + translateCatalogEnum(d.kind, "unit", fmt.Sprint(speed["unit"]))
+		}
+		panel.Facts = append(panel.Facts, d.take(vehicle, "speed", "capacity")...)
+		panel.Fields = append(panel.Fields, d.take(vehicle, "vehicleCategory")...)
+	}
+	if container := copyGroup(remaining, "container"); container != nil {
+		panel.Fields = append(panel.Fields, d.take(container, "contents", "storage")...)
+	}
 	if cost, ok := remaining["cost"].(map[string]any); ok {
 		amount := cost["quantity"]
 		if amount == nil {
@@ -64,6 +77,32 @@ func (d catalogPage) equipment(data *models.CatalogDetailData, remaining map[str
 	removeDuplicateCategory(remaining)
 	panel.Fields = append(panel.Fields, d.take(remaining, "equipmentCategory", "equipmentCategories")...)
 	data.AddPanel(panel)
+}
+
+func (d catalogPage) toolDetails(panel *models.CatalogPanel, tool map[string]any) {
+	ability, _ := tool["ability"].(map[string]any)
+	panel.Facts = append(panel.Facts, d.take(tool, "ability")...)
+	if checks, ok := tool["utilize"].([]any); ok {
+		field := models.CatalogDetailField{Label: "Utilizzo"}
+		for _, raw := range checks {
+			check, _ := raw.(map[string]any)
+			name, _ := check["name"].(string)
+			dc, _ := check["dc"].(map[string]any)
+			score, _ := dc["dcType"].(map[string]any)
+			// A tool check has a difficulty, even when the API supplies
+			// its default save outcome. The ability is shown in the header.
+			if len(check) == 2 && name != "" && len(dc) == 3 && dc["successType"] == "none" && dc["dcValue"] != nil && score["slug"] != nil && score["slug"] == ability["slug"] {
+				field.Items = append(field.Items, models.CatalogDetailField{Value: fmt.Sprintf("%s (CD %v)", name, dc["dcValue"])})
+			} else {
+				field.Items = append(field.Items, d.value("", raw))
+			}
+		}
+		if len(field.Items) > 0 {
+			panel.Fields = append(panel.Fields, field)
+		}
+		delete(tool, "utilize")
+	}
+	panel.Fields = append(panel.Fields, d.take(tool, "craft", "toolCategory")...)
 }
 
 func removeDuplicateCategory(remaining map[string]any) {

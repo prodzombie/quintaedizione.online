@@ -285,3 +285,20 @@ func TestEquipmentRulingKeepsBothDamageRollsAndArmorLimits(t *testing.T) {
 	}})
 	assertReadingOrder(t, armor, []string{"catalog-facts", "Classe armatura", "14", "Destrezza", "massimo 2", "Forza minima", ">0<", "Svantaggio a Furtività", ">No<", "5 minuti", "1 minuto"})
 }
+
+func TestEquipmentUsesPreserveQuantitiesUnitsAndCheckDifficulty(t *testing.T) {
+	acid := map[string]any{"slug": "acid", "name": "Acido"}
+	ability := map[string]any{"slug": "int", "name": "INT"}
+	tool := visibleArticle(t, "equipment", map[string]any{"tool": map[string]any{
+		"ability": ability, "utilize": []any{map[string]any{"name": "Identificare una sostanza", "dc": map[string]any{"dcValue": 15, "dcType": ability, "successType": "none"}}},
+		"craft": []any{acid},
+	}})
+	assertReadingOrder(t, tool, []string{"Caratteristica", `href="/catalog/ability-scores/5.5e/int"`, "Identificare una sostanza", "CD 15", "Fabbricazione", `href="/catalog/equipment/5.5e/acid"`})
+	if strings.Contains(tool, "tiro salvezza") {
+		t.Error("a tool check was presented as a save")
+	}
+	vehicle := visibleArticle(t, "equipment", map[string]any{"vehicle": map[string]any{"speed": map[string]any{"quantity": 12, "unit": "km/h"}, "capacity": "1 tonnellata"}})
+	assertReadingOrder(t, vehicle, []string{"Velocità", "12 km/h", "Capacità", "1 tonnellata"})
+	pack := visibleArticle(t, "equipment", map[string]any{"container": map[string]any{"contents": []any{map[string]any{"item": acid, "quantity": 2}}}})
+	assertReadingOrder(t, pack, []string{"Contenuto", `href="/catalog/equipment/5.5e/acid">2 × Acido`})
+}

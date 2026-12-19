@@ -177,6 +177,7 @@ var referenceTypes = map[string]string{
 	"condition": "conditions", "conditionImmunities": "conditions",
 	"damageType": "damage-types", "spell": "spells", "spells": "spells",
 	"armor": "equipment", "equipment": "equipment", "equipmentCategory": "equipment-categories",
+	"ammunition": "equipment", "storage": "equipment", "craft": "equipment",
 	"equipmentCategories": "equipment-categories", "forms": "monsters",
 	"proficiency": "proficiencies", "proficiencies": "proficiencies",
 	"startingProficiencies": "proficiencies", "children": "rules", "parent": "rules",
@@ -332,7 +333,11 @@ func (d catalogPage) value(kind string, value any) models.CatalogDetailField {
 	var field models.CatalogDetailField
 	switch v := value.(type) {
 	case map[string]any:
-		if item, ok := v["equipment"].(map[string]any); ok && len(v) == 2 && v["quantity"] != nil {
+		item, _ := v["equipment"].(map[string]any)
+		if d.kind == "equipment" && item == nil {
+			item, _ = v["item"].(map[string]any)
+		}
+		if item != nil && len(v) == 2 && v["quantity"] != nil {
 			field = d.value("equipment", item)
 			field.Value = fmt.Sprint(v["quantity"]) + " × " + field.Value
 			return field
