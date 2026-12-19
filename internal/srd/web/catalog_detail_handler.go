@@ -170,11 +170,38 @@ func withoutFields(fields map[string]any, keys ...string) map[string]any {
 	return remaining
 }
 
+// The two imports use different paragraph boundaries. Some supply each
+// Markdown table row separately, others join named rulings with single line
+// breaks. Normalize only the display text so both exports stay unchanged.
+func catalogProseBlocks(source string) string {
+	lines := strings.Split(source, "\n")
+	var blocks []string
+	fence := ""
+	for i, line := range lines {
+		if fence != "" {
+			if strings.HasPrefix(line, fence) {
+				fence = ""
+			}
+		} else if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+			fence = line[:3]
+		} else if i > 0 && lines[i-1] != "" {
+			if line == "" && i+1 < len(lines) && strings.HasPrefix(lines[i-1], "|") && strings.HasPrefix(lines[i+1], "|") {
+				continue
+			}
+			if strings.HasPrefix(line, "**") && strings.Contains(line[2:], "**") {
+				blocks = append(blocks, "")
+			}
+		}
+		blocks = append(blocks, line)
+	}
+	return strings.Join(blocks, "\n")
+}
+
 func renderCatalogProse(source string) string {
 	if strings.TrimSpace(source) == "" {
 		return ""
 	}
-	root := parser.New().Parse([]byte(source))
+	root := parser.New().Parse([]byte(catalogProseBlocks(source)))
 	ast.WalkFunc(root, func(node ast.Node, entering bool) ast.WalkStatus {
 		link, ok := node.(*ast.Link)
 		if !entering || !ok {

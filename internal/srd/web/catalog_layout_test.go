@@ -234,3 +234,13 @@ func TestLineagesExposeEachGrantOnceInLevelOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestRuleClausesAndMarkdownRowsKeepTheirStructure(t *testing.T) {
+	article := visibleArticle(t, "conditions", map[string]any{
+		"description": []any{"Effetti:\n**Movimento.** Metà velocità.\n**Attacco.** Svantaggio.", "| Livello | Effetto |", "|---|---|", "| 1 | Prova |", "| 2 | Penalità |", "Fine."},
+	})
+	assertReadingOrder(t, article, []string{"<p>Effetti:</p>", "<p><strong>Movimento.</strong> Metà velocità.</p>", "<p><strong>Attacco.</strong>", `class="catalog-table-scroll"`, "<th", "Livello", ">Penalità</td>", "</table>", "<p>Fine.</p>"})
+	if strings.Contains(article, "|---") {
+		t.Error("a Markdown separator is visible")
+	}
+}

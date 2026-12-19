@@ -44,6 +44,12 @@ article[data-catalog-resource] {
 .item-description :is(h2,h3):not(:first-child) { margin-top: var(--catalog-gap); }
 .item-description p, .item-description li { max-width: 72ch; text-wrap: pretty; }
 .item-description > :last-child { margin-bottom: 0; }
+.item-description p > strong:first-child { color: var(--catalog-ink); }
+.item-description p + p:has(> strong:first-child) {
+  margin-top: .875rem;
+  padding-top: .875rem;
+  border-top: 1px solid var(--catalog-rule);
+}
 .catalog-edition {
   margin-bottom: .375rem;
   color: var(--color-text-secondary);
