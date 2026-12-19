@@ -18,58 +18,6 @@ templ CatalogArticle(data models.CatalogDetailData) {
 				<p><strong>Costo:</strong> { data.ItemSummary.Cost }</p>
 			</section>
 		}
-		{{ leadWithEffect := data.ResourceType == "spells" && data.SpellResolution == nil && len(data.DescriptionParagraphs) > 0 }}
-		if leadWithEffect {
-			<section class="item-description" aria-labelledby="spell-effect-title">
-				<h2 id="spell-effect-title">Effetto</h2>
-				@templ.Raw(data.DescriptionHTML)
-			</section>
-		}
-		if data.SpellResolution != nil || data.SpellArea != "" {
-			<div class="catalog-spell-ruling">
-				<div>
-					if data.SpellResolution != nil {
-						<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
-							<h2 id="spell-resolution-title">Risoluzione</h2>
-							<table>
-								<thead><tr><th scope="col">Tiro salvezza su { data.SpellResolution.Ability }</th><th scope="col">Esito</th></tr></thead>
-								<tbody>
-									<tr><th scope="row">Fallito</th><td>{ data.SpellResolution.Failure }</td></tr>
-									<tr><th scope="row">Riuscito</th><td>{ data.SpellResolution.Success }</td></tr>
-								</tbody>
-							</table>
-							if data.SpellResolution.SuccessDetails != "" {
-								<p>{ data.SpellResolution.SuccessDetails }</p>
-							}
-						</section>
-					}
-					if data.SpellArea != "" {
-						<section class="catalog-spell-area" aria-label="Area di effetto">
-							<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
-						</section>
-					}
-				</div>
-				if data.SpellResolution != nil && len(data.SpellResolution.DamageByLevel) > 0 {
-					<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
-						<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
-						<table>
-							<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
-							<tbody>
-								for _, row := range data.SpellResolution.DamageByLevel {
-									<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
-								}
-							</tbody>
-						</table>
-					</section>
-				}
-			</div>
-		}
-		if len(data.SpellCasting) > 0 {
-			<section class="catalog-spell-casting" aria-labelledby="spell-casting-title">
-				<h2 id="spell-casting-title">Lancio</h2>
-				@catalogFields(data.SpellCasting)
-			</section>
-		}
 		if data.ClassProgression != nil {
 			<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
 				<h2 id="class-progression-title">Progressione di classe</h2>
@@ -189,9 +137,11 @@ templ CatalogArticle(data models.CatalogDetailData) {
 				}
 			</section>
 		}
-		if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "spells" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
+		if data.ResourceType == "spells" {
+			@spellArticle(data)
+		} else if data.ResourceType == "ability-scores" || data.ResourceType == "skills" || data.ResourceType == "backgrounds" || data.ResourceType == "feats" {
 			@catalogFields(data.Fields)
-			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil && !leadWithEffect {
+			if len(data.DescriptionParagraphs) > 0 && data.ItemSummary == nil {
 				<div class="item-description">
 					@templ.Raw(data.DescriptionHTML)
 				</div>
@@ -217,6 +167,22 @@ templ CatalogArticle(data models.CatalogDetailData) {
 			<p class="catalog-detail-partial" role="status">Il dettaglio completo non è disponibile dall'API. Sono mostrati solo i campi restituiti.</p>
 		}
 	</article>
+}
+
+templ catalogFacts(fields []models.CatalogDetailField) {
+	if len(fields) > 0 {
+		<div class="catalog-facts">
+			@catalogFields(fields)
+		</div>
+	}
+}
+
+templ catalogProse(content string) {
+	if content != "" {
+		<div class="item-description">
+			@templ.Raw(content)
+		</div>
+	}
 }
 
 templ catalogStats(stats []models.CatalogDetailField) {

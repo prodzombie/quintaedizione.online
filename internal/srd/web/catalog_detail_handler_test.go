@@ -249,7 +249,7 @@ func TestR08VerifiedAreaIsSeparateFromRangeAndUnverifiedSizeStaysHidden(t *testi
 	}
 }
 
-func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
+func TestR09SlotScalingFollowsSpellResolution(t *testing.T) {
 	stub := catalogDetailStub{detail: catalog.Detail{ResourceType: "spells", Slug: "spell-fixture", Name: "Incantesimo di prova", Complete: true,
 		Fields: map[string]any{
 			"level":       3,
@@ -269,7 +269,7 @@ func TestR09SlotScalingStaysWithSpellResolution(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/spell-fixture", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Risoluzione", "8d6 Tipo A", "1d6 Tipo B", "Metà dei danni", "Dettaglio aggiuntivo fornito dalla fonte.", "Area di effetto", "Raggio 6 m", "Progressione per livello", "9d6 Tipo A", "2d6 Tipo B", "Tempo di lancio", "Testo completo di prova."}
+	ordered := []string{"Risoluzione", "8d6 Tipo A", "1d6 Tipo B", "Metà dei danni", "Dettaglio aggiuntivo fornito dalla fonte.", "Area di effetto", "Raggio 6 m", "Tempo di lancio", "Testo completo di prova.", "Progressione per livello", "9d6 Tipo A", "2d6 Tipo B"}
 	assertReadingOrder(t, article, ordered)
 	if strings.Count(article, "Dettaglio aggiuntivo fornito dalla fonte.") != 1 {
 		t.Fatal("source outcome detail should appear once")
@@ -1114,7 +1114,7 @@ func TestStandaloneSpellShowsResolutionThenCompactCastingDetails(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/catalog/spells/5.5e/fireball", nil))
 	article, _, _ := strings.Cut(response.Body.String(), "<pre id=")
-	ordered := []string{"Risoluzione", "<h2 id=\"spell-casting-title\">Lancio</h2>", "Livello", ">3<", "Invocazione", "Gittata", "45 metri", "Tempo di lancio", "<dd><span>azione</span>", "Componenti", "V, S, M", "un batuffolo di zolfo", "Durata", "istantanea", "Concentrazione", "No", "Rituale", "Il testo completo dell'incantesimo."}
+	ordered := []string{"Livello", ">3<", "Invocazione", "Concentrazione", ">No<", "Rituale", "Risoluzione", "Gittata", "45 metri", "Tempo di lancio", "<dd><span>azione</span>", "Il testo completo dell'incantesimo.", `<h2 id="spell-casting-title">Lancio</h2>`, "Componenti", "V, S, M", "un batuffolo di zolfo", "istantanea"}
 	assertReadingOrder(t, article, ordered)
 	for _, legacy := range []string{"Sigle", "Bersaglio"} {
 		if strings.Contains(article, legacy) {

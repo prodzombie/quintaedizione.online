@@ -1,0 +1,72 @@
+package templates
+
+import "github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
+
+templ spellArticle(data models.CatalogDetailData) {
+	@catalogFacts(data.SpellBasics)
+	{{ save := data.SpellResolution }}
+	if save != nil || data.SpellArea != "" || data.DescriptionHTML != "" || len(data.SpellQuick)+len(data.Fields) > 0 {
+		@catalogPanel("effect", "Effetto") {
+			if save != nil {
+				<section class="catalog-spell-resolution" aria-labelledby="spell-resolution-title">
+					<h2 id="spell-resolution-title">Risoluzione</h2>
+					<table>
+						<thead><tr><th scope="col">Tiro salvezza su { save.Ability }</th><th scope="col">Esito</th></tr></thead>
+						<tbody>
+							<tr><th scope="row">Fallito</th><td>{ save.Failure }</td></tr>
+							<tr><th scope="row">Riuscito</th><td>{ save.Success }</td></tr>
+						</tbody>
+					</table>
+					if save.SuccessDetails != "" {
+						<p>{ save.SuccessDetails }</p>
+					}
+				</section>
+			} else if data.DescriptionHTML != "" {
+				<section class="item-description" aria-labelledby="spell-effect-title">
+					<h2 id="spell-effect-title">Effetto</h2>
+					@templ.Raw(data.DescriptionHTML)
+				</section>
+			}
+			if data.SpellArea != "" || len(data.SpellQuick) > 0 {
+				<section class="catalog-spell-quick" aria-label="Distanza e lancio">
+					if data.SpellArea != "" {
+						<p><strong>Area di effetto:</strong> { data.SpellArea }</p>
+					}
+					<div class="catalog-notes">
+						@catalogFields(data.SpellQuick)
+					</div>
+				</section>
+			}
+			if save != nil {
+				@catalogProse(data.DescriptionHTML)
+			}
+			@catalogFields(data.Fields)
+		}
+	}
+	if len(data.SpellCasting) > 0 {
+		@catalogPanel("casting", "Lancio") {
+			<section class="catalog-spell-casting" aria-labelledby="spell-casting-title">
+				<h2 id="spell-casting-title">Lancio</h2>
+				@catalogFields(data.SpellCasting)
+			</section>
+		}
+	}
+	if len(data.SpellHigher) > 0 || save != nil && len(save.DamageByLevel) > 0 {
+		@catalogPanel("scaling", "Progressione") {
+			@catalogFields(data.SpellHigher)
+			if save != nil && len(save.DamageByLevel) > 0 {
+				<section class="catalog-spell-scaling" aria-labelledby="spell-scaling-title">
+					<h2 id="spell-scaling-title">Progressione per livello dello slot</h2>
+					<table>
+						<thead><tr><th scope="col">Livello</th><th scope="col">Danni</th></tr></thead>
+						<tbody>
+							for _, row := range save.DamageByLevel {
+								<tr><th scope="row">{ row.Level }</th><td>{ row.Damage }</td></tr>
+							}
+						</tbody>
+					</table>
+				</section>
+			}
+		}
+	}
+}

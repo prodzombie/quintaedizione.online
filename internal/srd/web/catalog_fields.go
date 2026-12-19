@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -183,6 +184,29 @@ var referenceTypes = map[string]string{
 
 type catalogPage struct {
 	edition, kind, slug string
+}
+
+// take projects a group in reading order. Anything left over is still
+// rendered by fields, including new API fields the layout does not know.
+func (d catalogPage) take(remaining map[string]any, keys ...string) []models.CatalogDetailField {
+	var group []models.CatalogDetailField
+	for _, key := range keys {
+		if value := remaining[key]; value != nil {
+			group = append(group, d.fields(map[string]any{key: value}, false)...)
+			delete(remaining, key)
+		}
+	}
+	return group
+}
+
+func copyGroup(parent map[string]any, key string) map[string]any {
+	child, ok := parent[key].(map[string]any)
+	if !ok {
+		return nil
+	}
+	copy := maps.Clone(child)
+	parent[key] = copy
+	return copy
 }
 
 func (d catalogPage) damageRoll(raw any) (models.CatalogDetailField, bool) {

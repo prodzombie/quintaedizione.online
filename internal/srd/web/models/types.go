@@ -16,7 +16,10 @@ type CatalogDetailData struct {
 	DescriptionHTML       string
 	SpellResolution       *CatalogSpellResolution
 	SpellArea             string
+	SpellBasics           []CatalogDetailField
+	SpellQuick            []CatalogDetailField
 	SpellCasting          []CatalogDetailField
+	SpellHigher           []CatalogDetailField
 	Monster               *CatalogMonster
 	ClassProgression      *CatalogClassProgression
 	ClassHitDie           string

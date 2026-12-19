@@ -2747,7 +2747,7 @@ class Dashboard(unittest.TestCase):
         self.page.set_default_timeout(12000)
         self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
         article = self.page.locator("article[data-catalog-resource]")
-        casting = article.get_by_role("region", name="Lancio", exact=True)
+        casting = article.get_by_role("region", name="Distanza e lancio", exact=True)
         for label in ("Gittata", "45 metri", "Tempo di lancio", "azione"):
             expect(casting.get_by_text(label, exact=True)).to_be_in_viewport(ratio=1)
         expect(article.get_by_text("Area di effetto: Raggio 6 m", exact=True)).to_be_in_viewport(ratio=1)
@@ -2755,8 +2755,12 @@ class Dashboard(unittest.TestCase):
         self.page.set_viewport_size({"width": 390, "height": 844})
         first = article.locator(".catalog-spell-resolution")
         scaling = article.locator(".catalog-spell-scaling")
-        self.assertGreater(scaling.bounding_box()["y"], first.bounding_box()["y"])
-        self.assertGreater(casting.bounding_box()["y"], scaling.bounding_box()["y"])
+        expect(first).to_be_in_viewport()
+        expect(scaling).to_be_hidden()
+        self.assertGreater(casting.bounding_box()["y"], first.bounding_box()["y"])
+        article.get_by_role("tab", name="Progressione").click()
+        expect(scaling).to_be_visible()
+        expect(scaling.get_by_text("14d6 Fuoco", exact=True)).to_be_in_viewport()
         self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
 
     @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
@@ -2806,7 +2810,7 @@ class Dashboard(unittest.TestCase):
                     }});
                 """)
                 self.page.goto(self.base + "/catalog/spells/5.5e/fireball", wait_until="domcontentloaded")
-                selected = self.page.get_by_text("Lancio", exact=True).evaluate("""term => {
+                selected = self.page.locator(".catalog-spell-quick dt").last.evaluate("""term => {
                     const group = term.parentElement;
                     const selection = window.getSelection();
                     selection.selectAllChildren(group);

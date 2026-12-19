@@ -90,3 +90,28 @@ func TestAttackRollsKeepDamageLinksAndTheirConditions(t *testing.T) {
 		t.Fatal("expected a single line of damage rolls")
 	}
 }
+
+func TestSpellHasPersistentFactsAndOnePlaceForEachInstruction(t *testing.T) {
+	article := visibleArticle(t, "spells", map[string]any{
+		"level": 3, "school": map[string]any{"name": "Invocazione"},
+		"duration":  map[string]any{"concentration": false, "text": "istantanea"},
+		"casting":   map[string]any{"ritual": false, "time": "azione", "components": map[string]any{"codes": []any{"V", "S"}}},
+		"targeting": map[string]any{"range": "45 metri"},
+		"effects": map[string]any{
+			"savingThrow": map[string]any{"dcType": map[string]any{"name": "DES"}, "dcSuccess": "half"},
+			"damage":      []any{map[string]any{"damageAtSlotLevel": map[string]any{"3": "8d6", "4": "9d6"}}},
+		},
+		"description": "La sfera si espande.", "higherLevel": []any{"Aumenta il danno."},
+	})
+	assertReadingOrder(t, article, []string{
+		"Livello", "Invocazione", "Concentrazione", "Rituale",
+		`data-catalog-panel="Effetto"`, "Fallito", "8d6", "Riuscito", "Metà dei danni", "45 metri", "Tempo di lancio", "La sfera si espande.",
+		`data-catalog-panel="Lancio"`, "Componenti", "V, S", "Durata", "istantanea",
+		`data-catalog-panel="Progressione"`, "Aumenta il danno.", "9d6",
+	})
+	for _, value := range []string{"45 metri", "La sfera si espande.", "V, S", "Aumenta il danno.", "9d6"} {
+		if strings.Count(article, value) != 1 {
+			t.Errorf("expected %q exactly once", value)
+		}
+	}
+}
