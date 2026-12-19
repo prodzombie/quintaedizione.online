@@ -92,3 +92,101 @@ func TestMonsterAttackWithFixedDamage(t *testing.T) {
 		t.Fatal("fixed damage repeated")
 	}
 }
+
+func TestMageCastsFromOneLinkedListWithTheOriginalNotes(t *testing.T) {
+	const rule = "Il mago lancia uno dei seguenti incantesimi, utilizzando Intelligenza come caratteristica da incantatore (CD del tiro salvezza sull'incantesimo 14): 1/giorno ciascuno: Cono di freddo, volare 2/giorno ciascuno: Invisibilità, palla di fuoco (di 4º livello) A volontà: Armatura magica (inclusa nella CA), luce"
+	day := func(n int) map[string]any { return map[string]any{"type": "per day", "times": n} }
+	atWill := map[string]any{"type": "at will"}
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{map[string]any{
+		"name": "Incantesimi", "description": []any{rule},
+		"spellcasting": map[string]any{
+			"ability": map[string]any{"slug": "int", "name": "INT"}, "dc": 14, "componentsRequired": []any{"V", "S", "M"},
+			"spells": []any{
+				map[string]any{"name": "Luce", "slug": "light", "usage": atWill},
+				map[string]any{"name": "Armatura magica", "slug": "mage-armor", "usage": atWill, "notes": "Incluso nella CA"},
+				map[string]any{"name": "Palla di fuoco", "slug": "fireball", "level": 4, "usage": day(2)},
+				map[string]any{"name": "Invisibilità", "slug": "invisibility", "usage": day(2)},
+				map[string]any{"name": "Cono di freddo", "slug": "cone-of-cold", "usage": day(1)},
+				map[string]any{"name": "Volare", "slug": "fly", "usage": day(1)},
+			},
+		},
+	}}})
+	for _, field := range []string{"Componenti richieste", "Utilizzo", "Livello", "Caratteristica", "Incluso nella CA"} {
+		if strings.Contains(article, field) {
+			t.Fatalf("casting metadata repeated: %s", field)
+		}
+	}
+	assertReadingOrder(t, article, []string{
+		"<strong>Incantesimi</strong>", "V, S, M", "Il mago lancia", `href="/catalog/ability-scores/5.5e/int">Intelligenza</a>`, "<strong>14</strong>",
+		"<dt>1/giorno ciascuno</dt>", `href="/catalog/spells/5.5e/cone-of-cold">Cono di freddo</a>`, `href="/catalog/spells/5.5e/fly">volare</a>`,
+		"<dt>2/giorno ciascuno</dt>", `href="/catalog/spells/5.5e/invisibility">Invisibilità</a>`, `href="/catalog/spells/5.5e/fireball">palla di fuoco</a> (di 4º livello)`,
+		"<dt>A volontà</dt>", `href="/catalog/spells/5.5e/mage-armor">Armatura magica</a> (inclusa nella CA)`, `href="/catalog/spells/5.5e/light">luce</a>`,
+	})
+	if strings.Count(article, "/catalog/spells/") != 6 || strings.Count(article, "A volontà") != 1 {
+		t.Fatal("expected one occurrence of each spell and frequency")
+	}
+}
+
+func TestMonsterSlotLevelsUseThePreparedSpellsEvenWhenTheTextRepeatsCantrips(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"specialAbilities": []any{map[string]any{
+		"name":        "Incantesimi",
+		"description": "Il mago ha a disposizione i seguenti incantesimi: Trucchetti (a volontà): luce 1° livello (4 slot): luce 2° livello (3 slot): passo velato",
+		"spellcasting": map[string]any{
+			"slots": map[string]any{"1": 4, "2": 3},
+			"spells": []any{
+				map[string]any{"name": "Luce", "slug": "light"},
+				map[string]any{"name": "Scudo", "slug": "shield", "level": 1},
+				map[string]any{"name": "Passo velato", "slug": "misty-step", "level": 2},
+			},
+		},
+	}}})
+	assertReadingOrder(t, article, []string{
+		"<dt>Trucchetti (a volontà)</dt>", "/light", "<dt>1° livello (4 slot)</dt>", "/shield", "<dt>2° livello (3 slot)</dt>", "/misty-step",
+	})
+	if strings.Count(strings.ToLower(article), "luce") != 1 {
+		t.Fatal("cantrips repeated as first-level spells")
+	}
+}
+
+func TestMonsterSpellsMentionedInAnActionStayInTheirSentence(t *testing.T) {
+	action := monsterActions([]any{map[string]any{
+		"name": "Magia di protezione", "description": "Il mago lancia controincantesimo o scudo come risposta all'innesco.",
+		"spellcasting": map[string]any{"spells": []any{
+			map[string]any{"name": "Scudo", "slug": "shield", "level": 1},
+			map[string]any{"name": "Controincantesimo", "slug": "counterspell", "level": 3},
+		}},
+	}}, catalogPage{kind: "monsters", edition: "5e"})[0]
+	if len(action.Fields) != 0 || !strings.Contains(action.DescriptionHTML, `Il mago lancia <a href="/catalog/spells/5e/counterspell">controincantesimo</a> o <a href="/catalog/spells/5e/shield">scudo</a> come risposta`) {
+		t.Fatalf("expected a single sentence with both references: %+v", action)
+	}
+}
+
+func TestMonsterCastingRulePreservesUnlistedSpellsAndRestrictions(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{map[string]any{
+		"name": "Incantesimi", "description": "Il mago lancia a scelta: A volontà: luce, un altro incantesimo. Soltanto di notte.",
+		"spellcasting": map[string]any{"spells": []any{
+			map[string]any{"name": "Luce", "slug": "light", "usage": map[string]any{"type": "at will"}},
+		}},
+	}}})
+	if !strings.Contains(article, `href="/catalog/spells/5.5e/light">luce</a>, un altro incantesimo. Soltanto di notte.`) {
+		t.Fatal("incomplete metadata removed part of the rule")
+	}
+}
+
+func TestMonsterCastingWithoutProseStillShowsTheRollsAndRestrictions(t *testing.T) {
+	article := visibleArticle(t, "monsters", map[string]any{"actions": []any{map[string]any{
+		"name": "Incantesimi",
+		"spellcasting": map[string]any{
+			"ability": map[string]any{"slug": "int", "name": "INT"}, "dc": 14, "modifier": 6,
+			"spells": []any{map[string]any{
+				"name": "Invisibilità", "slug": "invisibility", "usage": map[string]any{"type": "per day", "times": 1},
+				"notes": "Solo su sé stesso",
+			}},
+		},
+	}}})
+	for _, want := range []string{"Intelligenza", "CD 14", "+6", "1/giorno", "Invisibilità</a> (Solo su sé stesso)"} {
+		if !strings.Contains(article, want) {
+			t.Errorf("missing casting fact %q", want)
+		}
+	}
+}

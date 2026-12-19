@@ -95,8 +95,21 @@ type CatalogMonsterTurnAction struct {
 	Name            string
 	Usage           string
 	DescriptionHTML string
+	SpellGroups     []CatalogMonsterSpellGroup
 	Rolls           []CatalogDetailField
 	Fields          []CatalogDetailField
+}
+
+type CatalogMonsterSpellGroup struct {
+	Label           string
+	DescriptionHTML string
+	Spells          []CatalogMonsterSpell
+}
+
+type CatalogMonsterSpell struct {
+	Name string
+	Href string
+	Note string
 }
 
 type CatalogClassProgression struct {

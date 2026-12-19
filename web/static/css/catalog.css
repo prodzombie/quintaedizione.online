@@ -301,8 +301,19 @@ article[data-catalog-resource] {
 .catalog-turn-details .catalog-notes dt { color: var(--color-text-secondary); }
 .catalog-turn-details > ul > li:target { background: var(--color-bg-secondary); }
 .catalog-turn-details li > dl { margin-top: .5rem; }
+.catalog-action-spells {
+  display: grid;
+  grid-template-columns: fit-content(12rem) minmax(0, 1fr);
+  gap: .5rem 1rem;
+  margin: 0;
+  line-height: 1.55;
+}
+.catalog-action-spells > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.catalog-action-spells dt { font-weight: 650; color: var(--catalog-ink); }
+.catalog-action-spells dd, .catalog-action-spells p { margin: 0; }
 @media (max-width: 640px) {
   .catalog-monster-turn > dl > div { grid-template-columns: minmax(0, 6.25rem) minmax(0, 1fr); gap: .4rem; }
+  .catalog-action-spells { grid-template-columns: minmax(0, 1fr); }
 }
 
 .catalog-facts > dl {

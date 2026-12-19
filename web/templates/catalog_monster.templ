@@ -85,7 +85,11 @@ templ monsterCombat(combat *models.CatalogMonster) {
 // A single short bonus action can be read in full beside its timing.
 // Leave longer rules intact below the list of options.
 func inlineBonus(group string, actions []models.CatalogMonsterTurnAction) bool {
-	return group == "bonus" && len(actions) == 1 && actions[0].Usage == "" && len(actions[0].Fields)+len(actions[0].Rolls) == 0 && len(actions[0].DescriptionHTML) <= 160
+	if group != "bonus" || len(actions) != 1 {
+		return false
+	}
+	a := actions[0]
+	return a.Usage == "" && len(a.Fields)+len(a.Rolls)+len(a.SpellGroups) == 0 && len(a.DescriptionHTML) <= 160
 }
 
 templ turnOptions(label, group string, actions []models.CatalogMonsterTurnAction) {
@@ -128,6 +132,7 @@ templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnActi
 							<span class="catalog-action-usage">{ action.Usage }</span>
 						}
 						@templ.Raw(action.DescriptionHTML)
+						@monsterSpellGroups(action.SpellGroups)
 						if len(action.Rolls) > 0 {
 							<div class="catalog-notes">
 								@catalogFields(action.Rolls)
@@ -138,5 +143,38 @@ templ turnDetails(heading, group string, actions []models.CatalogMonsterTurnActi
 				}
 			</ul>
 		</section>
+	}
+}
+
+templ monsterSpellGroups(groups []models.CatalogMonsterSpellGroup) {
+	if len(groups) > 0 {
+		<dl class="catalog-action-spells">
+			for _, group := range groups {
+				<div>
+					<dt>{ group.Label }</dt>
+					<dd>
+						@templ.Raw(group.DescriptionHTML)
+						for i, spell := range group.Spells {
+							@monsterSpell(spell, i == len(group.Spells)-1)
+						}
+					</dd>
+				</div>
+			}
+		</dl>
+	}
+}
+
+templ monsterSpell(spell models.CatalogMonsterSpell, last bool) {
+	{{ suffix := "" }}
+	if spell.Note != "" {
+		{{ suffix = " (" + spell.Note + ")" }}
+	}
+	if !last {
+		{{ suffix += ", " }}
+	}
+	if spell.Href != "" {
+		<a href={ spell.Href }>{ spell.Name }</a>{ suffix }
+	} else {
+		{ spell.Name + suffix }
 	}
 }

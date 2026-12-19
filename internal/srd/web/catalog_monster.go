@@ -223,12 +223,11 @@ func monsterActions(value any, page catalogPage) []models.CatalogMonsterTurnActi
 					usage = ""
 				}
 			}
-			html, rolls := page.monsterRule(strings.Join(description, "\n\n"), detail)
-			projectedFields := page.fields(detail, false)
-			if name != "" || usage != "" || html != "" || len(projectedFields)+len(rolls) > 0 {
-				actions = append(actions, models.CatalogMonsterTurnAction{
-					Name: name, Usage: usage, DescriptionHTML: html, Rolls: rolls, Fields: projectedFields,
-				})
+			entry := models.CatalogMonsterTurnAction{Name: name, Usage: usage}
+			page.monsterRule(&entry, strings.Join(description, "\n\n"), detail)
+			entry.Fields = page.fields(detail, false)
+			if name != "" || entry.Usage != "" || entry.DescriptionHTML != "" || len(entry.Fields)+len(entry.Rolls)+len(entry.SpellGroups) > 0 {
+				actions = append(actions, entry)
 			}
 		}
 	}

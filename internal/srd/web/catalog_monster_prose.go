@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 	"github.com/gomarkdown/markdown/ast"
@@ -13,7 +15,7 @@ import (
 // spacing and wording even when the API gives a compact roll such as 1d6+2.
 const diceExpression = `\d+d\d+(?:\s*[+−-]\s*\d+)?`
 
-var monsterToken = regexp.MustCompile(`(?i)\b(?:fallimento|successo|colpito):|\bCD \d+\b|\b\d+\s*\(` + diceExpression + `\)|\b` + diceExpression + `\b|[+−-]\d+\b|\b(\d+) dann[oi]\b|\pL+`)
+var monsterToken = regexp.MustCompile(`(?i)\b(?:fallimento|successo|colpito):|\bCD \d+\b|\b\d+\s*\(` + diceExpression + `\)|\b` + diceExpression + `\b|[+−-]\d+\b|\b(\d+) dann[oi]\b|\bCD del tiro salvezza sull['’]incantesimo (\d+)\b|\pL+`)
 
 var damagePlurals = map[string]string{
 	"contundente": "contundenti", "perforante": "perforanti", "tagliente": "taglienti",
@@ -23,6 +25,7 @@ var damagePlurals = map[string]string{
 type monsterTerms struct {
 	rolls map[string]bool
 	links map[string]string
+	names map[string]string
 }
 
 func rollKey(text string) string {
@@ -46,8 +49,12 @@ func (terms monsterTerms) ability(page catalogPage, raw any) models.CatalogDetai
 	return field
 }
 
-func (page catalogPage) monsterRule(source string, detail map[string]any) (string, []models.CatalogDetailField) {
-	terms := monsterTerms{rolls: make(map[string]bool), links: make(map[string]string)}
+func (page catalogPage) monsterRule(entry *models.CatalogMonsterTurnAction, source string, detail map[string]any) {
+	terms := monsterTerms{rolls: make(map[string]bool), links: make(map[string]string), names: make(map[string]string)}
+	if casting, ok := detail["spellcasting"].(map[string]any); ok {
+		source = page.monsterSpells(entry, source, casting, terms)
+		delete(detail, "spellcasting")
+	}
 	var bonus string
 	if value := detail["attackBonus"]; value != nil {
 		bonus = signedBonus(value)
@@ -76,7 +83,7 @@ func (page catalogPage) monsterRule(source string, detail map[string]any) (strin
 			}
 		}
 	}
-	html := renderCatalogProseWith(source, terms.decorate)
+	entry.DescriptionHTML = renderCatalogProseWith(source, terms.decorate)
 
 	// Some entries give a rule without its rolls, or only structured data.
 	var missing []models.CatalogDetailField
@@ -109,7 +116,23 @@ func (page catalogPage) monsterRule(source string, detail map[string]any) (strin
 			missing = append(missing, models.CatalogDetailField{Label: "Danni", Items: remaining})
 		}
 	}
-	return html, missing
+	entry.Rolls = append(entry.Rolls, missing...)
+}
+
+// Prefer the longest complete name, e.g. "scudo di fuoco" before "scudo".
+func (terms monsterTerms) namedLink(text string) (int, string) {
+	var length int
+	var href string
+	for name, link := range terms.names {
+		if len(name) <= length || len(name) > len(text) || !strings.EqualFold(text[:len(name)], name) {
+			continue
+		}
+		next, _ := utf8.DecodeRuneInString(text[len(name):])
+		if !unicode.IsLetter(next) && !unicode.IsDigit(next) {
+			length, href = len(name), link
+		}
+	}
+	return length, href
 }
 
 // Decorate only Markdown text. The same renderer still escapes all content,
@@ -131,11 +154,18 @@ func (terms monsterTerms) decorate(parent ast.Node) {
 		last := 0
 		for _, span := range monsterToken.FindAllStringSubmatchIndex(source, -1) {
 			start, end := span[0], span[1]
+			if start < last {
+				continue
+			}
 			if span[2] >= 0 { // Fixed damage, e.g. "1 danno perforante".
 				end = span[3]
 			}
 			word := source[start:end]
 			key := rollKey(word)
+			if span[4] >= 0 { // Only the number in a long spell save DC.
+				start = span[4]
+				key = "CD" + source[start:end]
+			}
 			_, roll := terms.rolls[key]
 			if roll {
 				terms.rolls[key] = true
@@ -145,7 +175,10 @@ func (terms monsterTerms) decorate(parent ast.Node) {
 				name = "danni " + name
 			}
 			var wrapper ast.Node
-			if href := terms.links[name]; href != "" {
+			if size, href := terms.namedLink(source[start:]); href != "" {
+				end = start + size
+				wrapper = &ast.Link{Destination: []byte(href)}
+			} else if href := terms.links[name]; href != "" {
 				wrapper = &ast.Link{Destination: []byte(href)}
 			} else if _, bold := parent.(*ast.Strong); !bold && (roll || strings.HasSuffix(word, ":")) {
 				wrapper = &ast.Strong{}
