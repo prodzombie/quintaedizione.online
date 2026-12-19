@@ -390,3 +390,15 @@ func TestFeatAlternativeScoresStayWithTheLevelRequirement(t *testing.T) {
 	}
 	assertReadingOrder(t, article, []string{"catalog-facts", "Livello minimo", ">4<", "Scegli 1: Forza o Destrezza 13+", "Destrezza 13+</span></li>", "Afferra un avversario."})
 }
+
+func TestOptionalSizeAndGrantedTraitsKeepTheFactBarShort(t *testing.T) {
+	article := visibleArticle(t, "species", map[string]any{
+		"size": map[string]any{"options": map[string]any{"choose": 1, "description": "Scegli una taglia quando selezioni questa specie.", "from": map[string]any{"options": []any{
+			map[string]any{"optionType": "size", "size": "Piccola"}, map[string]any{"optionType": "size", "size": "Media"},
+		}}}}, "speed": 30, "traits": []any{map[string]any{"name": "Versatile"}},
+	})
+	assertReadingOrder(t, article, []string{"Taglia", "Piccola o Media", "Velocità", ">30<", "Tratti", "Versatile", "Scegli una taglia quando selezioni questa specie."})
+	if strings.Contains(article, "Scegli 1: Scegli") {
+		t.Error("repeated instruction")
+	}
+}

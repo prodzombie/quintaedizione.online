@@ -19,21 +19,33 @@ func (d catalogPage) ancestry(data *models.CatalogDetailData, remaining map[stri
 			delete(body, "size")
 		}
 	}
+	var sizeNote string
 	if size, ok := remaining["size"].(map[string]any); ok && len(size) == 1 {
 		if fixed := size["fixed"]; fixed != nil {
 			remaining["size"] = fixed
 		} else if options, ok := size["options"].(map[string]any); ok {
 			remaining["size"] = options
+			choice := d.value("", options)
+			if fmt.Sprint(options["choose"]) == "1" && len(choice.Items) == 2 && choice.Items[0].Value != "" && choice.Items[1].Value != "" {
+				remaining["size"] = choice.Items[0].Value + " o " + choice.Items[1].Value
+				sizeNote, _ = options["description"].(string)
+			}
 		}
 	}
 	data.Facts = d.take(remaining, "size", "speed", "type")
 	traits := d.take(remaining, "traits")
+	if sizeNote != "" {
+		traits = append(traits, models.CatalogDetailField{Label: "Scelta della taglia", Value: sizeNote})
+	}
 	if bonuses := copyGroup(remaining, "abilityBonuses"); bonuses != nil {
 		if granted := bonuses["granted"]; granted != nil {
 			traits = append(traits, d.abilityBonuses(granted))
 			delete(bonuses, "granted")
 		}
-		traits = append(traits, d.take(bonuses, "options")...)
+		if options := d.take(bonuses, "options"); len(options) > 0 {
+			options[0].Label = "Bonus a scelta"
+			traits = append(traits, options...)
+		}
 	}
 	if languages := copyGroup(remaining, "languages"); languages != nil {
 		if granted := languages["granted"]; granted != nil {
@@ -42,7 +54,10 @@ func (d catalogPage) ancestry(data *models.CatalogDetailData, remaining map[stri
 			traits = append(traits, field)
 			delete(languages, "granted")
 		}
-		traits = append(traits, d.take(languages, "options")...)
+		if options := d.take(languages, "options"); len(options) > 0 {
+			options[0].Label = "Linguaggi a scelta"
+			traits = append(traits, options...)
+		}
 	}
 	data.AddPanel(models.CatalogPanel{ID: "traits", Label: "Tratti", DescriptionHTML: data.DescriptionHTML, Fields: traits})
 	items, ok := remaining[variants].([]any)

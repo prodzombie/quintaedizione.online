@@ -308,6 +308,14 @@ article[data-catalog-resource] {
 }
 .item-description + .catalog-facts { margin-top: 1rem; }
 .catalog-facts + .catalog-detail-fields > div:first-child { border-top: 0; padding-top: 0; }
+@supports (grid-template-rows: subgrid) {
+  .catalog-facts > dl > div {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
 .catalog-facts > dl > div > dt {
   color: var(--color-text-secondary);
   font-size: .8125rem;
@@ -370,6 +378,15 @@ article[data-catalog-resource] {
 #catalog-scaling > dl ul:has(> li:only-child) { list-style: none; padding: 0; }
 @media (max-width: 380px) {
   .catalog-facts > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .75rem; gap: .5rem; }
+}
+@media (max-width: 500px) {
+  .catalog-facts > dl > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  [data-catalog-resource="species"] .catalog-facts > dl:has(> div:nth-child(3):last-child) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr);
+    gap: .5rem;
+    padding: .75rem;
+  }
+  [data-catalog-resource="species"] .catalog-facts > dl > div:nth-child(3):last-child { grid-column: auto; }
 }
 
 .catalog-table-scroll,
