@@ -83,39 +83,30 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
 	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
-	displayFields := detail.Fields
-	if detail.ResourceType == "magic-items" {
-		displayFields = maps.Clone(detail.Fields)
+	// Each layout takes only the fields it understands. Leave the source
+	// intact for both copy formats and render any new fields below.
+	displayFields := maps.Clone(detail.Fields)
+	switch detail.ResourceType {
+	case "rules":
+		page.rule(&data, displayFields)
+	case "magic-items":
 		page.magicItem(&data, displayFields)
-	}
-	if detail.ResourceType == "feats" {
-		displayFields = maps.Clone(detail.Fields)
+	case "feats":
 		page.feat(&data, displayFields)
-	}
-	if detail.ResourceType == "backgrounds" {
-		displayFields = maps.Clone(detail.Fields)
+	case "backgrounds":
 		page.background(&data, displayFields)
-	}
-	if detail.ResourceType == "equipment" || detail.ResourceType == "poisons" {
-		displayFields = maps.Clone(detail.Fields)
+	case "equipment", "poisons":
 		page.equipment(&data, displayFields)
-	}
-	if detail.ResourceType == "monsters" {
-		displayFields = maps.Clone(detail.Fields)
+	case "monsters":
 		data.Monster = page.monster(displayFields)
-	}
-	if detail.ResourceType == "classes" {
+	case "classes":
 		data.ClassProgression = catalogClassProgression(detail.Fields, edition, detail.Slug)
 		if data.ClassProgression != nil {
-			displayFields = maps.Clone(detail.Fields)
 			page.classDetails(data.ClassProgression, displayFields)
 		}
-	}
-	if detail.ResourceType == "races" || detail.ResourceType == "species" {
-		displayFields = maps.Clone(detail.Fields)
+	case "races", "species":
 		page.ancestry(&data, displayFields)
-	}
-	if detail.ResourceType == "subclasses" {
+	case "subclasses":
 		data.SubclassProgression = catalogSubclassProgression(detail.Fields, edition)
 		if data.SubclassProgression != nil {
 			displayFields = withoutFields(detail.Fields, "class", "features", "progression")
@@ -123,8 +114,7 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 				delete(displayFields, "subclassLevels")
 			}
 		}
-	}
-	if detail.ResourceType == "spells" {
+	case "spells":
 		data.SpellResolution = catalogSpellResolution(detail.Fields)
 		data.SpellArea = catalogSpellArea(detail.Fields)
 		displayFields = page.spellCasting(&data, displayFields)

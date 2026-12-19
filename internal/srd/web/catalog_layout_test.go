@@ -312,3 +312,21 @@ func TestMagicItemVariantsLinkFromTheEffectWithoutEmptyPanels(t *testing.T) {
 		t.Error("empty variants were shown")
 	}
 }
+
+func TestRuleNavigationOnlyTabsWhenBothPartsAreUseful(t *testing.T) {
+	fields := map[string]any{"description": "Risolvi la prova.", "navigation": map[string]any{
+		"children": []any{map[string]any{"name": "Decidere la CD", "slug": "difficulty"}},
+		"parent":   map[string]any{"name": "Caratteristiche", "slug": "abilities"},
+	}}
+	rule := visibleArticle(t, "rules", fields)
+	assertReadingOrder(t, rule, []string{`data-catalog-panel="Regola"`, "Risolvi la prova.", `data-catalog-panel="Sottosezioni"`, `href="/catalog/rules/5.5e/difficulty"`, `href="/catalog/rules/5.5e/abilities"`})
+	delete(fields, "description")
+	if index := visibleArticle(t, "rules", fields); strings.Count(index, "data-catalog-panel") != 1 || !strings.Contains(index, "Decidere la CD") {
+		t.Error("empty text panel on an index")
+	}
+	fields["description"] = "Risolvi la prova."
+	delete(fields["navigation"].(map[string]any), "children")
+	if leaf := visibleArticle(t, "rules", fields); strings.Count(leaf, "data-catalog-panel") > 1 || !strings.Contains(leaf, "Caratteristiche") {
+		t.Error("a single parent link should stay with the rule")
+	}
+}

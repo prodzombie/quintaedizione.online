@@ -386,6 +386,13 @@ article[data-catalog-resource] {
 .catalog-feature h3 { font-size: 1.375rem; }
 .catalog-feature:target { border-color: var(--catalog-accent); }
 .catalog-feature:focus-visible { outline-offset: .25rem; }
+#catalog-rule > .item-description + dl { margin-top: var(--catalog-gap); }
+#catalog-sections a {
+  display: block;
+  padding-block: .625rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--catalog-rule);
+}
 .catalog-feature > .catalog-detail-fields > div {
   display: grid;
   grid-template-columns: minmax(5rem, 26%) 1fr;
