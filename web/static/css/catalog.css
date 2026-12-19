@@ -296,7 +296,8 @@ article[data-catalog-resource] {
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.catalog-turn-details p { max-width: 72ch; line-height: 1.55; margin: .25rem 0 .5rem; }
+.catalog-turn-details p { max-width: 72ch; line-height: 1.55; margin: .25rem 0 .5rem; text-wrap: pretty; }
+.catalog-turn-details p strong { display: inline-block; max-width: 100%; color: var(--catalog-ink); }
 .catalog-turn-details .catalog-notes { margin-top: .5rem; }
 .catalog-turn-details .catalog-notes dt { color: var(--color-text-secondary); }
 .catalog-turn-details > ul > li:target { background: var(--color-bg-secondary); }

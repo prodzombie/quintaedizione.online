@@ -630,6 +630,35 @@ class Dashboard(unittest.TestCase):
         for text in ("Fuga agile", "Scurovisione"):
             expect(plain.locator("article").get_by_text(text, exact=True)).to_be_visible()
 
+    @unittest.skipUnless(os.getenv("BASE_URL"), "requires both imported editions")
+    def test_monster_rule_keeps_rolls_and_spell_links_in_reach(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        reader = self.page.get_by_role("dialog")
+        for edition, spells in (("5e", 16), ("5.5e", 9)):
+            self.page.goto(self.base + f"/catalog/monsters/{edition}/adult-white-dragon", wait_until="domcontentloaded")
+            breath = reader.locator(".catalog-turn-details > ul > li").filter(has_text="Soffio di freddo").first
+            expect(breath).to_contain_text("Ricarica 5–6 su 1d6")
+            expect(breath.locator("dl")).to_have_count(0)
+            roll = breath.get_by_text("54 (12d8)", exact=True)
+            expect(roll).to_be_visible()
+            self.assertEqual(roll.evaluate("el => el.getClientRects().length"), 1)
+            expect(breath.get_by_role("link", name="freddo", exact=True)).to_have_attribute(
+                "href", f"/catalog/damage-types/{edition}/cold")
+
+            self.page.goto(self.base + f"/catalog/monsters/{edition}/mage", wait_until="domcontentloaded")
+            if edition == "5e":
+                reader.get_by_role("tab", name="Capacità", exact=True).click()
+            listing = reader.locator(".catalog-action-spells").first
+            expect(listing).to_be_visible()
+            expect(listing.locator(f'a[href^="/catalog/spells/{edition}/"]')).to_have_count(spells)
+            self.assertTrue(listing.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            fireball = listing.get_by_role("link", name="palla di fuoco", exact=True)
+            fireball.click()
+            expect(reader.locator("article")).to_have_attribute("data-catalog-slug", "fireball")
+            expect(reader.locator("article")).to_have_attribute("data-catalog-edition", edition)
+            self.page.go_back()
+            expect(listing).to_be_visible()
+
     def test_reader_restores_result_and_keeps_background_inert(self):
         path = "/catalog/conditions/5e/prone"
         self.page.route("**/dashboard/entry?*", lambda r: r.fulfill(
