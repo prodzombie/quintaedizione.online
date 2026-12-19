@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
@@ -27,6 +28,10 @@ type CatalogDetailReader interface {
 }
 
 func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defaultEdition string) http.Handler {
+	return catalogDetailByEditionHandler(readers, defaultEdition, nil)
+}
+
+func catalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defaultEdition string, names *DashboardNameIndex) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		resourceType := r.PathValue("resource")
 		edition := r.PathValue("edition")
@@ -43,7 +48,15 @@ func CatalogDetailByEditionHandler(readers map[string]CatalogDetailReader, defau
 			catalogDetailError(w, err)
 			return
 		}
-		data := catalogDetailPageData(detail, edition)
+		page := catalogPage{edition: edition}
+		if names != nil {
+			// A direct page only needs the index if a spell has no slug.
+			page.spellHrefs = sync.OnceValue(func() map[string]string {
+				known, _ := names.Read(r.Context(), edition)
+				return known.spellHrefs
+			})
+		}
+		data := page.detailPageData(detail)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err := siteTemplates.CatalogDetailPage(data).Render(r.Context(), w); err != nil {
 			http.Error(w, "catalog detail render failed", http.StatusInternalServerError)
@@ -60,6 +73,12 @@ func catalogDetailError(w http.ResponseWriter, err error) {
 }
 
 func catalogDetailPageData(detail catalog.Detail, edition string) models.CatalogDetailData {
+	return catalogPage{edition: edition}.detailPageData(detail)
+}
+
+func (page catalogPage) detailPageData(detail catalog.Detail) models.CatalogDetailData {
+	edition := page.edition
+	page.kind, page.slug = detail.ResourceType, detail.Slug
 	name := detail.Name
 	if name == "" {
 		name = detail.Slug
@@ -82,7 +101,6 @@ func catalogDetailPageData(detail catalog.Detail, edition string) models.Catalog
 	}
 	data.Description = strings.Join(data.DescriptionParagraphs, "\n\n")
 	data.DescriptionHTML = renderCatalogProse(data.Description)
-	page := catalogPage{edition: edition, kind: detail.ResourceType, slug: detail.Slug}
 	// Each layout takes only the fields it understands. Leave the source
 	// intact for both copy formats and render any new fields below.
 	displayFields := maps.Clone(detail.Fields)

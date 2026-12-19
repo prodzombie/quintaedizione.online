@@ -185,6 +185,7 @@ var referenceTypes = map[string]string{
 
 type catalogPage struct {
 	edition, kind, slug string
+	spellHrefs          func() map[string]string
 }
 
 // take projects a group in reading order. Anything left over is still

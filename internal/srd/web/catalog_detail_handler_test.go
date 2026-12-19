@@ -35,7 +35,6 @@ func TestCatalogAndReaderDistinguishMissingEntriesFromOutages(t *testing.T) {
 	} {
 		readers := map[string]CatalogDetailReader{"5.5e": catalogDetailStub{err: status.Error(code, "backend")}}
 		mux := http.NewServeMux()
-		mux.Handle("GET /catalog/{resource}/{edition}/{slug}", CatalogDetailByEditionHandler(readers, "5.5e"))
 		RegisterDashboardRoutes(mux, snapshots, "5.5e", readers)
 		for _, path := range []string{"/catalog/rules/5.5e/combat", "/dashboard/entry?ref=/catalog/rules/5.5e/combat"} {
 			response := httptest.NewRecorder()

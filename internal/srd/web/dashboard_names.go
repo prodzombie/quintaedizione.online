@@ -24,8 +24,9 @@ type DashboardNameItem struct {
 }
 
 type DashboardNamesResponse struct {
-	Revision string              `json:"revision"`
-	Items    []DashboardNameItem `json:"items"`
+	Revision   string              `json:"revision"`
+	Items      []DashboardNameItem `json:"items"`
+	spellHrefs map[string]string
 }
 
 type dashboardEditionProjection struct {
@@ -78,6 +79,7 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 		return DashboardNamesResponse{}, err
 	}
 	response := DashboardNamesResponse{Revision: snapshot.Revision, Items: make([]DashboardNameItem, 0, len(snapshot.Items))}
+	response.spellHrefs = make(map[string]string)
 	seen := make(map[string]bool, len(snapshot.Items))
 	for _, document := range snapshot.Items {
 		href := dashboardHref(edition, document)
@@ -85,6 +87,16 @@ func (index *DashboardNameIndex) build(ctx context.Context, edition string) (Das
 			continue
 		}
 		seen[href] = true
+		// Some 2014 monster spells have no slug. Only a unique spell title
+		// from this edition is a safe destination for those references.
+		if document.ResourceType == "spells" {
+			key := strings.ToLower(document.Name)
+			if _, found := response.spellHrefs[key]; found {
+				response.spellHrefs[key] = ""
+			} else {
+				response.spellHrefs[key] = href
+			}
+		}
 		response.Items = append(response.Items, DashboardNameItem{
 			Href: href, Name: document.Name, Kind: catalogResourceLabel(document.ResourceType, document.Slug),
 			Alias: document.EnglishName, LegacyTitle: legacy.Title(href), Facts: dashboardFacts(document),
@@ -120,6 +132,7 @@ func RegisterDashboardRoutes(mux *http.ServeMux, snapshots *catalog.SearchSnapsh
 	mux.Handle("GET /dashboard/preview", DashboardPreviewHandler(names, passages))
 	if readers != nil {
 		mux.Handle("GET /dashboard/entry", DashboardEntryHandler(names, readers, passages))
+		mux.Handle("GET /catalog/{resource}/{edition}/{slug}", catalogDetailByEditionHandler(readers, defaultEdition, names))
 	}
 }
 

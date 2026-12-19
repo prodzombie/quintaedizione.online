@@ -42,7 +42,8 @@ func DashboardEntryHandler(names *DashboardNameIndex, readers map[string]Catalog
 			return
 		}
 		var article strings.Builder
-		if err := siteTemplates.CatalogArticle(catalogDetailPageData(detail, edition)).Render(r.Context(), &article); err != nil {
+		page := catalogPage{edition: edition, spellHrefs: func() map[string]string { return known.spellHrefs }}
+		if err := siteTemplates.CatalogArticle(page.detailPageData(detail)).Render(r.Context(), &article); err != nil {
 			http.Error(w, "catalog entry render failed", http.StatusInternalServerError)
 			return
 		}

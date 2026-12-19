@@ -94,6 +94,9 @@ func monsterSpellLists(source string, spells []any, slots map[string]any, page c
 		}
 		slug, _ := spell["slug"].(string)
 		href := page.referenceURL("spells", slug)
+		if slug == "" && page.spellHrefs != nil {
+			href = page.spellHrefs()[strings.ToLower(name)]
+		}
 		terms.names[name] = href
 		label := spellGroupLabel(spell, slots)
 		index := slices.IndexFunc(groups, func(group models.CatalogMonsterSpellGroup) bool {

@@ -1,8 +1,12 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/infrastructure/persistence/catalog"
 )
 
 func TestMonsterUsageBesideActionName(t *testing.T) {
@@ -187,6 +191,45 @@ func TestMonsterCastingWithoutProseStillShowsTheRollsAndRestrictions(t *testing.
 	for _, want := range []string{"Intelligenza", "CD 14", "+6", "1/giorno", "Invisibilità</a> (Solo su sé stesso)"} {
 		if !strings.Contains(article, want) {
 			t.Errorf("missing casting fact %q", want)
+		}
+	}
+}
+
+func TestMonsterSpellsWithoutSlugsResolveOnlyUnambiguousNamesInTheirEdition(t *testing.T) {
+	snapshots := catalog.NewSearchSnapshots(map[string]catalog.SearchDocumentReader{
+		"5e": namesSnapshotReader{items: []catalog.SearchDocument{
+			{ResourceType: "monsters", Slug: "mage", Name: "Mago"},
+			{ResourceType: "spells", Slug: "light", Name: "Luce"},
+			{ResourceType: "spells", Slug: "shield", Name: "Scudo"},
+			{ResourceType: "equipment", Slug: "shield", Name: "Scudo"},
+			{ResourceType: "spells", Slug: "first", Name: "Doppio"},
+			{ResourceType: "spells", Slug: "second", Name: "Doppio"},
+		}},
+		"5.5e": namesSnapshotReader{items: []catalog.SearchDocument{{ResourceType: "spells", Slug: "other", Name: "Altro"}}},
+	})
+	reader := catalogDetailStub{detail: catalog.Detail{
+		ResourceType: "monsters", Slug: "mage", Name: "Mago", Complete: true,
+		Fields: map[string]any{"specialAbilities": []any{map[string]any{
+			"name": "Incantesimi", "description": "Il mago dispone di: Trucchetti (a volontà): luce 1° livello (4 slot): scudo, doppio, altro",
+			"spellcasting": map[string]any{"slots": map[string]any{"1": 4}, "spells": []any{
+				map[string]any{"name": "Luce"}, map[string]any{"name": "Scudo", "level": 1},
+				map[string]any{"name": "Doppio", "level": 1}, map[string]any{"name": "Altro", "level": 1},
+			}},
+		}}},
+	}}
+	mux := http.NewServeMux()
+	RegisterDashboardRoutes(mux, snapshots, "5.5e", map[string]CatalogDetailReader{"5e": reader})
+	for _, path := range []string{"/catalog/monsters/5e/mage", "/dashboard/entry?ref=/catalog/monsters/5e/mage"} {
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		article, exports, _ := strings.Cut(response.Body.String(), "<pre ")
+		if response.Code != http.StatusOK || strings.Count(article, `href="/catalog/spells/`) != 2 ||
+			!strings.Contains(article, `href="/catalog/spells/5e/light">luce</a>`) ||
+			!strings.Contains(article, `href="/catalog/spells/5e/shield">scudo</a>, doppio, altro`) {
+			t.Errorf("GET %s returned %d without the two unique spell links", path, response.Code)
+		}
+		if strings.Contains(exports, "/catalog/spells/") {
+			t.Fatal("presentation links were added to the exports")
 		}
 	}
 }

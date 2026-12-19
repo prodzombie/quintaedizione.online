@@ -111,7 +111,6 @@ func main() {
 	}
 	web.RegisterDashboardRoutes(mux, dashboardSnapshots, defaultEdition, catalogDetailReaders)
 	mux.Handle("GET /catalog-search", web.CatalogSearchByEditionHandler(catalogSearchers, defaultEdition))
-	mux.Handle("GET /catalog/{resource}/{edition}/{slug}", web.CatalogDetailByEditionHandler(catalogDetailReaders, defaultEdition))
 	mux.HandleFunc("GET /cerca", pkgweb.ScopedSearchHandler)
 	mux.HandleFunc("GET /giocare", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
