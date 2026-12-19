@@ -402,3 +402,16 @@ func TestOptionalSizeAndGrantedTraitsKeepTheFactBarShort(t *testing.T) {
 		t.Error("repeated instruction")
 	}
 }
+
+func TestLevelTableOmitsEntirelyEmptyColumns(t *testing.T) {
+	article := visibleArticle(t, "classes", map[string]any{
+		"progression": map[string]any{
+			"features": []any{map[string]any{"slug": "rage", "name": "Ira"}},
+			"events":   []any{map[string]any{"level": 1, "grants": []any{"rage"}}},
+		},
+	})
+	if strings.Contains(article, "Benefici di sottoclasse") || strings.Contains(article, "Scelte") {
+		t.Error("empty progression columns are taking space from the features")
+	}
+	assertReadingOrder(t, article, []string{"Benefici automatici", "Ira"})
+}

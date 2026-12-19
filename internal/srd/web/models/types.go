@@ -99,14 +99,16 @@ type CatalogMonsterTurnAction struct {
 }
 
 type CatalogClassProgression struct {
-	Facts       []CatalogDetailField
-	Starting    []CatalogDetailField
-	Multiclass  []CatalogDetailField
-	Casting     []CatalogDetailField
-	Topics      []CatalogTopic
-	SlotHeaders []string
-	Rows        []CatalogClassProgressionRow
-	Features    []CatalogClassFeature
+	HasSubclassGrants bool
+	HasChoices        bool
+	Facts             []CatalogDetailField
+	Starting          []CatalogDetailField
+	Multiclass        []CatalogDetailField
+	Casting           []CatalogDetailField
+	Topics            []CatalogTopic
+	SlotHeaders       []string
+	Rows              []CatalogClassProgressionRow
+	Features          []CatalogClassFeature
 }
 
 type CatalogTopic struct {

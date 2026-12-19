@@ -181,6 +181,8 @@ func catalogClassProgression(fields map[string]any, edition, classSlug string) *
 	seen := map[string]bool{}
 	for _, level := range orderedLevels {
 		row := levels[level]
+		result.HasSubclassGrants = result.HasSubclassGrants || len(row.Subclasses) > 0
+		result.HasChoices = result.HasChoices || len(row.Choices) > 0
 		result.Rows = append(result.Rows, row)
 		for _, feature := range row.Features {
 			if feature.Slug != "" && !seen[feature.Slug] {

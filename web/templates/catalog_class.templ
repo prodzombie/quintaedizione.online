@@ -9,7 +9,18 @@ templ classArticle(data models.CatalogDetailData) {
 		<section class="catalog-class-progressions" aria-labelledby="class-progression-title">
 			<h2 id="class-progression-title">Progressione di classe</h2>
 			<table>
-				<thead><tr><th scope="col">Livello</th><th scope="col">Benefici automatici</th><th scope="col">Benefici di sottoclasse</th><th scope="col">Scelte</th></tr></thead>
+				<thead>
+					<tr>
+						<th scope="col">Livello</th>
+						<th scope="col">Benefici automatici</th>
+						if data.ClassProgression.HasSubclassGrants {
+							<th scope="col">Benefici di sottoclasse</th>
+						}
+						if data.ClassProgression.HasChoices {
+							<th scope="col">Scelte</th>
+						}
+					</tr>
+				</thead>
 				<tbody>
 					for _, row := range data.ClassProgression.Rows {
 						<tr>
@@ -30,26 +41,30 @@ templ classArticle(data models.CatalogDetailData) {
 									}
 								</ul>
 							</td>
-							<td data-label="Benefici di sottoclasse">
-								<ul>
-									for _, subclass := range row.Subclasses {
-										<li>
-											if subclass.Href != "" {
-												<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
-											} else {
-												{ subclass.Name }: { subclass.Feature.Name }
-											}
-										</li>
-									}
-								</ul>
-							</td>
-							<td data-label="Scelte">
-								<ul>
-									for _, choice := range row.Choices {
-										<li>{ choice }</li>
-									}
-								</ul>
-							</td>
+							if data.ClassProgression.HasSubclassGrants {
+								<td data-label="Benefici di sottoclasse">
+									<ul>
+										for _, subclass := range row.Subclasses {
+											<li>
+												if subclass.Href != "" {
+													<a href={ subclass.Href }>{ subclass.Name }: { subclass.Feature.Name }</a>
+												} else {
+													{ subclass.Name }: { subclass.Feature.Name }
+												}
+											</li>
+										}
+									</ul>
+								</td>
+							}
+							if data.ClassProgression.HasChoices {
+								<td data-label="Scelte">
+									<ul>
+										for _, choice := range row.Choices {
+											<li>{ choice }</li>
+										}
+									</ul>
+								</td>
+							}
 						</tr>
 					}
 				</tbody>
