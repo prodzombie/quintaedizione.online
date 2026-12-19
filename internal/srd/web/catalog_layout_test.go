@@ -256,3 +256,15 @@ func TestBackgroundPlacesGrantedBenefitsBeforeAlternativeKits(t *testing.T) {
 	})
 	assertReadingOrder(t, article, []string{`data-catalog-panel="Benefici"`, "Talento", ">Guaritore<", "Competenze", "Medicina", `data-catalog-panel="Equipaggiamento"`, "Scegli 1", `<ol type="A"`, "8 mo", "50 mo", `data-catalog-panel="Carattere"`, "Legami", "Una casa", "Un amico"})
 }
+
+func TestFeatRequirementsAreVisibleBesideTheRuling(t *testing.T) {
+	article := visibleArticle(t, "feats", map[string]any{
+		"type": "general", "repeatable": "Puoi ottenerlo più volte.",
+		"prerequisites": map[string]any{"required": []any{map[string]any{"featureNamed": "Incantesimi", "minimumLevel": 4}}},
+		"description":   "**Beneficio.** Aggiungi un dado.",
+	})
+	assertReadingOrder(t, article, []string{"catalog-facts", "Tipo", "Generale", "Prerequisiti", "Livello minimo", ">4<", "Privilegio richiesto", "Incantesimi", "Ripetibile", "più volte", "<strong>Beneficio.</strong>"})
+	if strings.Contains(article, "data-catalog-panel") {
+		t.Error("a short feat needs no panels")
+	}
+}

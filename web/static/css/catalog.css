@@ -283,6 +283,11 @@ article[data-catalog-resource] {
   margin-bottom: .125rem;
 }
 .catalog-facts > dl > div > dd { color: var(--catalog-ink); font-weight: 600; }
+.catalog-facts .catalog-detail-fields .catalog-detail-fields { border-left: 0; padding: 0; }
+.catalog-facts dd dl > div { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+.catalog-facts dd dl dt { font-weight: 400; margin: 0; }
+.catalog-facts dd dl > div + div { margin-top: .25rem; }
+[data-catalog-resource="feats"] .catalog-facts > dl > div:has(dl) { grid-column: span 2; }
 .catalog-facts ul, .catalog-spell-casting ul {
   display: flex;
   list-style: none;

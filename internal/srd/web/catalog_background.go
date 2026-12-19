@@ -2,10 +2,34 @@ package web
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/emiliopalmerini/quintaedizione.online/internal/srd/web/models"
 )
+
+func (d catalogPage) feat(data *models.CatalogDetailData, remaining map[string]any) {
+	data.Facts = d.take(remaining, "type")
+	requirements := copyGroup(remaining, "prerequisites")
+	if required, ok := requirements["required"].([]any); ok {
+		field := models.CatalogDetailField{Label: "Prerequisiti"}
+		for _, raw := range required {
+			rule, ok := raw.(map[string]any)
+			if !ok {
+				field.Items = append(field.Items, d.value("", raw))
+				continue
+			}
+			rest := maps.Clone(rule)
+			field.Fields = append(field.Fields, d.take(rest, "minimumLevel")...)
+			field.Fields = append(field.Fields, d.fields(rest, false)...)
+		}
+		delete(requirements, "required")
+		if len(field.Items)+len(field.Fields) > 0 {
+			data.Facts = append(data.Facts, field)
+		}
+	}
+	data.Facts = append(data.Facts, d.take(remaining, "repeatable")...)
+}
 
 func (d catalogPage) background(data *models.CatalogDetailData, remaining map[string]any) {
 	benefits := copyGroup(remaining, "benefits")
