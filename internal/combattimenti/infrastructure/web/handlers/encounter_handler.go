@@ -43,11 +43,9 @@ func NewEncounterHandler(
 
 // HomeHandler renders the encounter builder home page.
 //
-// It decodes the URL share-link state from the querystring (see
-// domain/encounter.DecodeURLState), drops cart entries whose source does not
-// match the active ruleset's edition (ADR-024), and, when the URL is not the
-// all-defaults state, server-side-prerenders the result panel so a shared
-// link lands on a fully populated page without a JS round-trip.
+// It decodes shared links with domain/encounter.DecodeURLState and keeps
+// only cart entries from the active edition. For non-default state the
+// server renders the result panel so the shared link opens a populated page.
 func (h *EncounterHandler) HomeHandler(editions []templates.EditionOption) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Cache header set here mirrors what the previous inline handler used.
@@ -575,9 +573,7 @@ func (h *EncounterHandler) buildPicker(r *http.Request, source string) templates
 	}
 }
 
-// filterRefsBySource drops cart entries whose source does not match the
-// currently active edition. Per ADR-024, switching ruleset/source clears the
-// cart because monsters from different editions cannot share a budget.
+// filterRefsBySource keeps the encounter budget scoped to the active edition.
 func filterRefsBySource(refs []encounter.CartItemRef, source string) []encounter.CartItemRef {
 	if source == "" {
 		return refs

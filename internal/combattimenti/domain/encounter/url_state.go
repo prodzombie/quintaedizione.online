@@ -142,10 +142,8 @@ func (s URLState) EncodeQuery() string {
 	return s.Encode().Encode()
 }
 
-// WithSource drops cart entries whose source does not match the given short
-// name. Used by the web layer to clear the cart when the user switches
-// ruleset (per ADR-024: monsters from different editions can't share a
-// budget).
+// WithSource keeps only cart entries from the selected edition.
+// Monsters from different editions cannot share an encounter budget.
 func (s URLState) WithSource(source string) URLState {
 	if source == "" || len(s.Cart) == 0 {
 		return s
